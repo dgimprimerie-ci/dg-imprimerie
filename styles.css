@@ -358,6 +358,20 @@ body.lecture .entete .actions,body.lecture .kb-b,body.lecture .cpt-actions,body.
 .chaine span.fait{background:var(--vert-pale);color:#176b3b}
 .chaine span.actuel{background:var(--orange);color:var(--noir)}
 
+.chaine span.clic{cursor:pointer}
+/* ---------- Attestations et certificats ---------- */
+.att-titre{text-align:center;font-size:24pt;letter-spacing:.06em;margin:30px 0 26px}
+.att-corps{line-height:1.8;font-size:12.5pt;text-align:justify}
+.att-nom{text-align:center;font-size:20pt;font-weight:800;margin:14px 0}
+.certificat{text-align:center;border:6px double #F5A623;padding:28px 34px;min-height:240mm;display:flex;flex-direction:column;justify-content:center;page-break-after:always}
+.certificat:last-child{page-break-after:auto}
+.cert-logo svg{width:150px;height:auto}
+.certificat h1{font-size:26pt;letter-spacing:.08em;margin:20px 0}
+.cert-txt{font-size:13pt;margin:6px 0}
+.cert-nom{font-size:26pt;font-weight:800;margin:14px 0;color:#9A5800}
+.cert-intitule{font-size:16pt;font-weight:700;margin:10px 0}
+.certificat .doc-sign{margin-top:50px;text-align:left}
+
 /* ---------- Tablettes et iPad ---------- */
 @media (min-width:901px) and (max-width:1200px){
   .sidebar{width:212px}

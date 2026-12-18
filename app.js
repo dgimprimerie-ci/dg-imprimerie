@@ -60,6 +60,9 @@ const P = {
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
   fleche: '<path d="m9 18 6-6-6-6"/>',
   'fleche-g': '<path d="m15 18-6-6 6-6"/>',
+  projet: '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+  stagiaire: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/><path d="m16 3 3-1"/>',
+  chantier: '<path d="M2 20h20"/><path d="M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/>',
   livre: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 7h7M9 11h5"/>',
   ecole: '<path d="M3 10 12 5l9 5-9 5z"/><path d="M7 12v5c1.5 1.5 3 2 5 2s3.5-.5 5-2v-5"/><path d="M21 10v6"/>',
   bouclier: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
@@ -97,10 +100,10 @@ function marqueSVG() {
 }
 
 /* ============ État ============ */
-const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'users'];
+const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'projets', 'stagiaires', 'formations', 'missions', 'partenaires', 'chantier', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
@@ -123,7 +126,10 @@ const NAV = [
   { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
   { id: 'etablissements', lib: 'Établissements', ic: 'ecole', g: 'Pôles', roles: ['admin', 'caissier'] },
   { id: 'editions', lib: 'DG Éditions', ic: 'livre', g: 'Pôles', roles: ['admin', 'caissier', 'editeur'] },
+  { id: 'cellule', lib: 'Cellule scientifique', ic: 'projet', g: 'Pôles', roles: ['admin', 'editeur'] },
+  { id: 'education', lib: 'Éducation et formation', ic: 'stagiaire', g: 'Pôles', roles: ['admin', 'caissier'] },
   { id: 'pdg', lib: 'Espace PDG', ic: 'bouclier', g: 'Direction', roles: ['pdg'] },
+  { id: 'chantier', lib: 'Projet d\'école', ic: 'chantier', g: 'Direction', roles: ['pdg'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
   { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] }
@@ -133,7 +139,7 @@ const estAdmin = () => role() === 'admin' || role() === 'pdg';
 const peut = id => {
   const r = role(), n = NAV.find(x => x.id === id); if (!n) return true;
   if (id === 'pdg') return r === 'pdg';
-  if (r === 'pdg') return n.roles.indexOf('admin') >= 0;
+  if (r === 'pdg') return n.roles.indexOf('admin') >= 0 || n.roles.indexOf('pdg') >= 0;
   if (r === 'associe') { if (id === 'tableau' || id === 'parametres') return true; const m = MODULES_ASSOC.find(x => x.pages.indexOf(id) >= 0), d = m && S.profil.droits && S.profil.droits[m.k]; return id === 'comptoir' ? d === 'ecrire' : !!d; }
   return n.roles.indexOf(r) >= 0;
 };
@@ -317,6 +323,7 @@ function ecouter() {
   COLL.forEach(c => {
     if (c === 'users' && !estAdmin()) return;
     if (acces && !acces[c]) return;
+    if (c === 'chantier' && !estPDG() && !acces) return;
     let q = db.collection(c);
     if (c === 'clotures' && role() === 'operateur') return;
     if ((c === 'achats' || c === 'factures') && role() === 'operateur') return;
@@ -1534,6 +1541,9 @@ const MODULES_ASSOC = [
   { k: 'facturation', lib: 'Facturation et avoirs', pages: ['facturation'], ecrit: ['factures', 'commandes', 'compteurs'], lit: ['paiements', 'clients'] },
   { k: 'ecoles', lib: 'Établissements et abonnements DG SCHOOLS', pages: ['etablissements'], ecrit: ['contrats', 'clients', 'commandes', 'factures', 'compteurs'], lit: ['paiements'] },
   { k: 'editions', lib: 'DG Éditions : titres, ventes et droits d\'auteur', pages: ['editions'], ecrit: ['titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'commandes', 'paiements', 'depenses', 'compteurs', 'clients'], lit: ['produits', 'stock'] },
+  { k: 'cellule', lib: 'Cellule scientifique', pages: ['cellule'], ecrit: ['projets', 'depenses', 'titres'], lit: ['clients'] },
+  { k: 'education', lib: 'Éducation et formation', pages: ['education'], ecrit: ['stagiaires', 'formations', 'missions', 'partenaires', 'commandes', 'factures', 'paiements', 'compteurs', 'clients'], lit: [] },
+  { k: 'chantier', lib: 'Projet de construction de l\'école du groupe', pages: ['chantier'], ecrit: ['chantier'], lit: [] },
   { k: 'finances', lib: 'Finances : caisse, dépenses et rapports', pages: ['caisse', 'rapports'], ecrit: ['paiements', 'depenses', 'clotures', 'commandes'], lit: ['clients', 'factures', 'achats', 'stock'] }
 ];
 const POLES = ['DG Imprimerie', 'DG Éditions', 'DG SCHOOLS', 'Cellule scientifique', 'Éducation et formation'];
@@ -1760,7 +1770,7 @@ function pdgVue() {
     stat('Dépenses du mois', fcfa(depM), 'résultat de caisse : ' + fcfa(encM - depM), 'caisse', ['#FFF4E0', '#8a4f00']) +
     stat('Créances clients', fcfa(somme(ages, x => x.t)), ages.reduce((s, x) => s + x.n, 0) + ' commande(s) non soldée(s)', 'alerte', ['#FDECEC', '#a11f1f']) + '</div>' +
     '<div class="grille g2" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Chiffre d\'affaires par pôle (ce mois)</h2>' +
-    POLES.map((p, i) => { const v_ = somme(cmds.filter(c => entre(toDate(c.createdAt), m0) && (c.pole || 'DG Imprimerie') === p), c => du(c)); return ligne(esc(p), v_ || i < 3 ? '<b>' + fcfa(v_) + '</b>' : '<span class="muet">lot ' + (i < 2 ? 4 : 5) + '</span>'); }).join('') + '</div>' +
+    POLES.map((p, i) => { const v_ = somme(cmds.filter(c => entre(toDate(c.createdAt), m0) && (c.pole || 'DG Imprimerie') === p), c => du(c)); return ligne(esc(p), '<b>' + fcfa(v_) + '</b>'); }).join('') + '</div>' +
     '<div class="carte carte-pad"><h2>Trésorerie par compte</h2>' + (treso.length ? treso.map(x => ligne(esc(x.m), '<b style="color:' + (x.e - x.s < 0 ? 'var(--rouge)' : 'inherit') + '">' + fcfa(x.e - x.s) + '</b>', 'entrées ' + fcfa(x.e) + ' · sorties ' + fcfa(x.s))).join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') +
     '<p class="muet" style="margin:10px 0 0">Solde théorique depuis le début (sans les apports ni les transferts, prévus au lot 6).</p></div></div>' +
     '<div class="grille g3" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Créances par ancienneté</h2>' + ages.map(x => ligne(x.l, '<b>' + fcfa(x.t) + '</b>', x.n + ' commande(s)')).join('') + '</div>' +
@@ -2567,6 +2577,335 @@ function formPayerDroits(x, p) {
     }; } });
 }
 
+/* ============ LOT 5 · Cellule scientifique, Éducation et formation, projet d'école ============ */
+const ETAPES_PRJ = ['conception', 'rédaction', 'relecture scientifique', 'mise en page', 'validation', 'terminé'];
+const TYPES_PRJ = ['Manuel', 'Cahier d\'activités', 'Fiches pédagogiques', 'Guide pédagogique', 'Évaluations', 'Autre'];
+const ROLES_PRJ = ['Coordinateur', 'Auteur', 'Relecteur scientifique', 'Illustrateur', 'Traducteur', 'Maquettiste'];
+const TYPES_STG = ['Affecté de l\'État', 'Volontaire', 'Stage académique'];
+const CRITERES_STG = ['Assiduité et ponctualité', 'Qualité du travail', 'Esprit d\'initiative', 'Comportement et intégration', 'Progrès réalisés'];
+const POLE_EDU = 'Éducation et formation', POLE_CS = 'Cellule scientifique';
+const sommeDep = l => (l || []).reduce((s, x) => s + num(x.montant), 0);
+const ecrireModule = id => !estAssocie() || niveauPage(id) === 'ecrire';
+
+/* Facture d'un service du groupe (formation, conseil, sponsoring) : commande numérotée + facture, sans production */
+async function facturerService(o) {
+  const numCmd = await prochainNumero('commande'), numFac = await prochainNumero('facture'), rc = db.collection('commandes').doc(), rf = db.collection('factures').doc(), b = db.batch();
+  const cli = o.clientId ? client(o.clientId) : S.data.clients.find(c => norm(c.nom) === norm(o.clientNom || ''));
+  const lignes = [{ designation: o.designation, qte: num(o.qte) || 1, pu: Math.round(num(o.montant) / (num(o.qte) || 1)), montant: num(o.montant) }];
+  const c = { numero: numCmd, type: 'commande', statut: 'livrée', origine: o.origine, pole: o.pole, clientId: cli ? cli.id : '', clientNom: cli ? cli.nom : o.clientNom, clientTel: cli ? cli.tel || '' : (o.clientTel || ''), lignes, remise: 0, total: num(o.montant), paye: o.encaisse ? num(o.montant) : 0,
+    dateLivraison: isoJour(new Date()), notes: o.notes || '', factureId: rf.id, factureNumero: numFac, historique: [{ statut: 'livrée', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() };
+  b.set(rc, c);
+  b.set(rf, { type: 'facture', numero: numFac, commandeId: rc.id, commandeNumero: numCmd, clientId: c.clientId, clientNom: c.clientNom, clientTel: c.clientTel, lignes, remise: 0, total: c.total, pole: o.pole, technique: {}, notes: '', date: TS.now(), par: S.profil.nom, createdAt: now() });
+  if (o.encaisse && num(o.montant) > 0) b.set(db.collection('paiements').doc(), { commandeId: rc.id, numero: numCmd, clientNom: c.clientNom, montant: num(o.montant), mode: o.mode || 'Espèces', note: o.designation, date: TS.now(), par: S.profil.nom, createdAt: now() });
+  if (o.extra) o.extra(b, rc.id, numFac);
+  await b.commit();
+  journaliser('facture', 'Facture ' + numFac + ' · ' + c.clientNom + ' · ' + o.designation + ' · ' + fcfa(o.montant));
+  return Object.assign({ id: rc.id }, c);
+}
+
+/* ============ Cellule scientifique ============ */
+PAGES.cellule = function () {
+  const f = S.f.csF || 'encours', l = S.data.projets.filter(p => f === 'tous' || (f === 'encours' ? p.etape !== 'terminé' : p.etape === 'terminé')).sort((a, b) => String(a.echeance || '9999').localeCompare(String(b.echeance || '9999')));
+  const auj = isoJour(new Date()), enRetard = S.data.projets.filter(p => p.etape !== 'terminé' && p.echeance && p.echeance < auj).length;
+  const taches = S.data.projets.filter(p => p.etape !== 'terminé').reduce((s, p) => s + (p.equipe || []).filter(m => !m.fait && m.echeance && m.echeance < auj).length, 0);
+  return entete('Cellule scientifique', 'Manuels, cahiers, fiches et guides pédagogiques, en français et en arabe', ecrireModule('cellule') ? btn('Nouveau projet', 'cs-nouveau', 'btn-orange', 'plus') : '') +
+    '<div class="grille g4" style="margin-bottom:16px">' + stat('Projets en cours', S.data.projets.filter(p => p.etape !== 'terminé').length, S.data.projets.filter(p => p.etape === 'terminé').length + ' terminé(s)', 'livre', ['#E8F0FC', '#164f96']) +
+    stat('En retard', enRetard, 'échéance de projet dépassée', 'alerte', ['#FDECEC', '#a11f1f']) + stat('Tâches en retard', taches, 'membres d\'équipe', 'horloge', ['#FFF4E0', '#8a4f00']) +
+    stat('Budget engagé', fcfa(S.data.projets.reduce((s, p) => s + sommeDep(p.depenses), 0)), 'sur ' + fcfa(S.data.projets.reduce((s, p) => s + num(p.budget), 0)) + ' prévus', 'argent', ['#E5F5EC', '#176b3b']) + '</div>' +
+    '<div class="barre-outils"><div class="puces">' + [['encours', 'En cours'], ['termines', 'Terminés'], ['tous', 'Tous']].map(([k, x]) => '<button class="puce' + (f === k ? ' actif' : '') + '" data-act="cs-f" data-k="' + k + '">' + x + '</button>').join('') + '</div></div>' +
+    (l.length ? '<div class="grille g3">' + l.map(p => { const i = ETAPES_PRJ.indexOf(p.etape), dep = sommeDep(p.depenses), retard = p.etape !== 'terminé' && p.echeance && p.echeance < auj;
+      return '<div class="carte carte-pad clic livre-carte" data-act="cs-voir" data-id="' + p.id + '"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div class="fort">' + esc(p.titre) + '</div><div class="muet">' + esc(p.type) + ' · ' + esc(p.commanditaire === 'Interne' ? 'Interne' : p.commanditaireNom || p.commanditaire) + '</div></div><div>' + (p.langues || []).map(x => badge(x === 'ar' ? 'AR' : 'FR', x === 'ar' ? 'b-violet' : 'b-gris')).join(' ') + '</div></div>' +
+        '<div style="margin:10px 0 8px">' + badge(p.etape, p.etape === 'terminé' ? 'b-vert' : 'b-orange') + (retard ? ' ' + badge('En retard', 'b-rouge') : '') + (p.echeance ? ' <span class="muet">échéance ' + dfmt(new Date(p.echeance + 'T00:00')) + '</span>' : '') + '</div>' +
+        '<div class="progression"><i style="width:' + Math.round((i + 1) / ETAPES_PRJ.length * 100) + '%"></i></div>' +
+        '<p class="muet" style="margin:10px 0 0">' + (p.equipe || []).length + ' membre(s) · budget ' + fcfa(dep) + ' / ' + fcfa(p.budget) + (num(p.budget) && dep > num(p.budget) ? ' · <b style="color:var(--rouge)">dépassé</b>' : '') + '</p></div>'; }).join('') + '</div>'
+      : '<div class="carte">' + vide('livre', 'Aucun projet', 'Créez un projet pédagogique : équipe, étapes, budget et fichiers au même endroit.', ecrireModule('cellule') ? btn('Nouveau projet', 'cs-nouveau', 'btn-orange', 'plus') : '') + '</div>');
+};
+function ficheProjet(id) {
+  const p = S.data.projets.find(x => x.id === id); if (!p) return;
+  const i = ETAPES_PRJ.indexOf(p.etape), suivante = i < ETAPES_PRJ.length - 2 ? ETAPES_PRJ[i + 1] : '', ecrit = ecrireModule('cellule'), auj = isoJour(new Date()), dep = sommeDep(p.depenses);
+  modal({ titre: p.titre, large: true,
+    corps: '<div class="chaine">' + ETAPES_PRJ.map((e, j) => '<span class="' + (j < i ? 'fait' : j === i ? 'actuel' : '') + '">' + esc(e) + '</span>').join('') + '</div>' +
+      '<div class="detail-grille"><div><span>Type</span>' + esc(p.type) + '</div><div><span>Commanditaire</span>' + esc(p.commanditaire) + (p.commanditaireNom ? ' · ' + esc(p.commanditaireNom) : '') + '</div><div><span>Langues</span>' + (p.langues || []).map(x => x === 'ar' ? 'arabe' : 'français').join(' et ') + '</div><div><span>Échéance</span>' + (p.echeance ? dfmt(new Date(p.echeance + 'T00:00')) : '—') + '</div>' +
+      (p.lienDrive ? '<div><span>Fichiers</span><a href="' + esc(p.lienDrive) + '" target="_blank" rel="noopener">Dossier Google Drive</a></div>' : '') + (p.destination ? '<div><span>Envoyé vers</span>' + esc(p.destination) + '</div>' : '') + '</div>' +
+      '<h3 class="h3">Équipe</h3>' + ((p.equipe || []).length ? p.equipe.map((m, j) => '<div class="ligne-liste" style="cursor:default"><label class="check" style="min-height:0"><input type="checkbox" data-fait="' + j + '"' + (m.fait ? ' checked' : '') + (ecrit ? '' : ' disabled') + '><span><b>' + esc(m.nom) + '</b> · ' + esc(m.role) + (m.tache ? '<div class="muet">' + esc(m.tache) + '</div>' : '') + '</span></label>' + (m.echeance ? badge(dfmt(new Date(m.echeance + 'T00:00')), m.fait ? 'b-vert' : m.echeance < auj ? 'b-rouge' : 'b-gris') : '') + '</div>').join('') : '<p class="muet">Aucun membre.</p>') +
+      (ecrit ? '<form id="f-mbr" class="rl" style="flex-wrap:wrap;margin-top:8px"><input name="nom" placeholder="Nom" aria-label="Nom du membre" style="flex:1;min-width:120px"><select name="role" aria-label="Rôle">' + ROLES_PRJ.map(r => '<option>' + r + '</option>').join('') + '</select><input name="tache" placeholder="Tâche" aria-label="Tâche" style="flex:1;min-width:120px"><input name="ech" type="date" aria-label="Échéance" style="width:auto"><button class="btn btn-clair btn-petit" type="submit">' + I('plus') + 'Ajouter</button></form>' : '') +
+      '<h3 class="h3">Budget</h3><div class="calc-m"><div><span class="muet">Prévu</span><b>' + fcfa(p.budget) + '</b></div><div><span class="muet">Dépensé</span><b style="' + (num(p.budget) && dep > num(p.budget) ? 'color:var(--rouge)' : '') + '">' + fcfa(dep) + '</b></div><div><span class="muet">Reste</span><b>' + fcfa(num(p.budget) - dep) + '</b></div></div>' +
+      ((p.depenses || []).length ? (p.depenses || []).map(d => '<div class="ligne-liste" style="cursor:default"><span>' + esc(d.libelle) + ' <span class="muet">· ' + dfmt(new Date(d.le)) + '</span></span><span class="num">' + fcfa(d.montant) + '</span></div>').join('') : '') +
+      (ecrit ? '<form id="f-dpj" class="rl" style="margin-top:8px;flex-wrap:wrap"><input name="libelle" placeholder="Dépense (ex. : honoraires relecture)" aria-label="Libellé" style="flex:1;min-width:160px"><input name="montant" inputmode="numeric" placeholder="Montant" aria-label="Montant" style="width:110px"><select name="mode" aria-label="Mode">' + MODES.map(m => '<option>' + m + '</option>').join('') + '</select><button class="btn btn-clair btn-petit" type="submit">' + I('plus') + 'Dépense</button></form><p class="muet" style="margin:6px 0 0">Chaque dépense est aussi enregistrée dans la caisse (pôle Cellule scientifique).</p>' : ''),
+    pied: ecrit ? '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button>' +
+      (p.etape === 'validation' ? '<button class="btn btn-clair btn-petit" data-a="editions">' + I('livre') + 'Envoyer à DG Éditions</button><button class="btn btn-orange btn-petit" data-a="atelier">' + I('atelier') + 'Envoyer à l\'atelier</button>' : '') +
+      (suivante ? '<button class="btn btn-orange btn-petit" data-a="suite">' + esc(suivante) + ' ' + I('fleche') + '</button>' : '') : '',
+    ouvert: (el, fermer) => {
+      const ref = db.collection('projets').doc(p.id), rouvrir = () => { fermer(); setTimeout(() => ficheProjet(p.id), 200); };
+      $$('[data-fait]', el).forEach(cb => cb.onchange = async () => { const eq = p.equipe.map((m, j) => j === +cb.dataset.fait ? Object.assign({}, m, { fait: cb.checked }) : m); await ecrire(ref.update({ equipe: eq, updatedAt: now() })); p.equipe = eq; });
+      const fm = $('#f-mbr', el); if (fm) fm.onsubmit = async e => { e.preventDefault(); const m = { nom: v(fm, 'nom'), role: v(fm, 'role'), tache: v(fm, 'tache'), echeance: v(fm, 'ech'), fait: false }; if (!m.nom) return toast('Indiquez le nom.', true); await ecrire(ref.update({ equipe: FV.arrayUnion(m), updatedAt: now() })); rouvrir(); };
+      const fd = $('#f-dpj', el); if (fd) fd.onsubmit = async e => { e.preventDefault(); const d = { libelle: v(fd, 'libelle'), montant: num(v(fd, 'montant')), le: new Date().toISOString(), par: S.profil.nom }; if (!d.libelle || !d.montant) return toast('Libellé et montant obligatoires.', true);
+        const b = db.batch(); b.update(ref, { depenses: FV.arrayUnion(d), updatedAt: now() }); b.set(db.collection('depenses').doc(), { libelle: 'Projet « ' + p.titre + ' » · ' + d.libelle, montant: d.montant, categorie: 'Autre', mode: v(fd, 'mode'), pole: POLE_CS, projetId: p.id, date: TS.now(), par: S.profil.nom, createdAt: now() });
+        await ecrire(b.commit(), 'Dépense enregistrée'); rouvrir(); };
+      el.addEventListener('click', async ev => { const a = ev.target.closest('[data-a]'); if (!a) return; const act = a.dataset.a;
+        if (act === 'mod') { fermer(); formProjet(p); }
+        else if (act === 'suite') { await ecrire(ref.update({ etape: suivante, historique: FV.arrayUnion({ etape: suivante, le: new Date().toISOString(), par: S.profil.nom }), updatedAt: now() }), 'Étape : ' + suivante); rouvrir(); }
+        else if (act === 'editions') {
+          if (!await confirmer('Créer le titre « ' + p.titre + ' » dans DG Éditions (étape correction) et clore le projet ?', 'Envoyer à DG Éditions')) return;
+          const b = db.batch(), rt = db.collection('titres').doc(), coord = (p.equipe || []).find(m => /Coordinateur|Auteur/.test(m.role)) || {};
+          b.set(rt, { titre: p.titre, auteurNom: coord.nom || 'Cellule scientifique DG', auteurId: '', langue: (p.langues || [])[0] === 'ar' ? 'ar' : 'fr', genre: /Manuel/.test(p.type) ? 'Manuel scolaire' : 'Parascolaire', pages: 0, format: '', lienDrive: p.lienDrive || '', notes: 'Issu du projet de la Cellule scientifique.', etape: 'correction', avis: [], stockLieux: {}, lieux: {}, tirages: [], projetId: p.id, historique: [{ etape: 'correction', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+          b.update(ref, { etape: 'terminé', destination: 'DG Éditions', titreId: rt.id, updatedAt: now() });
+          await ecrire(b.commit(), 'Titre créé dans DG Éditions'); fermer(); }
+        else if (act === 'atelier') {
+          await ecrire(ref.update({ etape: 'terminé', destination: 'Atelier (tirage)', updatedAt: now() }));
+          fermer(); if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = p.commanditaire === 'Interne' ? 'DG Imprimerie (interne)' : (p.commanditaireNom || ''); S.cpt.notes = 'Tirage du projet « ' + p.titre + ' » (Cellule scientifique) · fichiers : ' + (p.lienDrive || '—'); location.hash = '#/comptoir'; } else toast('Projet clos : la commande de tirage se fait au comptoir.'); }
+      });
+    } });
+}
+function formProjet(p) {
+  const nouveau = !p; p = p || { type: 'Manuel', commanditaire: 'Interne', langues: ['fr'], etape: 'conception' };
+  modal({ titre: nouveau ? 'Nouveau projet pédagogique' : p.titre, large: true,
+    corps: '<form id="f-prj">' + champ('Titre du projet', input('titre', p.titre, 'required placeholder="Ex. : Cahier d\'écriture CP1"')) +
+      '<div class="ligne-champs">' + champ('Type', select('type', TYPES_PRJ, p.type)) + champ('Commanditaire', select('commanditaire', ['Interne', 'École', 'Institution'], p.commanditaire)) + '</div>' +
+      '<datalist id="dl-cli-prj">' + S.data.clients.map(c => '<option value="' + esc(c.nom) + '">').join('') + '</datalist>' +
+      '<div class="ligne-champs">' + champ('Nom du commanditaire (école, institution)', input('commanditaireNom', p.commanditaireNom, 'list="dl-cli-prj"')) + champ('Échéance', input('echeance', p.echeance, 'type="date"')) + '</div>' +
+      '<p class="lbl">Versions</p><div class="checks"><label class="check"><input type="checkbox" name="lg" value="fr"' + ((p.langues || []).indexOf('fr') >= 0 ? ' checked' : '') + '>Français</label><label class="check"><input type="checkbox" name="lg" value="ar"' + ((p.langues || []).indexOf('ar') >= 0 ? ' checked' : '') + '>Arabe</label></div>' +
+      '<div class="ligne-champs">' + champ('Budget prévu (F)', input('budget', p.budget || '', 'inputmode="numeric"')) + champ('Lien Google Drive', input('lienDrive', p.lienDrive, 'type="url" placeholder="https://drive.google.com/…"')) + '</div>' +
+      champ('Notes', '<textarea name="notes">' + esc(p.notes || '') + '</textarea>') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-prj">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-prj', el).onclick = async () => { const f = $('#f-prj', el), d = { titre: v(f, 'titre'), type: v(f, 'type'), commanditaire: v(f, 'commanditaire'), commanditaireNom: v(f, 'commanditaireNom'), echeance: v(f, 'echeance'), langues: $$('[name=lg]:checked', f).map(c => c.value), budget: num(v(f, 'budget')), lienDrive: v(f, 'lienDrive'), notes: v(f, 'notes'), updatedAt: now() };
+      if (!d.titre) return toast('Le titre est obligatoire.', true); if (!d.langues.length) return toast('Choisissez au moins une langue.', true);
+      const ref = nouveau ? db.collection('projets').doc() : db.collection('projets').doc(p.id);
+      await ecrire(nouveau ? ref.set(Object.assign(d, { etape: 'conception', equipe: [], depenses: [], historique: [{ etape: 'conception', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom })) : ref.update(d), 'Projet enregistré'); fermer(); setTimeout(() => ficheProjet(ref.id), 250); }; } });
+}
+
+/* ============ Éducation et formation ============ */
+const ONGLETS_EDU = [['stagiaires', 'Stagiaires'], ['presences', 'Présences du jour'], ['formations', 'Formations'], ['missions', 'Conseil aux écoles'], ['sponsoring', 'Sponsoring et partenariats']];
+const stgActif = s => s.statut !== 'terminé' && (!s.fin || s.fin >= isoJour(new Date())) && (!s.debut || s.debut <= isoJour(new Date()));
+PAGES.education = function () {
+  const t = S.f.eduT || 'stagiaires', ecrit = ecrireModule('education');
+  const actifs = S.data.stagiaires.filter(stgActif), auj = isoJour(new Date());
+  const presAuj = actifs.filter(s => (s.presences || {})[auj] === 'P' || (s.presences || {})[auj] === 'R').length;
+  const sponsorsAttendus = S.data.partenaires.reduce((s, p) => s + (p.echeances || []).filter(e => !e.recu).reduce((x, e) => x + num(e.montant), 0), 0);
+  const actions = { stagiaires: btn('Nouveau stagiaire', 'edu-stg', 'btn-orange', 'plus'), presences: '', formations: btn('Nouvelle session', 'edu-form', 'btn-orange', 'plus'), missions: btn('Nouvelle mission', 'edu-mis', 'btn-orange', 'plus'), sponsoring: btn('Nouveau partenaire', 'edu-par', 'btn-orange', 'plus') };
+  return entete('Éducation et formation', 'Stagiaires, formations, conseil aux écoles, sponsoring et partenariats', ecrit ? actions[t] : '') +
+    '<div class="grille g4" style="margin-bottom:16px">' + stat('Stagiaires en cours', actifs.length, presAuj + ' présent(s) aujourd\'hui', 'equipe', ['#E8F0FC', '#164f96']) +
+    stat('Formations', S.data.formations.length, S.data.formations.reduce((s, f) => s + (f.participants || []).length, 0) + ' participant(s) au total', 'ecole', ['#FFF4E0', '#8a4f00']) +
+    stat('Missions de conseil', S.data.missions.filter(m => m.statut !== 'terminée').length, 'en cours', 'reglages', ['#E5F5EC', '#176b3b']) +
+    stat('Sponsoring attendu', fcfa(sponsorsAttendus), S.data.partenaires.length + ' partenaire(s)', 'argent', ['#F0E9FB', '#5b2d9e']) + '</div>' +
+    '<div class="puces onglets" style="margin-bottom:16px">' + ONGLETS_EDU.map(([k, l]) => '<button class="puce' + (t === k ? ' actif' : '') + '" data-act="edu-t" data-k="' + k + '">' + l + '</button>').join('') + '</div>' +
+    ({ stagiaires: eduStagiaires, presences: eduPresences, formations: eduFormations, missions: eduMissions, sponsoring: eduSponsoring }[t] || eduStagiaires)();
+};
+function eduStagiaires() {
+  const l = S.data.stagiaires.slice().sort((a, b) => (stgActif(b) ? 1 : 0) - (stgActif(a) ? 1 : 0) || a.nom.localeCompare(b.nom));
+  return l.length ? '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>Stagiaire</th><th>Type</th><th>Période</th><th>Pôle et tuteur</th><th class="num">Présence</th><th></th></tr></thead><tbody>' + l.map(s => { const p = Object.values(s.presences || {}), taux = p.length ? Math.round(p.filter(x => x !== 'A').length / p.length * 100) : null;
+    return '<tr class="clic" data-act="edu-stg-voir" data-id="' + s.id + '"><td><b>' + esc(s.nom) + '</b><div class="muet">' + esc(s.ecole || '') + (s.filiere ? ' · ' + esc(s.filiere) : '') + '</div></td><td>' + badge(s.type, s.type === TYPES_STG[0] ? 'b-bleu' : 'b-gris') + '</td><td class="muet">' + (s.debut ? dfmt(new Date(s.debut + 'T00:00')) : '—') + ' → ' + (s.fin ? dfmt(new Date(s.fin + 'T00:00')) : '—') + '</td><td>' + esc(s.pole || '') + '<div class="muet">' + esc(s.tuteur || '') + '</div></td><td class="num">' + (taux == null ? '—' : taux + ' %') + '</td><td>' + (stgActif(s) ? badge('En stage', 'b-vert') : s.evaluation ? badge('Évalué', 'b-gris') : badge(s.statut === 'terminé' ? 'Terminé' : 'Hors période', 'b-gris')) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+    : '<div class="carte">' + vide('equipe', 'Aucun stagiaire', 'Enregistrez les stagiaires affectés par l\'État, volontaires ou académiques : présences, évaluation et attestation.', btn('Nouveau stagiaire', 'edu-stg', 'btn-orange', 'plus')) + '</div>';
+}
+function eduPresences() {
+  const auj = isoJour(new Date()), l = S.data.stagiaires.filter(stgActif);
+  if (!l.length) return '<div class="carte">' + vide('ok', 'Aucun stagiaire en période de stage', 'Les stagiaires dont le stage est en cours apparaissent ici chaque jour.') + '</div>';
+  return '<div class="carte carte-pad"><h2>' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + '</h2>' + l.map(s => { const x = (s.presences || {})[auj] || '';
+    return '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(s.nom) + '</b><div class="muet">' + esc(s.pole || '') + '</div></div><div class="seg">' + [['P', 'Présent'], ['R', 'Retard'], ['A', 'Absent']].map(([k, lib]) => '<label><input type="radio" name="pr_' + s.id + '" data-pres="' + s.id + '" value="' + k + '"' + (x === k ? ' checked' : '') + '><span>' + lib + '</span></label>').join('') + '</div></div>'; }).join('') + '</div>';
+}
+POST.education = c => { $$('[data-pres]', c).forEach(r => r.onchange = () => { const auj = isoJour(new Date()); ecrire(db.collection('stagiaires').doc(r.dataset.pres).update({ ['presences.' + auj]: r.value, updatedAt: now() })); }); };
+function eduFormations() {
+  const l = S.data.formations.slice().sort((a, b) => String(b.debut || '').localeCompare(String(a.debut || '')));
+  return l.length ? '<div class="grille g2">' + l.map(f => { const ps = f.participants || [], payes = ps.filter(p => p.paye).length;
+    return '<div class="carte carte-pad clic" data-act="edu-form-voir" data-id="' + f.id + '" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:10px"><div><div class="fort">' + esc(f.intitule) + '</div><div class="muet">' + (f.debut ? dfmt(new Date(f.debut + 'T00:00')) : '') + (f.lieu ? ' · ' + esc(f.lieu) : '') + (f.formateur ? ' · ' + esc(f.formateur) : '') + '</div></div>' + badge(fcfa(f.prix) + ' / pers.', 'b-gris') + '</div>' +
+      '<div class="calc-m" style="margin-top:10px"><div><span class="muet">Participants</span><b>' + ps.length + '</b></div><div><span class="muet">Ont payé</span><b>' + payes + '</b></div><div><span class="muet">Encaissé</span><b>' + fcfa(payes * num(f.prix)) + '</b></div></div></div>'; }).join('') + '</div>'
+    : '<div class="carte">' + vide('ecole', 'Aucune formation', 'Organisez vos sessions : participants, frais encaissés, présences et certificats.', btn('Nouvelle session', 'edu-form', 'btn-orange', 'plus')) + '</div>';
+}
+function eduMissions() {
+  const l = S.data.missions.slice().sort((a, b) => String(b.debut || '').localeCompare(String(a.debut || '')));
+  return l.length ? '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>École et objet</th><th>Période</th><th class="num">Honoraires</th><th>État</th><th></th></tr></thead><tbody>' + l.map(m => { const c = m.commandeId && S.data.commandes.find(x => x.id === m.commandeId);
+    return '<tr><td><b>' + esc(m.clientNom) + '</b><div class="muet">' + esc(m.objet) + '</div></td><td class="muet">' + (m.debut ? dfmt(new Date(m.debut + 'T00:00')) : '—') + (m.fin ? ' → ' + dfmt(new Date(m.fin + 'T00:00')) : '') + '</td><td class="num"><b>' + fcfa(m.honoraires) + '</b></td><td>' + badge(m.statut || 'en cours', m.statut === 'terminée' ? 'b-vert' : 'b-orange') + (c ? ' ' + badge(c.factureNumero + (reste(c) ? ' · à payer' : ' · payée'), reste(c) ? 'b-orange' : 'b-vert') : '') + '</td>' +
+      '<td class="num" style="white-space:nowrap">' + (ecrireModule('education') ? (!c ? '<button class="btn btn-orange btn-petit" data-act="mis-facturer" data-id="' + m.id + '">Facturer</button> ' : '') + (m.statut !== 'terminée' ? '<button class="btn btn-clair btn-petit" data-act="mis-fin" data-id="' + m.id + '">Terminer</button>' : '') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+    : '<div class="carte">' + vide('reglages', 'Aucune mission', 'Missions de conseil et de gestion d\'établissements : honoraires facturés en un clic.', btn('Nouvelle mission', 'edu-mis', 'btn-orange', 'plus')) + '</div>';
+}
+function eduSponsoring() {
+  const l = S.data.partenaires.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  return l.length ? '<div class="grille g2">' + l.map(p => { const ec = p.echeances || [], recu = ec.filter(e => e.recu).reduce((s, e) => s + num(e.montant), 0);
+    return '<div class="carte carte-pad"><div style="display:flex;justify-content:space-between;gap:10px"><div><div class="fort">' + esc(p.nom) + '</div><div class="muet">' + esc(p.type) + (p.contact ? ' · ' + esc(p.contact) : '') + '</div></div>' + badge(fcfa(p.montant), 'b-violet') + '</div>' +
+      (p.contreparties ? '<p class="muet" style="margin:8px 0">Contreparties : ' + esc(p.contreparties) + '</p>' : '') +
+      ec.map((e, j) => '<div class="ligne-liste" style="cursor:default"><span>' + (e.date ? dfmt(new Date(e.date + 'T00:00')) : '—') + ' · <b>' + fcfa(e.montant) + '</b></span>' + (e.recu ? badge('Reçu', 'b-vert') : ecrireModule('education') ? '<button class="btn btn-orange btn-petit" data-act="par-recu" data-id="' + p.id + '" data-k="' + j + '">Encaisser</button>' : badge('Attendu', 'b-orange')) + '</div>').join('') +
+      '<p class="muet" style="margin:8px 0 0">Reçu ' + fcfa(recu) + ' sur ' + fcfa(p.montant) + '</p>' + (ecrireModule('education') ? '<div class="actions" style="margin-top:8px">' + btn('Modifier', 'edu-par', 'btn-clair btn-petit', 'modifier', ' data-id="' + p.id + '"') + '</div>' : '') + '</div>'; }).join('') + '</div>'
+    : '<div class="carte">' + vide('argent', 'Aucun partenaire', 'Sponsors et partenaires : montants, contreparties et échéances, encaissés en caisse.', btn('Nouveau partenaire', 'edu-par', 'btn-orange', 'plus')) + '</div>';
+}
+
+/* ----- Stagiaires ----- */
+function formStagiaire(s) {
+  const nouveau = !s; s = s || { type: TYPES_STG[0], pole: 'DG Imprimerie', debut: isoJour(new Date()) };
+  modal({ titre: nouveau ? 'Nouveau stagiaire' : s.nom, large: true,
+    corps: '<form id="f-stg"><div class="ligne-champs">' + champ('Nom complet', input('nom', s.nom, 'required')) + champ('Téléphone', input('tel', s.tel, 'type="tel"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('École d\'origine', input('ecole', s.ecole, 'placeholder="Ex. : Lycée professionnel d\'Abobo"')) + champ('Filière / niveau', input('filiere', s.filiere)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Type de stage', select('type', TYPES_STG, s.type)) + champ('Pôle d\'accueil', select('pole', POLES, s.pole)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Début', input('debut', s.debut, 'type="date" required')) + champ('Fin', input('fin', s.fin, 'type="date" required')) + '</div>' +
+      champ('Tuteur (encadrant)', input('tuteur', s.tuteur)) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-stg">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-stg', el).onclick = async () => { const f = $('#f-stg', el), d = {}; ['nom', 'tel', 'ecole', 'filiere', 'type', 'pole', 'debut', 'fin', 'tuteur'].forEach(k => d[k] = v(f, k)); d.updatedAt = now();
+      if (!d.nom || !d.debut || !d.fin) return toast('Nom et période obligatoires.', true); if (d.fin < d.debut) return toast('La fin doit être après le début.', true);
+      await ecrire(nouveau ? db.collection('stagiaires').add(Object.assign(d, { presences: {}, statut: 'en cours', createdAt: now() })) : db.collection('stagiaires').doc(s.id).update(d), 'Stagiaire enregistré'); fermer(); }; } });
+}
+function ficheStagiaire(id) {
+  const s = S.data.stagiaires.find(x => x.id === id); if (!s) return;
+  const p = s.presences || {}, jours = Object.keys(p).sort(), nP = jours.filter(j => p[j] === 'P').length, nR = jours.filter(j => p[j] === 'R').length, nA = jours.filter(j => p[j] === 'A').length, ev = s.evaluation, ecrit = ecrireModule('education');
+  modal({ titre: s.nom, large: true,
+    corps: '<div class="detail-grille"><div><span>École</span>' + esc(s.ecole || '—') + '</div><div><span>Filière</span>' + esc(s.filiere || '—') + '</div><div><span>Type</span>' + esc(s.type) + '</div><div><span>Pôle</span>' + esc(s.pole || '—') + '</div><div><span>Période</span>' + (s.debut ? dfmt(new Date(s.debut + 'T00:00')) : '—') + ' → ' + (s.fin ? dfmt(new Date(s.fin + 'T00:00')) : '—') + '</div><div><span>Tuteur</span>' + esc(s.tuteur || '—') + '</div></div>' +
+      '<h3 class="h3">Présences</h3><div class="calc-m"><div><span class="muet">Présent</span><b>' + nP + ' j</b></div><div><span class="muet">Retards</span><b>' + nR + '</b></div><div><span class="muet">Absences</span><b style="' + (nA ? 'color:var(--rouge)' : '') + '">' + nA + '</b></div></div>' +
+      '<h3 class="h3">Évaluation</h3>' + (ev ? '<div class="detail-grille">' + CRITERES_STG.map((c, j) => '<div><span>' + esc(c) + '</span>' + '★'.repeat(num(ev.notes[j])) + '<span class="muet">' + '★'.repeat(5 - num(ev.notes[j])) + '</span></div>').join('') + '</div><p><b>Appréciation :</b> ' + esc(ev.appreciation) + '</p>' : '<p class="muet">Pas encore évalué.</p>'),
+    pied: ecrit ? '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button><button class="btn btn-clair btn-petit" data-a="eval">Évaluer</button><button class="btn btn-orange btn-petit" data-a="att">' + I('imprimer') + 'Attestation de stage</button>' : '<button class="btn btn-orange btn-petit" data-a="att">' + I('imprimer') + 'Attestation</button>',
+    ouvert: (el, fermer) => el.addEventListener('click', ev_ => { const a = ev_.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'mod') { fermer(); formStagiaire(s); } else if (a.dataset.a === 'eval') { fermer(); formEvaluation(s); } else attestationStage(s); }) });
+}
+function formEvaluation(s) {
+  const ev = s.evaluation || { notes: CRITERES_STG.map(() => 4), appreciation: '' };
+  modal({ titre: 'Évaluation · ' + s.nom, large: true,
+    corps: '<form id="f-ev">' + CRITERES_STG.map((c, j) => '<div class="droit"><span>' + esc(c) + '</span><div class="seg">' + [1, 2, 3, 4, 5].map(n => '<label><input type="radio" name="c' + j + '" value="' + n + '"' + (num(ev.notes[j]) === n ? ' checked' : '') + '><span>' + n + '</span></label>').join('') + '</div></div>').join('') +
+      champ('Appréciation générale (reprise sur l\'attestation)', '<textarea name="app" required>' + esc(ev.appreciation) + '</textarea>') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ev">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-ev', el).onclick = async () => { const f = $('#f-ev', el), d = { notes: CRITERES_STG.map((c, j) => num((f.querySelector('[name=c' + j + ']:checked') || {}).value)), appreciation: v(f, 'app'), par: S.profil.nom, le: new Date().toISOString() };
+      if (!d.appreciation) return toast('Rédigez l\'appréciation.', true);
+      await ecrire(db.collection('stagiaires').doc(s.id).update({ evaluation: d, updatedAt: now() }), 'Évaluation enregistrée'); fermer(); setTimeout(() => ficheStagiaire(s.id), 250); }; } });
+}
+function attestationStage(s) {
+  const e = ent(), p = s.presences || {}, jours = Object.keys(p).length, pres = Object.values(p).filter(x => x !== 'A').length, ev = s.evaluation;
+  $('#print-root').innerHTML = '<div class="doc attestation">' + enteteDoc() + '<h1 class="att-titre">ATTESTATION DE STAGE</h1>' +
+    '<p class="att-corps">Je soussigné(e), <b>' + esc(S.profil.nom) + '</b>, ' + esc(ROLES[role()] || '') + ' de <b>' + esc(e.nom) + '</b>, atteste que :</p>' +
+    '<p class="att-nom">' + esc(s.nom) + '</p>' +
+    '<p class="att-corps">' + (s.ecole ? 'élève / étudiant(e) de <b>' + esc(s.ecole) + '</b>' + (s.filiere ? ' (' + esc(s.filiere) + ')' : '') + ', ' : '') + 'a effectué un stage <b>' + esc(s.type.toLowerCase()) + '</b> au sein de notre pôle <b>' + esc(s.pole) + '</b>, du <b>' + (s.debut ? dfmt(new Date(s.debut + 'T00:00')) : '—') + '</b> au <b>' + (s.fin ? dfmt(new Date(s.fin + 'T00:00')) : '—') + '</b>' + (s.tuteur ? ', sous la responsabilité de ' + esc(s.tuteur) : '') + '.</p>' +
+    (jours ? '<p class="att-corps">Assiduité : ' + pres + ' jour(s) de présence sur ' + jours + ' jour(s) pointé(s).</p>' : '') +
+    (ev ? '<p class="att-corps"><b>Appréciation :</b> ' + esc(ev.appreciation) + '</p>' : '') +
+    '<p class="att-corps">En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit.</p>' +
+    '<p style="text-align:right;margin-top:24px">Fait à Abidjan, le ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</p>' +
+    '<div class="doc-sign"><div></div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '<br><br><br>Signature et cachet</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  setTimeout(() => window.print(), 150);
+}
+
+/* ----- Formations ----- */
+function formFormation(f0) {
+  const nouveau = !f0; f0 = f0 || { participants: [] };
+  modal({ titre: nouveau ? 'Nouvelle session de formation' : f0.intitule,
+    corps: '<form id="f-fo">' + champ('Intitulé', input('intitule', f0.intitule, 'required placeholder="Ex. : Gestion scolaire avec DG SCHOOLS"')) +
+      '<div class="ligne-champs">' + champ('Début', input('debut', f0.debut, 'type="date" required')) + champ('Fin', input('fin', f0.fin, 'type="date"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Lieu', input('lieu', f0.lieu)) + champ('Formateur', input('formateur', f0.formateur)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Frais par participant (F)', input('prix', f0.prix || '', 'inputmode="numeric"')) + champ('Durée (heures)', input('heures', f0.heures || '', 'inputmode="numeric"')) + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-fo">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-fo', el).onclick = async () => { const f = $('#f-fo', el), d = { intitule: v(f, 'intitule'), debut: v(f, 'debut'), fin: v(f, 'fin'), lieu: v(f, 'lieu'), formateur: v(f, 'formateur'), prix: num(v(f, 'prix')), heures: num(v(f, 'heures')), updatedAt: now() };
+      if (!d.intitule || !d.debut) return toast('Intitulé et date obligatoires.', true);
+      const ref = nouveau ? db.collection('formations').doc() : db.collection('formations').doc(f0.id);
+      await ecrire(nouveau ? ref.set(Object.assign(d, { participants: [], createdAt: now() })) : ref.update(d), 'Session enregistrée'); fermer(); setTimeout(() => ficheFormation(ref.id), 250); }; } });
+}
+function ficheFormation(id) {
+  const f = S.data.formations.find(x => x.id === id); if (!f) return;
+  const ps = f.participants || [], ecrit = ecrireModule('education');
+  modal({ titre: f.intitule, large: true,
+    corps: '<div class="detail-grille"><div><span>Dates</span>' + (f.debut ? dfmt(new Date(f.debut + 'T00:00')) : '—') + (f.fin ? ' → ' + dfmt(new Date(f.fin + 'T00:00')) : '') + '</div><div><span>Lieu</span>' + esc(f.lieu || '—') + '</div><div><span>Formateur</span>' + esc(f.formateur || '—') + '</div><div><span>Frais</span>' + fcfa(f.prix) + ' par participant</div></div>' +
+      '<h3 class="h3">Participants (' + ps.length + ')</h3>' + (ps.length ? ps.map((p, j) => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(p.nom) + '</b><div class="muet">' + esc([p.structure, p.tel].filter(Boolean).join(' · ')) + '</div></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' +
+        (ecrit ? '<label class="check" style="min-height:0"><input type="checkbox" data-pp="' + j + '"' + (p.present ? ' checked' : '') + '>Présent</label>' : '') +
+        (p.paye ? badge('Payé · ' + (p.factureNumero || ''), 'b-vert') : num(f.prix) && ecrit ? '<button class="btn btn-orange btn-petit" data-payer="' + j + '">Encaisser ' + fcfa(f.prix) + '</button>' : '') +
+        (p.present ? '<button class="btn btn-clair btn-petit" data-cert="' + j + '">' + I('imprimer') + 'Certificat</button>' : '') + '</div></div>').join('') : '<p class="muet">Aucun participant.</p>') +
+      (ecrit ? '<form id="f-pa" class="rl" style="flex-wrap:wrap;margin-top:8px"><input name="nom" placeholder="Nom du participant" aria-label="Nom" style="flex:1;min-width:140px"><input name="structure" placeholder="École / structure" aria-label="Structure" style="flex:1;min-width:120px"><input name="tel" placeholder="Téléphone" aria-label="Téléphone" style="width:130px"><button class="btn btn-clair btn-petit" type="submit">' + I('plus') + 'Inscrire</button></form>' : ''),
+    pied: '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier la session</button>' + (ps.some(p => p.present) ? '<button class="btn btn-orange btn-petit" data-a="certs">' + I('imprimer') + 'Tous les certificats</button>' : ''),
+    ouvert: (el, fermer) => {
+      const ref = db.collection('formations').doc(f.id), rouvrir = () => { fermer(); setTimeout(() => ficheFormation(f.id), 200); };
+      const fa = $('#f-pa', el); if (fa) fa.onsubmit = async e => { e.preventDefault(); const p = { nom: v(fa, 'nom'), structure: v(fa, 'structure'), tel: v(fa, 'tel'), paye: false, present: false }; if (!p.nom) return toast('Indiquez le nom.', true); await ecrire(ref.update({ participants: FV.arrayUnion(p), updatedAt: now() })); rouvrir(); };
+      $$('[data-pp]', el).forEach(cb => cb.onchange = async () => { const l = ps.map((p, j) => j === +cb.dataset.pp ? Object.assign({}, p, { present: cb.checked }) : p); await ecrire(ref.update({ participants: l, updatedAt: now() })); rouvrir(); });
+      el.addEventListener('click', async ev => {
+        const pay = ev.target.closest('[data-payer]');
+        if (pay) { const j = +pay.dataset.payer, p = ps[j]; const mode = await choisirMode('Encaisser ' + fcfa(f.prix) + ' de ' + p.nom + ' ?'); if (!mode) return;
+          const c = await facturerService({ clientNom: p.structure || p.nom, clientTel: p.tel, designation: 'Formation « ' + f.intitule + ' » · ' + p.nom, montant: f.prix, origine: 'formation', pole: POLE_EDU, encaisse: true, mode });
+          await ecrire(ref.update({ participants: ps.map((x, k) => k === j ? Object.assign({}, x, { paye: true, factureNumero: c.factureNumero, commandeId: c.id }) : x), updatedAt: now() }), 'Paiement encaissé · ' + c.factureNumero); rouvrir(); return; }
+        const ce = ev.target.closest('[data-cert]'); if (ce) { certificats(f, [ps[+ce.dataset.cert]]); return; }
+        const a = ev.target.closest('[data-a]'); if (!a) return;
+        if (a.dataset.a === 'mod') { fermer(); formFormation(f); } else certificats(f, ps.filter(p => p.present));
+      });
+    } });
+}
+function choisirMode(question) {
+  return new Promise(res => { let ok = false; modal({ titre: 'Encaissement', corps: '<p style="margin-top:0">' + esc(question) + '</p><form id="f-cm">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-cm">' + I('ok') + 'Encaisser</button>',
+    ouvert: (el, fermer) => { $('#b-cm', el).onclick = () => { ok = true; const m = v($('#f-cm', el), 'mode'); fermer(); res(m); }; const obs = new MutationObserver(() => { if (!el.isConnected) { obs.disconnect(); if (!ok) res(null); } }); obs.observe($('#modal-root'), { childList: true }); } }); });
+}
+function certificats(f, ps) {
+  const e = ent();
+  $('#print-root').innerHTML = ps.map(p => '<div class="doc certificat">' + '<div class="cert-logo">' + logoSVG(false) + '</div><h1>CERTIFICAT DE FORMATION</h1><p class="cert-txt">Le présent certificat est décerné à</p><p class="cert-nom">' + esc(p.nom) + '</p>' + (p.structure ? '<p class="cert-txt">' + esc(p.structure) + '</p>' : '') +
+    '<p class="cert-txt">pour avoir suivi avec assiduité la formation</p><p class="cert-intitule">« ' + esc(f.intitule) + ' »</p><p class="cert-txt">' + (f.debut ? 'du ' + dfmt(new Date(f.debut + 'T00:00')) : '') + (f.fin && f.fin !== f.debut ? ' au ' + dfmt(new Date(f.fin + 'T00:00')) : '') + (f.heures ? ' · ' + num(f.heures) + ' heures' : '') + (f.lieu ? ' · ' + esc(f.lieu) : '') + '</p>' +
+    '<div class="doc-sign"><div>Le formateur<br>' + esc(f.formateur || '') + '</div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '</div></div></div>').join('');
+  setTimeout(() => window.print(), 150);
+}
+
+/* ----- Missions de conseil et sponsoring ----- */
+function formMission() {
+  const ecs = S.data.clients.filter(c => c.type === 'etablissement');
+  modal({ titre: 'Nouvelle mission de conseil',
+    corps: '<form id="f-mi"><datalist id="dl-ec">' + ecs.map(c => '<option value="' + esc(c.nom) + '">').join('') + '</datalist>' + champ('École / établissement', input('clientNom', '', 'list="dl-ec" required')) + champ('Objet de la mission', input('objet', '', 'required placeholder="Ex. : audit de gestion et mise en place des procédures"')) +
+      '<div class="ligne-champs">' + champ('Début', input('debut', isoJour(new Date()), 'type="date"')) + champ('Fin prévue', input('fin', '', 'type="date"')) + '</div>' + champ('Honoraires (F)', input('honoraires', '', 'inputmode="numeric" required')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-mi">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-mi', el).onclick = async () => { const f = $('#f-mi', el), d = { clientNom: v(f, 'clientNom'), objet: v(f, 'objet'), debut: v(f, 'debut'), fin: v(f, 'fin'), honoraires: num(v(f, 'honoraires')), statut: 'en cours', createdAt: now() };
+      if (!d.clientNom || !d.objet || !d.honoraires) return toast('École, objet et honoraires obligatoires.', true);
+      const c = S.data.clients.find(x => norm(x.nom) === norm(d.clientNom)); d.clientId = c ? c.id : '';
+      await ecrire(db.collection('missions').add(d), 'Mission enregistrée'); fermer(); }; } });
+}
+function formPartenaire(p) {
+  const nouveau = !p; p = p || { type: 'Sponsor', echeances: [{ date: isoJour(new Date()), montant: '' }] };
+  const ligneEch = (e, j) => '<div class="rl" data-ech><input type="date" data-k="date" value="' + esc(e.date || '') + '" aria-label="Date" style="width:auto;flex:1"><input data-k="montant" inputmode="numeric" placeholder="Montant" value="' + esc(e.montant || '') + '" aria-label="Montant" style="flex:1">' + (e.recu ? badge('Reçu', 'b-vert') : '<button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button>') + '</div>';
+  modal({ titre: nouveau ? 'Nouveau partenaire' : p.nom,
+    corps: '<form id="f-pa2"><div class="ligne-champs">' + champ('Nom', input('nom', p.nom, 'required')) + champ('Type', select('type', ['Sponsor', 'Partenaire institutionnel', 'Mécène', 'Partenaire technique'], p.type)) + '</div>' +
+      champ('Contact', input('contact', p.contact, 'placeholder="Nom, téléphone"')) + champ('Montant total de l\'engagement (F)', input('montant', p.montant || '', 'inputmode="numeric"')) + champ('Contreparties', '<textarea name="contreparties" placeholder="Logo sur les manuels, visibilité aux salons…">' + esc(p.contreparties || '') + '</textarea>') +
+      '<p class="lbl">Échéances de versement</p><div id="ech-l">' + (p.echeances || []).map(ligneEch).join('') + '</div><button type="button" class="btn btn-clair btn-petit" id="add-ech">' + I('plus') + 'Ajouter une échéance</button></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-pa2">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      $('#add-ech', el).onclick = () => $('#ech-l', el).insertAdjacentHTML('beforeend', ligneEch({}, 0));
+      el.addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) d.parentElement.remove(); });
+      $('#b-pa2', el).onclick = async () => { const f = $('#f-pa2', el), anciens = p.echeances || [];
+        const ech = $$('[data-ech]', el).map((r, j) => ({ date: r.querySelector('[data-k=date]').value, montant: num(r.querySelector('[data-k=montant]').value), recu: !!(anciens[j] && anciens[j].recu && num(anciens[j].montant) === num(r.querySelector('[data-k=montant]').value)) })).filter(e => e.montant > 0);
+        const d = { nom: v(f, 'nom'), type: v(f, 'type'), contact: v(f, 'contact'), montant: num(v(f, 'montant')) || ech.reduce((s, e) => s + e.montant, 0), contreparties: v(f, 'contreparties'), echeances: ech, updatedAt: now() };
+        if (!d.nom) return toast('Le nom est obligatoire.', true);
+        await ecrire(nouveau ? db.collection('partenaires').add(Object.assign(d, { createdAt: now() })) : db.collection('partenaires').doc(p.id).update(d), 'Partenaire enregistré'); fermer(); };
+    } });
+}
+
+/* ============ Projet de construction de l'école du groupe (PDG et associés autorisés) ============ */
+const ETAPES_CH = ['Terrain', 'Autorisations', 'Plans', 'Gros œuvre', 'Second œuvre', 'Équipement', 'Ouverture'];
+PAGES.chantier = function () {
+  const k = S.data.chantier.find(x => x.id === 'principal') || { postes: [], etapes: ETAPES_CH.map(n => ({ nom: n, statut: 'à venir' })), documents: [] };
+  const deps = S.data.chantier.filter(x => x.type === 'depense').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const parPoste = {}; deps.forEach(d => { parPoste[d.poste] = (parPoste[d.poste] || 0) + num(d.montant); });
+  const budget = (k.postes || []).reduce((s, p) => s + num(p.budget), 0), reel = deps.reduce((s, d) => s + num(d.montant), 0), ecrit = ecrireModule('chantier');
+  return entete('Projet d\'école du groupe', 'Budget par poste, dépenses réelles, étapes et documents · visible du PDG et des associés autorisés', ecrit ? btn('Postes et étapes', 'ch-config', 'btn-clair', 'reglages') + btn('Nouvelle dépense', 'ch-dep', 'btn-orange', 'plus') : '') +
+    '<div class="grille g4" style="margin-bottom:16px">' + stat('Budget total', fcfa(budget), (k.postes || []).length + ' poste(s)', 'argent', ['#E8F0FC', '#164f96']) + stat('Dépensé', fcfa(reel), budget ? Math.round(reel / budget * 100) + ' % du budget' : '—', 'caisse', ['#FFF4E0', '#8a4f00']) +
+    stat('Écart', fcfa(budget - reel), budget - reel < 0 ? 'dépassement' : 'reste disponible', 'alerte', budget - reel < 0 ? ['#FDECEC', '#a11f1f'] : ['#E5F5EC', '#176b3b']) + stat('Avancement', (k.etapes || []).filter(e => e.statut === 'terminée').length + ' / ' + (k.etapes || []).length, 'étapes terminées', 'ok', ['#F0E9FB', '#5b2d9e']) + '</div>' +
+    '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Étapes</h2><div class="chaine">' + (k.etapes || []).map((e, j) => '<span class="' + (e.statut === 'terminée' ? 'fait' : e.statut === 'en cours' ? 'actuel' : '') + (ecrit ? ' clic' : '') + '"' + (ecrit ? ' data-act="ch-etape" data-k="' + j + '" title="Changer le statut"' : '') + '>' + esc(e.nom) + (e.date ? ' · ' + dfmt(new Date(e.date + 'T00:00')) : '') + '</span>').join('') + '</div>' + (ecrit ? '<p class="muet" style="margin:0">Touchez une étape pour la passer à « en cours » puis « terminée ».</p>' : '') + '</div>' +
+    '<div class="grille g2"><div class="carte carte-pad"><h2>Budget par poste</h2>' + ((k.postes || []).length ? k.postes.map(p => { const r = parPoste[p.nom] || 0, pct = num(p.budget) ? Math.min(100, Math.round(r / p.budget * 100)) : 0;
+      return '<div style="padding:8px 0;border-bottom:1px solid #F0EDE8"><div style="display:flex;justify-content:space-between;gap:10px"><b>' + esc(p.nom) + '</b><span class="num">' + fcfa(r) + ' / ' + fcfa(p.budget) + '</span></div><div class="progression" style="margin-top:6px"><i style="width:' + pct + '%;' + (r > num(p.budget) ? 'background:var(--rouge)' : '') + '"></i></div></div>'; }).join('') : '<p class="muet" style="margin:0">Ajoutez les postes du budget (terrain, gros œuvre, menuiserie, équipement…).</p>') + '</div>' +
+    '<div class="carte carte-pad"><h2>Dernières dépenses</h2>' + (deps.length ? deps.slice(0, 15).map(d => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(d.libelle) + '</b><div class="muet">' + esc(d.poste) + ' · ' + (d.date ? dfmt(new Date(d.date + 'T00:00')) : '') + (d.lien ? ' · <a href="' + esc(d.lien) + '" target="_blank" rel="noopener">justificatif</a>' : '') + '</div></div><span class="num fort">' + fcfa(d.montant) + '</span></div>').join('') : '<p class="muet" style="margin:0">Aucune dépense.</p>') +
+    '<h2 style="margin-top:16px">Documents</h2>' + ((k.documents || []).length ? k.documents.map(d => '<div class="ligne-liste" style="cursor:default"><a href="' + esc(d.lien) + '" target="_blank" rel="noopener">' + esc(d.nom) + '</a></div>').join('') : '<p class="muet" style="margin:0">Aucun document (titre foncier, permis, plans…).</p>') + '</div></div>';
+};
+function formChantierConfig() {
+  const k = S.data.chantier.find(x => x.id === 'principal') || { postes: [], etapes: ETAPES_CH.map(n => ({ nom: n, statut: 'à venir' })), documents: [] };
+  const lp = p => '<div class="rl" data-poste><input data-k="nom" value="' + esc(p.nom || '') + '" placeholder="Poste" aria-label="Poste" style="flex:2"><input data-k="budget" inputmode="numeric" value="' + esc(p.budget || '') + '" placeholder="Budget" aria-label="Budget" style="flex:1"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>';
+  const ld = d => '<div class="rl" data-doc><input data-k="nom" value="' + esc(d.nom || '') + '" placeholder="Document" aria-label="Document" style="flex:1"><input data-k="lien" type="url" value="' + esc(d.lien || '') + '" placeholder="Lien Google Drive" aria-label="Lien" style="flex:2"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>';
+  modal({ titre: 'Postes du budget, étapes et documents', large: true,
+    corps: '<p class="lbl">Postes du budget</p><div id="ch-p">' + ((k.postes || []).length ? k.postes : [{ nom: 'Terrain' }, { nom: 'Gros œuvre' }, { nom: 'Second œuvre' }, { nom: 'Équipement et mobilier' }]).map(lp).join('') + '</div><button type="button" class="btn btn-clair btn-petit" id="ch-ap">' + I('plus') + 'Poste</button>' +
+      '<p class="lbl" style="margin-top:14px">Documents</p><div id="ch-d">' + (k.documents || []).map(ld).join('') + '</div><button type="button" class="btn btn-clair btn-petit" id="ch-ad">' + I('plus') + 'Document</button>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ch">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      $('#ch-ap', el).onclick = () => $('#ch-p', el).insertAdjacentHTML('beforeend', lp({})); $('#ch-ad', el).onclick = () => $('#ch-d', el).insertAdjacentHTML('beforeend', ld({}));
+      el.addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) d.parentElement.remove(); });
+      $('#b-ch', el).onclick = async () => {
+        const postes = $$('[data-poste]', el).map(r => ({ nom: r.querySelector('[data-k=nom]').value.trim(), budget: num(r.querySelector('[data-k=budget]').value) })).filter(p => p.nom);
+        const documents = $$('[data-doc]', el).map(r => ({ nom: r.querySelector('[data-k=nom]').value.trim(), lien: r.querySelector('[data-k=lien]').value.trim() })).filter(d => d.nom && /^https?:\/\//.test(d.lien));
+        await ecrire(db.collection('chantier').doc('principal').set({ type: 'config', postes, documents, etapes: k.etapes || ETAPES_CH.map(n => ({ nom: n, statut: 'à venir' })), updatedAt: now() }, { merge: true }), 'Projet enregistré'); fermer(); };
+    } });
+}
+function formChantierDep() {
+  const k = S.data.chantier.find(x => x.id === 'principal');
+  if (!k || !(k.postes || []).length) return toast('Créez d\'abord les postes du budget.', true);
+  modal({ titre: 'Dépense du projet d\'école',
+    corps: '<form id="f-chd">' + champ('Libellé', input('libelle', '', 'required placeholder="Ex. : livraison de ciment, 200 sacs"')) + '<div class="ligne-champs">' + champ('Poste', select('poste', k.postes.map(p => p.nom), k.postes[0].nom)) + champ('Montant (F)', input('montant', '', 'inputmode="numeric" required')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Date', input('date', isoJour(new Date()), 'type="date"')) + champ('Justificatif (lien)', input('lien', '', 'type="url" placeholder="https://…"')) + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-chd">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-chd', el).onclick = async () => { const f = $('#f-chd', el), d = { type: 'depense', libelle: v(f, 'libelle'), poste: v(f, 'poste'), montant: num(v(f, 'montant')), date: v(f, 'date'), lien: v(f, 'lien'), par: S.profil.nom, createdAt: now() };
+      if (!d.libelle || !d.montant) return toast('Libellé et montant obligatoires.', true);
+      await ecrire(db.collection('chantier').add(d), 'Dépense enregistrée'); journaliser('prix', 'Projet d\'école · dépense ' + d.poste + ' : ' + d.libelle + ' · ' + fcfa(d.montant)); fermer(); }; } });
+}
+
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
@@ -2686,6 +3025,28 @@ const ACT = {
   aller: d => { location.hash = '#/' + d.r; },
   'pdg-t': d => { S.f.pdgT = d.k; page(); },
   'ecole-nouvelle': () => formEcole(),
+  'cs-nouveau': () => formProjet(),
+  'cs-voir': d => ficheProjet(d.id),
+  'cs-f': d => { S.f.csF = d.k; page(); },
+  'edu-t': d => { S.f.eduT = d.k; page(); },
+  'edu-stg': () => formStagiaire(),
+  'edu-stg-voir': d => ficheStagiaire(d.id),
+  'edu-form': () => formFormation(),
+  'edu-form-voir': d => ficheFormation(d.id),
+  'edu-mis': () => formMission(),
+  'edu-par': d => formPartenaire(d.id ? S.data.partenaires.find(x => x.id === d.id) : null),
+  'mis-facturer': async d => { const m = S.data.missions.find(x => x.id === d.id); if (!m || !await confirmer('Émettre la facture des honoraires de ' + fcfa(m.honoraires) + ' pour ' + m.clientNom + ' ?', 'Facturer')) return;
+    const c = await facturerService({ clientId: m.clientId, clientNom: m.clientNom, designation: 'Mission de conseil · ' + m.objet, montant: m.honoraires, origine: 'conseil', pole: POLE_EDU, extra: (b, id) => b.update(db.collection('missions').doc(m.id), { commandeId: id, updatedAt: now() }) });
+    toast('Facture ' + c.factureNumero + ' émise'); },
+  'mis-fin': async d => { if (await confirmer('Marquer la mission comme terminée ?', 'Terminer')) ecrire(db.collection('missions').doc(d.id).update({ statut: 'terminée', updatedAt: now() }), 'Mission terminée'); },
+  'par-recu': async d => { const p = S.data.partenaires.find(x => x.id === d.id), j = +d.k, e = p && p.echeances[j]; if (!e) return; const mode = await choisirMode('Encaisser ' + fcfa(e.montant) + ' de ' + p.nom + ' ?'); if (!mode) return;
+    await facturerService({ clientNom: p.nom, designation: (p.type === 'Sponsor' ? 'Sponsoring' : 'Partenariat') + ' · ' + p.nom + (e.date ? ' · échéance du ' + dfmt(new Date(e.date + 'T00:00')) : ''), montant: e.montant, origine: 'sponsoring', pole: POLE_EDU, encaisse: true, mode,
+      extra: b => b.update(db.collection('partenaires').doc(p.id), { echeances: p.echeances.map((x, k) => k === j ? Object.assign({}, x, { recu: true, recuLe: new Date().toISOString() }) : x), updatedAt: now() }) });
+    toast('Versement encaissé'); },
+  'ch-config': () => formChantierConfig(),
+  'ch-dep': () => formChantierDep(),
+  'ch-etape': async d => { const k = S.data.chantier.find(x => x.id === 'principal'); if (!k) return toast('Enregistrez d\'abord les postes du projet.', true); const j = +d.k, cyc = { 'à venir': 'en cours', 'en cours': 'terminée', 'terminée': 'à venir' };
+    const et = k.etapes.map((e, i) => i === j ? Object.assign({}, e, { statut: cyc[e.statut] || 'en cours', date: cyc[e.statut] === 'terminée' ? isoJour(new Date()) : e.date }) : e); ecrire(db.collection('chantier').doc('principal').update({ etapes: et, updatedAt: now() })); },
   'ed-t': d => { S.f.edT = d.k; page(); },
   'ed-e': d => { S.f.edE = d.k; page(); },
   'ed-voir': d => ficheTitre(d.id),
