@@ -1491,7 +1491,7 @@ function formAchat(a0) {
       '<div class="ligne-champs">' + champ('Unités par lot', input('qteLot', a.qteLot || '', 'inputmode="numeric"')) + champ('Transport et frais (F)', input('frais', '', 'inputmode="numeric" placeholder="0"')) + '</div>' +
       champ('Fournisseur', input('fournisseur', '', 'list="dl-fourn" placeholder="Nom du fournisseur"')) +
       '<div class="apercu" id="ach-res"></div>' +
-      '<label class="check"><input type="checkbox" name="paye" checked> Payé maintenant (enregistrer la dépense en caisse)</label><div class="ligne-champs" style="margin-top:8px">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div></form>',
+      '<label class="check"><input type="checkbox" name="initial"> Stock de départ (déjà payé avant de commencer avec l\'application)</label><label class="check"><input type="checkbox" name="paye" checked> Payé maintenant (enregistrer la dépense en caisse)</label><div class="ligne-champs" style="margin-top:8px">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div></form>',
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ach">' + I('ok') + 'Enregistrer l\'achat</button>',
     ouvert: (el, fermer) => {
       const f = $('#f-ach', el), sel = f.querySelector('[name=articleId]');
@@ -1504,13 +1504,14 @@ function formAchat(a0) {
       };
       sel.onchange = () => { const x = art(); f.querySelector('[name=prixLot]').value = x.prixLot || ''; f.querySelector('[name=qteLot]').value = x.qteLot || ''; calc(); };
       f.addEventListener('input', calc); calc();
+      const ini = f.querySelector('[name=initial]'), py = f.querySelector('[name=paye]'); ini.onchange = () => { py.closest('label').style.opacity = ini.checked ? .45 : 1; py.disabled = ini.checked; f.querySelector('[name=mode]').closest('.ligne-champs').style.display = ini.checked ? 'none' : ''; };
       $('#b-ach', el).onclick = () => {
         const r = calc(); if (!(r.qte > 0) || !(r.montant > 0)) return toast('Indiquez le nombre de lots, le prix d\'un lot et les unités par lot.', true);
-        const b = db.batch(), ra = db.collection('achats').doc(), fournisseur = v(f, 'fournisseur'), paye = f.querySelector('[name=paye]').checked;
-        b.set(ra, { articleId: r.x.id, articleNom: r.x.nom, unite: r.x.unite || '', fournisseur, nbLots: r.n, prixLot: r.pl, qteLot: r.ql, frais: r.fr, quantite: r.qte, montant: r.montant, prixUnitaire: Math.round(r.pu * 100) / 100, paye, par: S.profil.nom, createdAt: now() });
+        const b = db.batch(), ra = db.collection('achats').doc(), fournisseur = v(f, 'fournisseur'), initial = f.querySelector('[name=initial]').checked, paye = initial || f.querySelector('[name=paye]').checked;
+        b.set(ra, { articleId: r.x.id, articleNom: r.x.nom, unite: r.x.unite || '', fournisseur, nbLots: r.n, prixLot: r.pl, qteLot: r.ql, frais: r.fr, quantite: r.qte, montant: r.montant, prixUnitaire: Math.round(r.pu * 100) / 100, paye, initial, par: S.profil.nom, createdAt: now() });
         b.update(db.collection('stock').doc(r.x.id), { quantite: FV.increment(r.qte), prixUnitaire: Math.round(r.cmup * 100) / 100, prixLot: r.pl, qteLot: r.ql, fournisseur, updatedAt: now() });
-        b.set(db.collection('mouvements').doc(), { articleId: r.x.id, articleNom: r.x.nom, type: 'entree', qte: r.qte, motif: 'Achat' + (fournisseur ? ' · ' + fournisseur : ''), par: S.profil.nom, createdAt: now() });
-        if (paye) b.set(db.collection('depenses').doc(), { libelle: 'Achat · ' + fq(r.n) + ' × ' + r.x.nom, montant: r.montant, categorie: r.x.categorie === 'Encre & toner' ? 'Encre & toner' : 'Papier & consommables', mode: v(f, 'mode'), date: TS.now(), achatId: ra.id, par: S.profil.nom, createdAt: now() });
+        b.set(db.collection('mouvements').doc(), { articleId: r.x.id, articleNom: r.x.nom, type: 'entree', qte: r.qte, motif: (initial ? 'Stock de départ' : 'Achat') + (fournisseur ? ' · ' + fournisseur : ''), par: S.profil.nom, createdAt: now() });
+        if (paye && !initial) b.set(db.collection('depenses').doc(), { libelle: 'Achat · ' + fq(r.n) + ' × ' + r.x.nom, montant: r.montant, categorie: r.x.categorie === 'Encre & toner' ? 'Encre & toner' : 'Papier & consommables', mode: v(f, 'mode'), date: TS.now(), achatId: ra.id, par: S.profil.nom, createdAt: now() });
         ecrire(b.commit()); fermer(); toast('Achat enregistré · nouveau prix unitaire ' + fcfa(r.cmup));
       };
     }
@@ -3177,6 +3178,7 @@ const AIDE = [
   [['Nombre de lots achetés'], 'Nombre de lots achetés', '<p>Combien de lots vous avez achetés cette fois-ci.</p><p class="ex">Exemple : 5 rames → mettez 5. Le stock augmentera de 5 × 500 = 2 500 feuilles.</p>'],
   [['Transport et frais'], 'Transport et frais', '<p>Le transport, la livraison ou d\'autres frais payés pour cet achat. Ils sont répartis sur chaque unité, pour que le coût de revient soit juste.</p>'],
   [['Fournisseur'], 'Fournisseur', '<p>Le magasin ou la personne qui vous a vendu l\'article. Utile pour retrouver où vous achetez le moins cher et pour suivre vos dettes fournisseurs.</p>'],
+  [['Stock de départ'], 'Stock de départ', '<p>Cochez quand vous saisissez ce que vous aviez <b>déjà</b> en magasin avant d\'utiliser l\'application, et qui est déjà payé.</p><p>Le stock et le prix de revient sont mis à jour, mais <b>aucune dépense</b> n\'est enregistrée aujourd\'hui : votre caisse et vos finances restent justes.</p><p class="ex">Exemple : il vous reste 3 rames de papier achetées 3 500 F la rame le mois dernier → 3 lots, 3 500 F, 500 unités par lot, case cochée.</p><p>Pour les vrais achats à partir de maintenant, laissez cette case vide.</p>'],
   [['Payé maintenant'], 'Payé maintenant', '<p><b>Coché</b> : l\'achat est payé tout de suite. L\'application enregistre aussi la dépense dans la caisse (ou le compte choisi).</p><p><b>Décoché</b> : vous achetez à crédit. L\'achat apparaîtra dans les <b>dettes fournisseurs</b> (Finances du groupe).</p>'],
   [['Quantité en stock'], 'Quantité en stock', '<p>Ce que vous avez <b>aujourd\'hui</b> dans le magasin, compté dans l\'unité de consommation.</p><p class="ex">Exemple : 3 rames entamées + 200 feuilles = 1 700 feuilles.</p><p>Ensuite, ne la modifiez plus à la main : elle augmente avec les achats et diminue toute seule avec les commandes.</p>'],
   [['Seuil d\'alerte'], 'Seuil d\'alerte', '<p>La quantité en dessous de laquelle l\'application vous <b>prévient</b> qu\'il faut racheter (alerte rouge à l\'accueil et dans le stock).</p><p class="ex">Exemple : 1 000 feuilles pour le papier A4, soit deux rames.</p><p>Conseil : prévoyez de quoi tenir le temps d\'aller chez le fournisseur.</p>'],
