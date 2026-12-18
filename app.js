@@ -60,6 +60,7 @@ const P = {
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
   fleche: '<path d="m9 18 6-6-6-6"/>',
   'fleche-g': '<path d="m15 18-6-6 6-6"/>',
+  livre: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M9 7h7M9 11h5"/>',
   ecole: '<path d="M3 10 12 5l9 5-9 5z"/><path d="M7 12v5c1.5 1.5 3 2 5 2s3.5-.5 5-2v-5"/><path d="M21 10v6"/>',
   bouclier: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   comptoir: '<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',
@@ -96,20 +97,20 @@ function marqueSVG() {
 }
 
 /* ============ État ============ */
-const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'users'];
+const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
-const ROLES = { pdg: 'PDG', admin: 'Administrateur (gérant)', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier', associe: 'Associé' };
+const ROLES = { pdg: 'PDG', admin: 'Administrateur (gérant)', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier', editeur: 'Éditeur / correcteur', associe: 'Associé' };
 const ETAPES = ['reçue', 'maquette', 'BAT validé', 'impression', 'finition', 'prête', 'livrée'];
 const BADGE_STATUT = { 'reçue': 'b-gris', maquette: 'b-violet', 'BAT validé': 'b-bleu', impression: 'b-orange', finition: 'b-orange', 'prête': 'b-vert', 'livrée': 'b-noir', 'annulée': 'b-rouge', 'en attente': 'b-gris', 'accepté': 'b-vert', 'refusé': 'b-rouge' };
 const MODES = ['Espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Virement', 'Chèque'];
-const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Électricité', 'Loyer', 'Salaires', 'Transport', 'Maintenance', 'Internet & téléphone', 'Autre'];
+const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Droits d\'auteur', 'Électricité', 'Loyer', 'Salaires', 'Transport', 'Maintenance', 'Internet & téléphone', 'Autre'];
 const NAV = [
-  { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
   { id: 'comptoir', lib: 'Comptoir', ic: 'comptoir', g: 'Opérations', roles: ['admin', 'caissier'] },
   { id: 'production', lib: 'Atelier', ic: 'atelier', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
   { id: 'livraisons', lib: 'Livraisons', ic: 'livraison', g: 'Opérations', roles: ['admin', 'caissier'] },
@@ -121,10 +122,11 @@ const NAV = [
   { id: 'caisse', lib: 'Caisse et dépenses', ic: 'caisse', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
   { id: 'etablissements', lib: 'Établissements', ic: 'ecole', g: 'Pôles', roles: ['admin', 'caissier'] },
+  { id: 'editions', lib: 'DG Éditions', ic: 'livre', g: 'Pôles', roles: ['admin', 'caissier', 'editeur'] },
   { id: 'pdg', lib: 'Espace PDG', ic: 'bouclier', g: 'Direction', roles: ['pdg'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
-  { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur'] }
+  { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] }
 ];
 const role = () => (S.profil && S.profil.role) || 'operateur';
 const estAdmin = () => role() === 'admin' || role() === 'pdg';
@@ -318,7 +320,7 @@ function ecouter() {
     let q = db.collection(c);
     if (c === 'clotures' && role() === 'operateur') return;
     if ((c === 'achats' || c === 'factures') && role() === 'operateur') return;
-    if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures', 'achats', 'factures'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
+    if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'ventesLivres'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
     S.unsub.push(q.onSnapshot(snap => {
       S.data[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts)));
       rafraichir();
@@ -843,7 +845,7 @@ function formEmploye(x) {
   x = x || { role: 'caissier', actif: true };
   if (x.role === 'pdg') return toast(x.id === S.user.uid ? 'Votre compte PDG se gère dans l\'Espace PDG › Sécurité.' : 'Le compte PDG est verrouillé.', true);
   if (!nouveau && !estPDG() && x.role === 'admin') return toast('Seul le PDG peut modifier un administrateur.', true);
-  const rolesOk = estPDG() ? ['admin', 'caissier', 'operateur'] : ['caissier', 'operateur'];
+  const rolesOk = estPDG() ? ['admin', 'caissier', 'operateur', 'editeur'] : ['caissier', 'operateur', 'editeur'];
   modal({
     titre: nouveau ? 'Ajouter un employé' : 'Modifier ' + x.nom,
     corps: '<form id="f-emp">' + champ('Nom complet', input('nom', x.nom, 'required')) +
@@ -1191,7 +1193,7 @@ PAGES.production = function () {
 /* ============ Livraisons ============ */
 PAGES.livraisons = function () {
   const pretes = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'prête');
-  const livrees = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'livrée' && c.origine !== 'abonnement').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 15);
+  const livrees = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'livrée' && c.origine !== 'abonnement' && c.origine !== 'livre').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 15);
   return entete('Livraisons', pretes.length + ' travail(aux) prêt(s) à remettre') +
     (pretes.length ? '<div class="grille g3" style="margin-bottom:20px">' + pretes.map(c => '<div class="carte carte-pad"><div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(c.clientNom) + '</b><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></div>' + etatPaiement(c) + '</div>' +
       '<div style="margin:10px 0" class="muet">' + (c.clientTel ? esc(c.clientTel) + ' · ' : '') + (reste(c) ? '<b style="color:var(--rouge)">Reste ' + fcfa(reste(c)) + '</b>' : 'Tout est payé') + '</div>' +
@@ -1531,6 +1533,7 @@ const MODULES_ASSOC = [
   { k: 'stock', lib: 'Stock et achats', pages: ['stock'], ecrit: ['stock', 'mouvements', 'achats', 'depenses'], lit: [] },
   { k: 'facturation', lib: 'Facturation et avoirs', pages: ['facturation'], ecrit: ['factures', 'commandes', 'compteurs'], lit: ['paiements', 'clients'] },
   { k: 'ecoles', lib: 'Établissements et abonnements DG SCHOOLS', pages: ['etablissements'], ecrit: ['contrats', 'clients', 'commandes', 'factures', 'compteurs'], lit: ['paiements'] },
+  { k: 'editions', lib: 'DG Éditions : titres, ventes et droits d\'auteur', pages: ['editions'], ecrit: ['titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'commandes', 'paiements', 'depenses', 'compteurs', 'clients'], lit: ['produits', 'stock'] },
   { k: 'finances', lib: 'Finances : caisse, dépenses et rapports', pages: ['caisse', 'rapports'], ecrit: ['paiements', 'depenses', 'clotures', 'commandes'], lit: ['clients', 'factures', 'achats', 'stock'] }
 ];
 const POLES = ['DG Imprimerie', 'DG Éditions', 'DG SCHOOLS', 'Cellule scientifique', 'Éducation et formation'];
@@ -2163,6 +2166,407 @@ function lettreRelance(c, s) {
   setTimeout(() => window.print(), 150);
 }
 
+/* ============ LOT 4 · DG Éditions et auteurs ============ */
+const ETAPES_ED = ['manuscrit reçu', 'lecture du comité', 'accepté', 'correction', 'mise en page', 'couverture', 'BAT auteur', 'ISBN et dépôt légal', 'impression', 'diffusion'];
+const FORMATS_LIVRE = ['13 × 20 cm (roman)', 'A5 · 14,8 × 21 cm', '17 × 24 cm (manuel)', 'A4 · 21 × 29,7 cm', '24 × 24 cm (album jeunesse)'];
+const GENRES = ['Roman', 'Nouvelles', 'Poésie', 'Essai', 'Religion', 'Jeunesse', 'Manuel scolaire', 'Parascolaire', 'Biographie', 'Autre'];
+const TYPES_CT = {
+  editeur: { lib: 'À compte d\'éditeur', aide: 'DG Éditions finance ; l\'auteur touche des droits sur le prix public.', pctLib: 'Droits d\'auteur (% du prix public)', defPct: 10 },
+  auteur: { lib: 'À compte d\'auteur', aide: 'L\'auteur paie la fabrication sur devis ; il reçoit sa part des recettes des ventes faites par DG.', pctLib: 'Part de l\'auteur (% des recettes nettes)', defPct: 70 },
+  coedition: { lib: 'Coédition', aide: 'Frais et recettes partagés ; l\'auteur ou le coéditeur reçoit sa part des recettes nettes.', pctLib: 'Part du coéditeur (% des recettes nettes)', defPct: 50 }
+};
+const CANAUX = { boutique: 'Boutique DG', salon: 'Salon / dédicace', ligne: 'Vente en ligne', depot: 'Dépositaire (dépôt-vente)' };
+const MAGASIN = 'magasin';
+const cleLieu = n => norm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'lieu';
+const titre = id => S.data.titres.find(t => t.id === id);
+const auteur = id => S.data.auteurs.find(a => a.id === id);
+const stockLieu = (t, k) => num((t.stockLieux || {})[k]);
+const stockTotal = t => Object.values(t.stockLieux || {}).reduce((s, x) => s + num(x), 0);
+const nomLieu = (t, k) => k === MAGASIN ? 'Magasin DG' : ((t.lieux || {})[k] || k);
+const ventesTitre = t => S.data.ventesLivres.filter(v_ => v_.titreId === t.id && v_.type === 'vente');
+const estAr = t => t.langue === 'ar';
+const badgeEtape = e => badge(e, e === 'refusé' ? 'b-rouge' : e === 'diffusion' ? 'b-vert' : ETAPES_ED.indexOf(e) <= 1 ? 'b-gris' : ETAPES_ED.indexOf(e) <= 2 ? 'b-bleu' : 'b-orange');
+const titreAffiche = t => '<span' + (estAr(t) ? ' dir="rtl" lang="ar" class="ar"' : '') + '>' + esc(t.titre) + '</span>';
+
+/* ----- Période des relevés de droits ----- */
+function periodeDroits(k) {
+  const d = new Date(), a = d.getFullYear(), q = Math.floor(d.getMonth() / 3);
+  if (k === 'trimp') { const qq = q === 0 ? 3 : q - 1, aa = q === 0 ? a - 1 : a; return { du: new Date(aa, qq * 3, 1), au: new Date(aa, qq * 3 + 3, 1), lib: (qq + 1) + 'e trimestre ' + aa }; }
+  if (k === 'sem') { const s = d.getMonth() < 6 ? 0 : 6; return { du: new Date(a, s, 1), au: new Date(a, s + 6, 1), lib: (s ? '2e' : '1er') + ' semestre ' + a }; }
+  if (k === 'an') return { du: new Date(a, 0, 1), au: new Date(a + 1, 0, 1), lib: 'année ' + a };
+  if (k === 'anp') return { du: new Date(a - 1, 0, 1), au: new Date(a, 0, 1), lib: 'année ' + (a - 1) };
+  return { du: new Date(a, q * 3, 1), au: new Date(a, q * 3 + 3, 1), lib: (q + 1) + 'e trimestre ' + a };
+}
+/* Droits d'un titre sur une période : exemplaires vendus × prix × %, moins l'avance non encore récupérée */
+function droitsTitre(t, p) {
+  const ct = t.contrat || {}, T = TYPES_CT[ct.type]; if (!T) return null;
+  const vs = ventesTitre(t).filter(v_ => { const d = toDate(v_.date || v_.createdAt); return d && d >= p.du && d < p.au; });
+  const qte = vs.reduce((s, v_) => s + num(v_.qte), 0), recettes = vs.reduce((s, v_) => s + num(v_.montant) - num(v_.commission) - num(v_.commissionApporteur), 0);
+  const pct = num(ct.droitsPct), base = ct.type === 'editeur' ? qte * num(t.prixPublic) : recettes, brut = Math.round(base * pct / 100);
+  const regs = S.data.droitsLivres.filter(r => r.titreId === t.id), deja = regs.find(r => r.periodeCle === isoJour(p.du) + '_' + isoJour(p.au));
+  const avanceRest = Math.max(0, num(ct.avanceVersee ? ct.avance : 0) - regs.reduce((s, r) => s + num(r.avanceImputee), 0) + (deja ? num(deja.avanceImputee) : 0));
+  const imputee = Math.min(avanceRest, brut);
+  return { t, T, ct, vs, qte, recettes, pct, base, brut, avanceRest, imputee, net: brut - imputee, deja };
+}
+
+/* ============ Page DG Éditions ============ */
+const ONGLETS_ED = [['titres', 'Titres et manuscrits'], ['ventes', 'Ventes et stock'], ['droits', 'Droits d\'auteur'], ['auteurs', 'Auteurs'], ['promotion', 'Promotion'], ['commissions', 'Commissions']];
+PAGES.editions = function () {
+  const t = S.f.edT || 'titres', ecrit = !estAssocie() || niveauPage('editions') === 'ecrire';
+  const m0 = debutMois(new Date()), vm = S.data.ventesLivres.filter(v_ => v_.type === 'vente' && toDate(v_.date || v_.createdAt) >= m0);
+  const enCoursEd = S.data.titres.filter(x => x.etape !== 'diffusion' && x.etape !== 'refusé').length;
+  return entete('DG Éditions', 'Manuscrits, chaîne éditoriale, ventes, stock et droits d\'auteur',
+    ecrit ? (t === 'auteurs' ? btn('Nouvel auteur', 'ed-auteur', 'btn-orange', 'plus') : t === 'promotion' ? btn('Nouvel événement', 'ed-promo', 'btn-orange', 'plus') : t === 'ventes' ? btn('Placer en dépôt', 'ed-depot', 'btn-clair', 'livraison') + btn('Nouvelle vente', 'ed-vente', 'btn-orange', 'plus') : btn('Nouveau manuscrit', 'ed-titre', 'btn-orange', 'plus')) : '') +
+    '<div class="grille g4" style="margin-bottom:16px">' + stat('Titres en préparation', enCoursEd, S.data.titres.filter(x => x.etape === 'diffusion').length + ' titre(s) en diffusion', 'livre', ['#E8F0FC', '#164f96']) +
+    stat('Exemplaires vendus ce mois', vm.reduce((s, v_) => s + num(v_.qte), 0), fcfa(vm.reduce((s, v_) => s + num(v_.montant), 0)) + ' de ventes', 'argent', ['#E5F5EC', '#176b3b']) +
+    stat('Stock d\'exemplaires', S.data.titres.reduce((s, x) => s + stockTotal(x), 0), S.data.titres.reduce((s, x) => s + stockTotal(x) - stockLieu(x, MAGASIN), 0) + ' en dépôt-vente', 'stock', ['#FFF4E0', '#8a4f00']) +
+    stat('Manuscrits à lire', S.data.titres.filter(x => x.etape === 'manuscrit reçu' || x.etape === 'lecture du comité').length, 'en attente de décision', 'alerte', ['#FDECEC', '#a11f1f']) + '</div>' +
+    '<div class="puces onglets" style="margin-bottom:16px">' + ONGLETS_ED.map(([k, l]) => '<button class="puce' + (t === k ? ' actif' : '') + '" data-act="ed-t" data-k="' + k + '">' + l + '</button>').join('') + '</div>' +
+    ({ titres: edTitres, ventes: edVentes, droits: edDroits, auteurs: edAuteurs, promotion: edPromotion, commissions: edCommissions }[t] || edTitres)();
+};
+POST.editions = c => { const q = $('#q-ed', c); if (q) q.oninput = () => { S.f.edQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-ed'); n.focus(); n.setSelectionRange(pos, pos); }; };
+
+function edTitres() {
+  const f = S.f.edE || '', q = norm(S.f.edQ || '');
+  const l = S.data.titres.filter(t => (!f || (f === 'prep' ? ETAPES_ED.indexOf(t.etape) >= 2 && t.etape !== 'diffusion' : f === 'lecture' ? ETAPES_ED.indexOf(t.etape) < 2 : t.etape === f)) && (!q || norm([t.titre, t.auteurNom, t.isbn, t.genre].join(' ')).indexOf(q) >= 0))
+    .sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+  return '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-ed" type="search" placeholder="Titre, auteur, ISBN, genre…" value="' + esc(S.f.edQ || '') + '" aria-label="Rechercher"></label><div class="puces">' +
+    [['', 'Tous'], ['lecture', 'À lire'], ['prep', 'En fabrication'], ['diffusion', 'En diffusion'], ['refusé', 'Refusés']].map(([k, lib]) => '<button class="puce' + (f === k ? ' actif' : '') + '" data-act="ed-e" data-k="' + k + '">' + lib + '</button>').join('') + '</div></div>' +
+    (l.length ? '<div class="grille g3">' + l.map(t => { const i = ETAPES_ED.indexOf(t.etape), vendus = ventesTitre(t).reduce((s, v_) => s + num(v_.qte), 0);
+      return '<div class="carte carte-pad clic livre-carte" data-act="ed-voir" data-id="' + t.id + '"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="fort">' + titreAffiche(t) + '</div><div class="muet">' + esc(t.auteurNom || '—') + ' · ' + esc(t.genre || '') + (t.pages ? ' · ' + num(t.pages) + ' p.' : '') + '</div></div>' + badge(estAr(t) ? 'Arabe' : 'Français', estAr(t) ? 'b-violet' : 'b-gris') + '</div>' +
+        '<div style="margin:10px 0 8px">' + badgeEtape(t.etape) + (t.contrat && t.contrat.type ? ' ' + badge(TYPES_CT[t.contrat.type].lib, 'b-gris') : '') + '</div>' +
+        (i >= 0 ? '<div class="progression" title="' + esc(t.etape) + '"><i style="width:' + Math.round((i + 1) / ETAPES_ED.length * 100) + '%"></i></div>' : '') +
+        (t.etape === 'diffusion' ? '<div class="calc-m" style="margin-top:10px"><div><span class="muet">Prix public</span><b>' + fcfa(t.prixPublic) + '</b></div><div><span class="muet">Vendus</span><b>' + vendus + '</b></div><div><span class="muet">En stock</span><b>' + stockTotal(t) + '</b></div></div>' : '') + '</div>'; }).join('') + '</div>'
+      : '<div class="carte">' + vide('livre', 'Aucun titre', 'Enregistrez chaque manuscrit reçu : il suivra la chaîne jusqu\'à la diffusion.', btn('Nouveau manuscrit', 'ed-titre', 'btn-orange', 'plus')) + '</div>');
+}
+function edVentes() {
+  const l = S.data.ventesLivres.slice(0, 80), ec = S.data.titres.filter(t => stockTotal(t) > 0 || t.etape === 'diffusion');
+  return '<div class="grille g-tableau"><div class="carte"><div class="carte-pad" style="padding-bottom:4px"><h2 style="margin:0">Mouvements récents</h2></div>' + (l.length ? '<div class="tableau-wrap"><table class="tab tab-pile"><tbody>' + l.map(v_ => { const t = titre(v_.titreId) || {};
+      return '<tr><td><b>' + esc(v_.titreTitre || t.titre || '') + '</b><div class="muet">' + dhfmt(toDate(v_.date || v_.createdAt)) + ' · ' + esc(v_.type === 'vente' ? CANAUX[v_.canal] + (v_.lieuNom && v_.canal === 'depot' ? ' · ' + v_.lieuNom : '') : v_.type === 'depot' ? 'Dépôt chez ' + v_.lieuNom : v_.type === 'retour' ? 'Retour de ' + v_.lieuNom : v_.type === 'tirage' ? 'Entrée du tirage' : v_.type) + '</div></td>' +
+        '<td class="num">' + (v_.type === 'vente' ? '−' : v_.type === 'tirage' ? '+' : '') + num(v_.qte) + ' ex.</td><td class="num">' + (v_.type === 'vente' ? '<b>' + fcfa(v_.montant) + '</b>' + (num(v_.commission) ? '<div class="muet">commission ' + fcfa(v_.commission) + '</div>' : '') : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="carte-pad"><p class="muet" style="margin:0">Aucune vente enregistrée.</p></div>') + '</div>' +
+    '<div class="carte carte-pad"><h2>Stock par titre et par lieu</h2>' + (ec.length ? ec.map(t => '<div class="ligne-liste" data-act="ed-voir" data-id="' + t.id + '"><div style="min-width:0"><b>' + titreAffiche(t) + '</b><div class="muet">' + Object.keys(t.stockLieux || {}).filter(k => num(t.stockLieux[k])).map(k => esc(nomLieu(t, k)) + ' : ' + num(t.stockLieux[k])).join(' · ') + '</div></div>' + badge(stockTotal(t) + ' ex.', stockTotal(t) < 20 ? 'b-orange' : 'b-gris') + '</div>').join('') : '<p class="muet" style="margin:0">Aucun exemplaire en stock.</p>') +
+    (ec.some(t => stockTotal(t) - stockLieu(t, MAGASIN) > 0) ? '<div class="actions" style="margin-top:12px">' + btn('Retour d\'un dépositaire', 'ed-retour', 'btn-clair btn-petit') + '</div>' : '') + '</div></div>';
+}
+function edDroits() {
+  const k = S.f.drP || 'trimp', p = periodeDroits(k), l = S.data.titres.filter(t => t.contrat && TYPES_CT[t.contrat.type]).map(t => droitsTitre(t, p)).filter(Boolean);
+  const tot = l.reduce((s, x) => s + x.net, 0);
+  return '<div class="barre-outils"><span class="muet">Période :</span><div class="puces">' + [['trim', 'Trimestre en cours'], ['trimp', 'Trimestre précédent'], ['sem', 'Semestre'], ['an', 'Année en cours'], ['anp', 'Année précédente']].map(([x, lib]) => '<button class="puce' + (k === x ? ' actif' : '') + '" data-act="dr-p" data-k="' + x + '">' + lib + '</button>').join('') + '</div></div>' +
+    '<div class="info">Droits du <b>' + dfmt(p.du) + '</b> au <b>' + dfmt(new Date(p.au - 864e5)) + '</b> (' + p.lib + ') · total à verser : <b>' + fcfa(tot) + '</b>. L\'avance versée à la signature est déduite jusqu\'à son remboursement complet.</div>' +
+    (l.length ? '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>Titre et auteur</th><th class="num">Vendus</th><th class="num">Base</th><th class="num">Droits</th><th class="num">Avance déduite</th><th class="num">À verser</th><th></th></tr></thead><tbody>' +
+      l.map(x => '<tr><td><b>' + titreAffiche(x.t) + '</b><div class="muet">' + esc(x.t.auteurNom || '') + ' · ' + esc(x.T.lib) + ' · ' + fq(x.pct) + ' %</div></td><td class="num">' + x.qte + ' ex.</td><td class="num">' + fcfa(x.base) + '</td><td class="num">' + fcfa(x.brut) + '</td><td class="num">' + (x.imputee ? '−' + fcfa(x.imputee) : '—') + '</td><td class="num"><b>' + fcfa(x.net) + '</b></td>' +
+        '<td class="num" style="white-space:nowrap"><button class="btn btn-clair btn-petit" data-act="dr-releve" data-id="' + x.t.id + '">' + I('imprimer') + 'Relevé</button>' + (x.deja ? ' ' + badge('Réglé le ' + dfmt(toDate(x.deja.createdAt)), 'b-vert') : (x.brut > 0 && estAdmin() ? ' <button class="btn btn-orange btn-petit" data-act="dr-payer" data-id="' + x.t.id + '">Régler</button>' : '')) + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="carte">' + vide('livre', 'Aucun contrat d\'auteur', 'Les droits se calculent pour les titres qui ont un contrat (à compte d\'éditeur, d\'auteur ou coédition).') + '</div>');
+}
+function edAuteurs() {
+  const l = S.data.auteurs.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  return l.length ? '<div class="grille g3">' + l.map(a => { const ts = S.data.titres.filter(t => t.auteurId === a.id);
+    return '<div class="carte carte-pad clic" data-act="ed-auteur" data-id="' + a.id + '" style="cursor:pointer"><div style="display:flex;gap:12px;align-items:center"><div class="avatar">' + esc(initiales(a.nom)) + '</div><div style="min-width:0"><div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc([a.tel, a.ville].filter(Boolean).join(' · ') || '—') + '</div></div></div>' +
+      '<p class="muet" style="margin:10px 0 0">' + ts.length + ' titre(s)' + (ts.length ? ' : ' + ts.slice(0, 3).map(t => esc(t.titre)).join(', ') : '') + '</p></div>'; }).join('') + '</div>'
+    : '<div class="carte">' + vide('equipe', 'Aucun auteur', 'Ajoutez vos auteurs : biographie, photo, réseaux sociaux et leurs titres.', btn('Nouvel auteur', 'ed-auteur', 'btn-orange', 'plus')) + '</div>';
+}
+function edPromotion() {
+  const l = S.data.promotions.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const ventesEv = e => S.data.ventesLivres.filter(v_ => v_.type === 'vente' && v_.promoId === e.id);
+  return l.length ? '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>Événement</th><th>Date</th><th class="num">Budget</th><th class="num">Dépensé</th><th class="num">Ventes</th><th class="num">Résultat</th></tr></thead><tbody>' + l.map(e => { const vs = ventesEv(e), ca = vs.reduce((s, v_) => s + num(v_.montant), 0), res = ca - num(e.depense);
+    return '<tr class="clic" data-act="ed-promo" data-id="' + e.id + '"><td><b>' + esc(e.nom) + '</b><div class="muet">' + esc(e.type) + (e.lieu ? ' · ' + esc(e.lieu) : '') + ((e.titres || []).length ? ' · ' + (e.titres || []).map(id => esc((titre(id) || {}).titre || '')).join(', ') : '') + '</div></td><td class="muet">' + (e.date ? dfmt(new Date(e.date + 'T00:00')) : '—') + '</td><td class="num">' + fcfa(e.budget) + '</td><td class="num">' + fcfa(e.depense) + '</td><td class="num">' + vs.reduce((s, v_) => s + num(v_.qte), 0) + ' ex. · ' + fcfa(ca) + '</td><td class="num"><b style="color:' + (res < 0 ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(res) + '</b></td></tr>'; }).join('') + '</tbody></table></div>'
+    : '<div class="carte">' + vide('livre', 'Aucun événement', 'Dédicaces, salons, lancements : suivez le budget, les dépenses et les ventes réalisées.', btn('Nouvel événement', 'ed-promo', 'btn-orange', 'plus')) + '</div>';
+}
+function edCommissions() {
+  const v = S.data.ventesLivres.filter(x => x.type === 'vente');
+  const dep = {}; v.filter(x => num(x.commission)).forEach(x => { const k = x.lieuNom || '—'; dep[k] = dep[k] || { n: 0, c: 0, m: 0 }; dep[k].n += num(x.qte); dep[k].c += num(x.commission); dep[k].m += num(x.montant); });
+  const app = {}; v.filter(x => num(x.commissionApporteur)).forEach(x => { const k = x.apporteurNom || '—'; app[k] = app[k] || { du: 0, paye: 0, ids: [] }; if (x.apporteurPaye) app[k].paye += num(x.commissionApporteur); else { app[k].du += num(x.commissionApporteur); app[k].ids.push(x.id); } });
+  return '<div class="grille g2"><div class="carte carte-pad"><h2>Dépositaires (dépôt-vente)</h2><p class="muet" style="margin-top:-6px">Commission retenue par la librairie sur chaque vente.</p>' + (Object.keys(dep).length ? Object.entries(dep).map(([k, x]) => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(k) + '</b><div class="muet">' + x.n + ' ex. vendus · ' + fcfa(x.m) + '</div></div><span class="num">' + fcfa(x.c) + '</span></div>').join('') : '<p class="muet" style="margin:0">Aucune vente en dépôt.</p>') + '</div>' +
+    '<div class="carte carte-pad"><h2>Apporteurs d\'affaires</h2><p class="muet" style="margin-top:-6px">Commission prévue au contrat du titre, sur chaque vente.</p>' + (Object.keys(app).length ? Object.entries(app).map(([k, x]) => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(k) + '</b><div class="muet">déjà payé ' + fcfa(x.paye) + '</div></div><div style="display:flex;gap:8px;align-items:center"><span class="num fort">' + fcfa(x.du) + '</span>' + (x.du && estAdmin() ? '<button class="btn btn-orange btn-petit" data-act="com-payer" data-k="' + esc(k) + '">Payer</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0">Aucun apporteur d\'affaires.</p>') + '</div></div>';
+}
+
+/* ----- Fiche titre ----- */
+function ficheTitre(id) {
+  const t = titre(id); if (!t) return;
+  const i = ETAPES_ED.indexOf(t.etape), ct = t.contrat || {}, vs = ventesTitre(t), ecrit = !estAssocie() || niveauPage('editions') === 'ecrire';
+  const suivante = i >= 2 && i < ETAPES_ED.length - 1 ? ETAPES_ED[i + 1] : '';
+  modal({
+    titre: t.titre, large: true,
+    corps: '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + badgeEtape(t.etape) + badge(estAr(t) ? 'Arabe · lecture de droite à gauche' : 'Français', estAr(t) ? 'b-violet' : 'b-gris') + (ct.type ? badge(TYPES_CT[ct.type].lib, 'b-bleu') : '') + '</div>' +
+      (estAr(t) ? '<p class="ar" dir="rtl" lang="ar" style="font-size:20px;margin:0 0 10px">' + esc(t.titre) + '</p>' : '') +
+      '<div class="chaine">' + ETAPES_ED.map((e, j) => '<span class="' + (j < i ? 'fait' : j === i ? 'actuel' : '') + '">' + esc(e) + '</span>').join('') + '</div>' +
+      '<div class="detail-grille"><div><span>Auteur</span>' + esc(t.auteurNom || '—') + '</div><div><span>Genre</span>' + esc(t.genre || '—') + '</div><div><span>Pages</span>' + (num(t.pages) || '—') + '</div><div><span>Format</span>' + esc(t.format || '—') + '</div>' +
+      '<div><span>ISBN</span>' + esc(t.isbn || '—') + '</div><div><span>Dépôt légal</span>' + esc(t.depotLegal || '—') + '</div><div><span>Prix public</span>' + (num(t.prixPublic) ? fcfa(t.prixPublic) : '—') + '</div><div><span>Coût de revient / ex.</span>' + (num(t.coutRevient) ? fcfa(t.coutRevient) : '—') + (num(t.prixPublic) && num(t.coutRevient) ? ' <span class="muet">(marge ' + Math.round((t.prixPublic - t.coutRevient) / t.prixPublic * 100) + ' %)</span>' : '') + '</div>' +
+      (t.lienDrive ? '<div><span>Fichiers</span><a href="' + esc(t.lienDrive) + '" target="_blank" rel="noopener">Ouvrir le dossier Google Drive</a></div>' : '') + '</div>' +
+      (ETAPES_ED.indexOf(t.etape) <= 1 || (t.avis || []).length ? '<h3 class="h3">Avis du comité de lecture</h3>' + ((t.avis || []).length ? (t.avis || []).map(a => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(a.par) + '</b> · ' + '★'.repeat(num(a.note)) + '<span class="muet">' + '★'.repeat(5 - num(a.note)) + '</span><div class="muet">' + esc(a.avis) + '</div></div>' + badge(a.reco, a.reco === 'accepter' ? 'b-vert' : a.reco === 'refuser' ? 'b-rouge' : 'b-orange') + '</div>').join('') : '<p class="muet">Aucun avis pour le moment.</p>') : '') +
+      (ct.type ? '<h3 class="h3">Contrat</h3><div class="detail-grille"><div><span>Type</span>' + esc(TYPES_CT[ct.type].lib) + '</div><div><span>' + esc(TYPES_CT[ct.type].pctLib) + '</span>' + fq(ct.droitsPct) + ' %</div><div><span>Avance</span>' + (num(ct.avance) ? fcfa(ct.avance) + (ct.avanceVersee ? ' · versée' : ' · <b style="color:var(--rouge)">à verser</b>') : '—') + '</div><div><span>Relevés</span>' + esc(({ trim: 'trimestriels', sem: 'semestriels', an: 'annuels' })[ct.periode] || 'trimestriels') + '</div>' +
+        (ct.apporteurNom ? '<div><span>Apporteur d\'affaires</span>' + esc(ct.apporteurNom) + ' · ' + fq(ct.apporteurPct) + ' %</div>' : '') + (num(ct.prestation) ? '<div><span>Prestation (compte d\'auteur)</span>' + fcfa(ct.prestation) + '</div>' : '') + '</div>' : '') +
+      ((t.tirages || []).length ? '<h3 class="h3">Tirages</h3>' + t.tirages.map((x, j) => '<div class="ligne-liste" style="cursor:default"><div><b>' + num(x.qte) + ' exemplaires</b><div class="muet">' + dfmt(new Date(x.le)) + (x.numero ? ' · commande atelier ' + esc(x.numero) : '') + '</div></div>' + (x.recu ? badge('Reçu en stock', 'b-vert') : ecrit ? '<button class="btn btn-clair btn-petit" data-tirage="' + j + '">Réceptionner</button>' : badge('En fabrication', 'b-orange')) + '</div>').join('') : '') +
+      (stockTotal(t) || vs.length ? '<h3 class="h3">Stock et ventes</h3><div class="calc-m"><div><span class="muet">En stock</span><b>' + stockTotal(t) + ' ex.</b></div><div><span class="muet">Vendus</span><b>' + vs.reduce((s, v_) => s + num(v_.qte), 0) + ' ex.</b></div><div><span class="muet">Chiffre d\'affaires</span><b>' + fcfa(vs.reduce((s, v_) => s + num(v_.montant), 0)) + '</b></div></div>' +
+        '<p class="muet" style="margin:8px 0 0">' + Object.keys(t.stockLieux || {}).filter(k => num(t.stockLieux[k])).map(k => esc(nomLieu(t, k)) + ' : ' + num(t.stockLieux[k])).join(' · ') + '</p>' : '') +
+      (t.notes ? '<p style="margin-top:12px"><b>Notes :</b> ' + esc(t.notes) + '</p>' : ''),
+    pied: ecrit ? ('<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Fiche</button>' +
+      (ETAPES_ED.indexOf(t.etape) <= 1 ? '<button class="btn btn-clair btn-petit" data-a="avis">Donner un avis</button>' + (estAdmin() ? '<button class="btn btn-danger btn-petit" data-a="refus">Refuser</button><button class="btn btn-orange btn-petit" data-a="accepte">' + I('ok') + 'Accepter</button>' : '') : '') +
+      (t.etape !== 'refusé' && ETAPES_ED.indexOf(t.etape) >= 2 ? '<button class="btn btn-clair btn-petit" data-a="contrat">' + (ct.type ? 'Contrat' : 'Établir le contrat') + '</button>' : '') +
+      (ct.type && num(ct.avance) && !ct.avanceVersee && estAdmin() ? '<button class="btn btn-clair btn-petit" data-a="avance">Verser l\'avance</button>' : '') +
+      (ct.type === 'auteur' && peut('comptoir') ? '<button class="btn btn-clair btn-petit" data-a="devis">Devis de prestation</button>' : '') +
+      (t.etape === 'impression' || t.etape === 'diffusion' ? '<button class="btn btn-clair btn-petit" data-a="tirage">' + I('atelier') + 'Commander un tirage</button>' : '') +
+      (suivante ? '<button class="btn btn-orange btn-petit" data-a="suite">' + esc(suivante) + ' ' + I('fleche') + '</button>' : '')) : '',
+    ouvert: (el, fermer) => el.addEventListener('click', async ev => {
+      const tr = ev.target.closest('[data-tirage]');
+      if (tr) { const j = +tr.dataset.tirage, x = t.tirages[j]; if (await confirmer('Entrer ' + num(x.qte) + ' exemplaires dans le stock du magasin ?', 'Réceptionner')) { const ts = t.tirages.map((y, k) => k === j ? Object.assign({}, y, { recu: true, recuLe: new Date().toISOString() }) : y); const b = db.batch(); b.update(db.collection('titres').doc(t.id), { tirages: ts, ['stockLieux.' + MAGASIN]: FV.increment(num(x.qte)), updatedAt: now() }); b.set(db.collection('ventesLivres').doc(), { type: 'tirage', titreId: t.id, titreTitre: t.titre, qte: num(x.qte), lieu: MAGASIN, lieuNom: 'Magasin DG', date: TS.now(), par: S.profil.nom, createdAt: now() }); await ecrire(b.commit(), 'Stock mis à jour'); fermer(); setTimeout(() => ficheTitre(t.id), 250); } return; }
+      const a = ev.target.closest('[data-a]'); if (!a) return; const act = a.dataset.a;
+      if (act === 'mod') { fermer(); formTitre(t); }
+      else if (act === 'avis') { fermer(); formAvis(t); }
+      else if (act === 'accepte') { await ecrire(db.collection('titres').doc(t.id).update({ etape: 'accepté', decision: { le: new Date().toISOString(), par: S.profil.nom, accepte: true }, updatedAt: now() }), 'Manuscrit accepté'); fermer(); setTimeout(() => formContratEd(Object.assign({}, t, { etape: 'accepté' })), 250); }
+      else if (act === 'refus') { if (await confirmer('Refuser le manuscrit « ' + t.titre + ' » ?', 'Refuser', true)) { await ecrire(db.collection('titres').doc(t.id).update({ etape: 'refusé', decision: { le: new Date().toISOString(), par: S.profil.nom, accepte: false }, updatedAt: now() }), 'Manuscrit refusé'); fermer(); } }
+      else if (act === 'contrat') { fermer(); formContratEd(t); }
+      else if (act === 'avance') { fermer(); verserAvance(t); }
+      else if (act === 'devis') { fermer(); const au = auteur(t.auteurId) || {}; S.cpt = null; cptInit(); S.cpt.clientNom = t.auteurNom; S.cpt.clientTel = au.tel || ''; S.cpt.notes = 'Prestation d\'édition à compte d\'auteur : « ' + t.titre + ' »'; location.hash = '#/comptoir'; }
+      else if (act === 'tirage') { fermer(); formTirage(t); }
+      else if (act === 'suite') {
+        if (suivante === 'impression' && !t.isbn && !await confirmer('L\'ISBN n\'est pas encore saisi. Passer quand même à l\'impression ?', 'Continuer')) return;
+        if (suivante === 'diffusion' && !num(t.prixPublic)) { toast('Indiquez d\'abord le prix public dans la fiche.', true); return; }
+        await ecrire(db.collection('titres').doc(t.id).update({ etape: suivante, historique: FV.arrayUnion({ etape: suivante, le: new Date().toISOString(), par: S.profil.nom }), updatedAt: now() }), 'Étape : ' + suivante);
+        fermer(); setTimeout(() => { if (suivante === 'impression') formTirage(Object.assign({}, t, { etape: suivante })); else ficheTitre(t.id); }, 250);
+      }
+    })
+  });
+}
+
+/* ----- Formulaires DG Éditions ----- */
+function formTitre(t) {
+  const nouveau = !t; t = t || { langue: 'fr', genre: 'Roman', etape: 'manuscrit reçu' };
+  modal({
+    titre: nouveau ? 'Nouveau manuscrit' : 'Fiche · ' + t.titre, large: true,
+    corps: '<form id="f-titre"><datalist id="dl-aut">' + S.data.auteurs.map(a => '<option value="' + esc(a.nom) + '">').join('') + '</datalist>' +
+      '<div class="ligne-champs">' + champ('Titre', input('titre', t.titre, 'required')) + champ('Auteur (nouveau ou existant)', input('auteurNom', t.auteurNom, 'list="dl-aut" required')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Langue', select('langue', [{ v: 'fr', l: 'Français' }, { v: 'ar', l: 'Arabe (lecture de droite à gauche)' }], t.langue)) + champ('Genre', select('genre', GENRES, t.genre)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Nombre de pages', input('pages', t.pages, 'inputmode="numeric"')) + champ('Format', select('format', [''].concat(FORMATS_LIVRE).map(x => ({ v: x, l: x || '— à définir —' })), t.format || '')) + '</div>' +
+      champ('Lien Google Drive (manuscrit, fichiers)', input('lienDrive', t.lienDrive, 'type="url" placeholder="https://drive.google.com/…"')) +
+      (!nouveau ? '<div class="ligne-champs">' + champ('ISBN', input('isbn', t.isbn, 'placeholder="978-…"')) + champ('N° de dépôt légal', input('depotLegal', t.depotLegal)) + '</div>' +
+        '<div class="ligne-champs">' + champ('Prix public (F)', input('prixPublic', t.prixPublic, 'inputmode="numeric"')) + champ('Coût de revient par exemplaire (F)', input('coutRevient', t.coutRevient, 'inputmode="numeric" placeholder="voir le calculateur"')) + '</div>' : '') +
+      champ('Notes', '<textarea name="notes">' + esc(t.notes || '') + '</textarea>') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-titre">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      $('#b-titre', el).onclick = async () => {
+        const f = $('#f-titre', el), d = { titre: v(f, 'titre'), auteurNom: v(f, 'auteurNom'), langue: v(f, 'langue'), genre: v(f, 'genre'), pages: num(v(f, 'pages')), format: v(f, 'format'), lienDrive: v(f, 'lienDrive'), notes: v(f, 'notes'), updatedAt: now() };
+        if (!nouveau) Object.assign(d, { isbn: v(f, 'isbn'), depotLegal: v(f, 'depotLegal'), prixPublic: num(v(f, 'prixPublic')), coutRevient: num(v(f, 'coutRevient')) });
+        if (!d.titre || !d.auteurNom) return toast('Titre et auteur obligatoires.', true);
+        if (d.lienDrive && !/^https?:\/\//.test(d.lienDrive)) return toast('Le lien doit commencer par https://', true);
+        let a = S.data.auteurs.find(x => norm(x.nom) === norm(d.auteurNom));
+        const b = db.batch();
+        if (!a) { const r = db.collection('auteurs').doc(); a = { id: r.id }; b.set(r, { nom: d.auteurNom, createdAt: now() }); }
+        d.auteurId = a.id;
+        if (!nouveau && num(t.prixPublic) !== num(d.prixPublic) && num(t.prixPublic)) journaliser('prix', 'Livre « ' + d.titre + ' » : prix public ' + fcfa(t.prixPublic) + ' → ' + fcfa(d.prixPublic));
+        const ref = nouveau ? db.collection('titres').doc() : db.collection('titres').doc(t.id);
+        if (nouveau) b.set(ref, Object.assign(d, { etape: 'manuscrit reçu', avis: [], stockLieux: {}, lieux: {}, tirages: [], historique: [{ etape: 'manuscrit reçu', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom }));
+        else b.update(ref, d);
+        await ecrire(b.commit(), nouveau ? 'Manuscrit enregistré' : 'Fiche enregistrée'); fermer(); setTimeout(() => ficheTitre(ref.id), 300);
+      };
+    }
+  });
+}
+function formAvis(t) {
+  modal({
+    titre: 'Avis sur « ' + t.titre + ' »',
+    corps: '<form id="f-avis"><p class="lbl">Note</p><div class="seg" style="margin-bottom:14px">' + [1, 2, 3, 4, 5].map(n => '<label><input type="radio" name="note" value="' + n + '"' + (n === 3 ? ' checked' : '') + '><span>' + n + ' ★</span></label>').join('') + '</div>' +
+      champ('Recommandation', select('reco', [{ v: 'accepter', l: 'Accepter' }, { v: 'à retravailler', l: 'À retravailler' }, { v: 'refuser', l: 'Refuser' }], 'accepter')) + champ('Avis motivé', '<textarea name="avis" required placeholder="Qualité du texte, public visé, potentiel commercial, corrections nécessaires…"></textarea>') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-avis">' + I('ok') + 'Enregistrer l\'avis</button>',
+    ouvert: (el, fermer) => { $('#b-avis', el).onclick = async () => { const f = $('#f-avis', el), a = { par: S.profil.nom, note: num((f.querySelector('[name=note]:checked') || {}).value), reco: v(f, 'reco'), avis: v(f, 'avis'), le: new Date().toISOString() }; if (!a.avis) return toast('Rédigez l\'avis.', true);
+      await ecrire(db.collection('titres').doc(t.id).update({ avis: FV.arrayUnion(a), etape: t.etape === 'manuscrit reçu' ? 'lecture du comité' : t.etape, updatedAt: now() }), 'Avis enregistré'); fermer(); setTimeout(() => ficheTitre(t.id), 250); }; }
+  });
+}
+function formContratEd(t) {
+  const ct = Object.assign({ type: 'editeur', droitsPct: 10, periode: 'trim' }, t.contrat || {});
+  modal({
+    titre: 'Contrat · ' + t.titre, large: true,
+    corps: '<form id="f-cted"><p class="lbl">Type de contrat</p><div class="modes-c">' + Object.keys(TYPES_CT).map(k => '<label class="mode-c"><input type="radio" name="type" value="' + k + '"' + (ct.type === k ? ' checked' : '') + '><span><b>' + TYPES_CT[k].lib + '</b><small>' + TYPES_CT[k].aide + '</small></span></label>').join('') + '</div>' +
+      '<div class="ligne-champs">' + champ('<span id="pct-lib">' + TYPES_CT[ct.type].pctLib + '</span>', input('droitsPct', ct.droitsPct, 'inputmode="decimal" required')) + champ('Relevés de droits', select('periode', [{ v: 'trim', l: 'Chaque trimestre' }, { v: 'sem', l: 'Chaque semestre' }, { v: 'an', l: 'Chaque année' }], ct.periode)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Avance sur droits (F)', input('avance', ct.avance || '', 'inputmode="numeric" placeholder="0"')) + champ('Prestation facturée à l\'auteur (compte d\'auteur, F)', input('prestation', ct.prestation || '', 'inputmode="numeric" placeholder="0"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Apporteur d\'affaires (facultatif)', input('apporteurNom', ct.apporteurNom)) + champ('Commission de l\'apporteur (% des ventes)', input('apporteurPct', ct.apporteurPct || '', 'inputmode="decimal" placeholder="0"')) + '</div>' +
+      champ('Date de signature', input('signeLe', ct.signeLe || isoJour(new Date()), 'type="date"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-cted">' + I('ok') + 'Enregistrer le contrat</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-cted', el);
+      f.addEventListener('change', e => { if (e.target.name === 'type') { $('#pct-lib', el).textContent = TYPES_CT[e.target.value].pctLib; f.querySelector('[name=droitsPct]').value = TYPES_CT[e.target.value].defPct; } });
+      $('#b-cted', el).onclick = async () => {
+        const d = { type: (f.querySelector('[name=type]:checked') || {}).value, droitsPct: num(v(f, 'droitsPct')), periode: v(f, 'periode'), avance: num(v(f, 'avance')), prestation: num(v(f, 'prestation')), apporteurNom: v(f, 'apporteurNom'), apporteurPct: num(v(f, 'apporteurPct')), signeLe: v(f, 'signeLe'), avanceVersee: !!(t.contrat || {}).avanceVersee };
+        if (d.droitsPct <= 0 || d.droitsPct > 100) return toast('Pourcentage entre 0 et 100.', true);
+        await ecrire(db.collection('titres').doc(t.id).update({ contrat: d, etape: t.etape === 'accepté' ? 'correction' : t.etape, updatedAt: now() }), 'Contrat enregistré');
+        journaliser('prix', 'Contrat d\'édition « ' + t.titre + ' » : ' + TYPES_CT[d.type].lib + ' · ' + fq(d.droitsPct) + ' %' + (d.avance ? ' · avance ' + fcfa(d.avance) : ''));
+        fermer(); setTimeout(() => ficheTitre(t.id), 250);
+      };
+    }
+  });
+}
+function verserAvance(t) {
+  const ct = t.contrat;
+  modal({ titre: 'Verser l\'avance · ' + t.auteurNom, corps: '<div class="info">Avance sur droits prévue au contrat : <b>' + fcfa(ct.avance) + '</b>. Elle sera déduite des prochains droits.</div><form id="f-av2">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-av2">' + I('ok') + 'Enregistrer le versement</button>',
+    ouvert: (el, fermer) => { $('#b-av2', el).onclick = async () => { const b = db.batch(); b.update(db.collection('titres').doc(t.id), { 'contrat.avanceVersee': true, 'contrat.avanceLe': new Date().toISOString(), updatedAt: now() });
+      b.set(db.collection('depenses').doc(), { libelle: 'Avance sur droits · ' + t.auteurNom + ' · « ' + t.titre + ' »', montant: num(ct.avance), categorie: 'Droits d\'auteur', mode: v($('#f-av2', el), 'mode'), pole: 'DG Éditions', date: TS.now(), par: S.profil.nom, createdAt: now() });
+      await ecrire(b.commit(), 'Avance enregistrée'); journaliser('prix', 'Avance versée à ' + t.auteurNom + ' : ' + fcfa(ct.avance)); fermer(); }; } });
+}
+function formTirage(t) {
+  const p = S.data.produits.find(x => /livre|brochure|manuel/i.test(x.nom) && aRecette(x));
+  modal({ titre: 'Commander un tirage · ' + t.titre,
+    corps: '<div class="info">Le tirage part à l\'atelier comme une commande interne du pôle DG Éditions. Une fois imprimé, réceptionnez-le depuis la fiche du titre pour l\'entrer en stock.</div><form id="f-tir">' +
+      '<div class="ligne-champs">' + champ('Nombre d\'exemplaires', input('qte', '500', 'inputmode="numeric" required')) + champ('Coût interne par exemplaire (F)', input('cout', t.coutRevient || '', 'inputmode="numeric" placeholder="' + (p ? 'calculé' : '0') + '"')) + '</div>' +
+      champ('Date souhaitée', input('date', '', 'type="date"')) + '</form><div id="tir-res"></div>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-tir">' + I('atelier') + 'Envoyer à l\'atelier</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-tir', el);
+      const calc = () => { const q = num(v(f, 'qte')); let cu = num(v(f, 'cout'));
+        if (!cu && p) { const r = calculer(p, Object.assign(cfgDefaut(p), { qte: q, pages: t.pages || cfgDefaut(p).pages }), null); cu = q ? r.cout / q : 0; }
+        $('#tir-res', el).innerHTML = q ? '<div class="apercu"><div><span class="muet">Coût par exemplaire</span><b>' + fcfa(Math.round(cu)) + '</b></div><div><span class="muet">Coût du tirage</span><b>' + fcfa(Math.round(cu * q)) + '</b></div>' + (num(t.prixPublic) ? '<div><span class="muet">Marge sur prix public</span><b>' + (cu ? Math.round((t.prixPublic - cu) / t.prixPublic * 100) : 100) + ' %</b></div>' : '') + '</div>' : ''; return { q, cu }; };
+      f.addEventListener('input', calc); calc();
+      $('#b-tir', el).onclick = async () => {
+        const r = calc(); if (!(r.q > 0)) return toast('Indiquez le nombre d\'exemplaires.', true);
+        const numero = await prochainNumero('commande'), ref = db.collection('commandes').doc(), b = db.batch(), cout = Math.round(r.cu * r.q);
+        b.set(ref, { numero, type: 'commande', statut: 'reçue', origine: 'edition', pole: 'DG Éditions', interne: true, clientId: '', clientNom: 'DG Éditions (interne)', clientTel: '', lignes: [{ designation: 'Tirage « ' + t.titre + ' » · ' + (t.format || '') + ' · ' + (num(t.pages) || '?') + ' p.', qte: r.q, pu: 0, montant: 0, cout }], remise: 0, total: 0, paye: 0,
+          dateLivraison: v(f, 'date'), notes: 'Commande interne DG Éditions · ISBN ' + (t.isbn || 'à venir') + (estAr(t) ? ' · LIVRE EN ARABE : reliure à droite' : ''), technique: { format: t.format || '', impression: 'Livre', finitions: estAr(t) ? 'Reliure à droite (arabe)' : '' }, titreId: t.id,
+          historique: [{ statut: 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+        b.update(db.collection('titres').doc(t.id), { tirages: FV.arrayUnion({ qte: r.q, le: new Date().toISOString(), commandeId: ref.id, numero, cout, recu: false }), coutRevient: num(t.coutRevient) || Math.round(r.cu), updatedAt: now() });
+        await ecrire(b.commit(), 'Tirage envoyé à l\'atelier (' + numero + ')'); fermer();
+      };
+    } });
+}
+function formAuteur(a) {
+  const nouveau = !a; a = a || {};
+  modal({ titre: nouveau ? 'Nouvel auteur' : a.nom, large: true,
+    corps: '<form id="f-aut"><div class="ligne-champs">' + champ('Nom complet', input('nom', a.nom, 'required')) + champ('Téléphone / WhatsApp', input('tel', a.tel, 'type="tel"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('E-mail', input('email', a.email, 'type="email"')) + champ('Ville', input('ville', a.ville)) + '</div>' +
+      champ('Biographie', '<textarea name="bio" placeholder="Parcours, ouvrages, distinctions…">' + esc(a.bio || '') + '</textarea>') +
+      '<div class="ligne-champs">' + champ('Photo (lien)', input('photo', a.photo, 'type="url" placeholder="https://…"')) + champ('Réseaux sociaux', input('reseaux', a.reseaux, 'placeholder="Facebook, TikTok, YouTube…"')) + '</div></form>' +
+      (!nouveau ? '<h3 class="h3">Titres</h3>' + (S.data.titres.filter(t => t.auteurId === a.id).map(t => '<div class="ligne-liste" data-titre="' + t.id + '"><b>' + titreAffiche(t) + '</b>' + badgeEtape(t.etape) + '</div>').join('') || '<p class="muet">Aucun titre.</p>') : ''),
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-aut">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      el.addEventListener('click', e => { const r = e.target.closest('[data-titre]'); if (r) { fermer(); ficheTitre(r.dataset.titre); } });
+      $('#b-aut', el).onclick = async () => {
+        const f = $('#f-aut', el), d = {}; ['nom', 'tel', 'email', 'ville', 'bio', 'photo', 'reseaux'].forEach(k => d[k] = v(f, k)); d.updatedAt = now();
+        if (!d.nom) return toast('Le nom est obligatoire.', true);
+        const b = db.batch();
+        /* l'auteur est aussi un client (devis de prestation, achats d'exemplaires) */
+        let cli = S.data.clients.find(c => norm(c.nom) === norm(d.nom));
+        if (!cli) { const r = db.collection('clients').doc(); cli = { id: r.id }; b.set(r, { nom: d.nom, tel: d.tel, whatsapp: d.tel, email: d.email, type: 'auteur', entreprise: '', adresse: d.ville, remisePct: 0, createdAt: now() }); }
+        d.clientId = cli.id;
+        if (nouveau) b.set(db.collection('auteurs').doc(), Object.assign(d, { createdAt: now() })); else b.update(db.collection('auteurs').doc(a.id), d);
+        if (!nouveau && a.nom !== d.nom) S.data.titres.filter(t => t.auteurId === a.id).forEach(t => b.update(db.collection('titres').doc(t.id), { auteurNom: d.nom }));
+        await ecrire(b.commit(), 'Auteur enregistré'); fermer();
+      };
+    } });
+}
+function formVente() {
+  const ts = S.data.titres.filter(t => stockTotal(t) > 0);
+  if (!ts.length) return toast('Aucun titre en stock. Réceptionnez d\'abord un tirage.', true);
+  const promos = S.data.promotions.filter(e => !e.date || new Date(e.date + 'T00:00') >= new Date(Date.now() - 60 * 864e5));
+  modal({ titre: 'Nouvelle vente de livres', large: true,
+    corps: '<form id="f-vl">' + champ('Titre', '<select name="titreId">' + ts.map(t => '<option value="' + t.id + '">' + esc(t.titre) + ' · ' + stockTotal(t) + ' ex.</option>').join('') + '</select>') +
+      '<div class="ligne-champs">' + champ('Canal', select('canal', Object.keys(CANAUX).map(k => ({ v: k, l: CANAUX[k] })), 'boutique')) + champ('Vendu depuis', '<select name="lieu"></select>') + '</div>' +
+      '<div class="ligne-champs">' + champ('Quantité', input('qte', '1', 'inputmode="numeric" required')) + champ('Prix unitaire (F)', input('prix', '', 'inputmode="numeric" required')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Commission du dépositaire (%)', input('commPct', '', 'inputmode="decimal" placeholder="0"')) + champ('Acheteur (facultatif)', input('acheteur', '', 'placeholder="Nom ou école"')) + '</div>' +
+      (promos.length ? champ('Événement de promotion (facultatif)', select('promoId', [{ v: '', l: '—' }].concat(promos.map(e => ({ v: e.id, l: e.nom }))), '')) : '') +
+      '<div class="ligne-champs">' + champ('Paiement', select('enc', [{ v: '1', l: 'Encaissé maintenant' }, { v: '0', l: 'À encaisser plus tard (créance)' }], '1')) + champ('Mode', select('mode', MODES, 'Espèces')) + '</div></form><div id="vl-res"></div>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-vl">' + I('ok') + 'Enregistrer la vente</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-vl', el), sel = n => f.querySelector('[name=' + n + ']');
+      const majLieux = () => { const t = titre(sel('titreId').value), dep = sel('canal').value === 'depot';
+        const ks = Object.keys(t.stockLieux || {}).filter(k => num(t.stockLieux[k]) > 0 && (dep ? k !== MAGASIN : k === MAGASIN));
+        sel('lieu').innerHTML = ks.length ? ks.map(k => '<option value="' + k + '">' + esc(nomLieu(t, k)) + ' (' + num(t.stockLieux[k]) + ' ex.)</option>').join('') : '<option value="">' + (dep ? 'Aucun dépôt pour ce titre' : 'Magasin vide') + '</option>';
+        if (!sel('prix').value || sel('prix').dataset.auto) { sel('prix').value = num(t.prixPublic) || ''; sel('prix').dataset.auto = '1'; }
+        sel('commPct').closest('.champ').style.opacity = dep ? 1 : .45; if (dep && !sel('commPct').value) sel('commPct').value = (t.commissions || {})[sel('lieu').value] || 30;
+        if (!dep) sel('commPct').value = ''; calc(); };
+      const calc = () => { const t = titre(sel('titreId').value), q = num(v(f, 'qte')), px = num(v(f, 'prix')), m = q * px, cp = sel('canal').value === 'depot' ? num(v(f, 'commPct')) : 0, com = Math.round(m * cp / 100), ap = t.contrat && num(t.contrat.apporteurPct) ? Math.round(m * t.contrat.apporteurPct / 100) : 0;
+        $('#vl-res', el).innerHTML = q && px ? '<div class="apercu"><div><span class="muet">Montant de la vente</span><b>' + fcfa(m) + '</b></div>' + (com ? '<div><span class="muet">Commission dépositaire</span><b>' + fcfa(com) + '</b></div>' : '') + '<div><span class="muet">Revenant à DG</span><b>' + fcfa(m - com) + '</b></div></div>' + (ap ? '<p class="muet" style="margin:8px 0 0">Commission de l\'apporteur ' + esc(t.contrat.apporteurNom) + ' : ' + fcfa(ap) + '.</p>' : '') : '';
+        return { t, q, px, m, cp, com, ap }; };
+      sel('titreId').onchange = () => { sel('prix').dataset.auto = '1'; sel('prix').value = ''; majLieux(); }; sel('canal').onchange = majLieux; sel('lieu').onchange = majLieux;
+      sel('prix').oninput = () => { delete sel('prix').dataset.auto; }; f.addEventListener('input', calc); majLieux();
+      $('#b-vl', el).onclick = async () => {
+        const r = calc(), lieu = sel('lieu').value; if (!lieu) return toast('Aucun stock disponible à cet endroit.', true);
+        if (!(r.q > 0) || !(r.px > 0)) return toast('Quantité et prix obligatoires.', true);
+        if (r.q > stockLieu(r.t, lieu)) return toast('Stock insuffisant : ' + stockLieu(r.t, lieu) + ' ex. à cet endroit.', true);
+        const canal = sel('canal').value, enc = v(f, 'enc') === '1', acheteur = v(f, 'acheteur'), net = r.m - r.com;
+        const numero = await prochainNumero('commande'), rc = db.collection('commandes').doc(), b = db.batch(), lieuNom = nomLieu(r.t, lieu);
+        const cliNom = acheteur || (canal === 'depot' ? lieuNom : CANAUX[canal]);
+        const cli = S.data.clients.find(c => norm(c.nom) === norm(cliNom));
+        b.set(db.collection('ventesLivres').doc(), { type: 'vente', titreId: r.t.id, titreTitre: r.t.titre, auteurId: r.t.auteurId || '', canal, lieu, lieuNom, qte: r.q, prixUnitaire: r.px, montant: r.m, commissionPct: r.cp, commission: r.com, apporteurNom: r.ap ? r.t.contrat.apporteurNom : '', commissionApporteur: r.ap, apporteurPaye: false, promoId: v(f, 'promoId') || '', acheteur, commandeId: rc.id, date: TS.now(), par: S.profil.nom, createdAt: now() });
+        b.update(db.collection('titres').doc(r.t.id), Object.assign({ ['stockLieux.' + lieu]: FV.increment(-r.q), updatedAt: now() }, canal === 'depot' ? { ['commissions.' + lieu]: r.cp } : {}));
+        b.set(rc, { numero, type: 'commande', statut: 'livrée', origine: 'livre', pole: 'DG Éditions', clientId: cli ? cli.id : '', clientNom: cliNom, clientTel: cli ? cli.tel || '' : '', lignes: [{ designation: '« ' + r.t.titre + ' » (livre)' + (r.com ? ' · net de commission ' + fq(r.cp) + ' %' : ''), qte: r.q, pu: Math.round(net / r.q * 100) / 100, montant: net }], remise: 0, total: net, paye: enc ? net : 0, dateLivraison: isoJour(new Date()), notes: canal === 'depot' ? 'Vente déclarée par le dépositaire ' + lieuNom : '', historique: [{ statut: 'livrée', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+        if (enc && net > 0) b.set(db.collection('paiements').doc(), { commandeId: rc.id, numero, clientNom: cliNom, montant: net, mode: v(f, 'mode'), note: 'Vente de livres', date: TS.now(), par: S.profil.nom, createdAt: now() });
+        await ecrire(b.commit(), 'Vente enregistrée · ' + numero); fermer();
+      };
+    } });
+}
+function formDepot(retour) {
+  const ts = S.data.titres.filter(t => retour ? stockTotal(t) - stockLieu(t, MAGASIN) > 0 : stockLieu(t, MAGASIN) > 0);
+  if (!ts.length) return toast(retour ? 'Aucun exemplaire en dépôt.' : 'Le magasin est vide pour tous les titres.', true);
+  const lieuxConnus = Array.from(new Set(S.data.titres.reduce((l, t) => l.concat(Object.values(t.lieux || {})), [])));
+  modal({ titre: retour ? 'Retour d\'un dépositaire' : 'Placer des exemplaires en dépôt-vente',
+    corps: '<form id="f-dep2"><datalist id="dl-lieux">' + lieuxConnus.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' + champ('Titre', '<select name="titreId">' + ts.map(t => '<option value="' + t.id + '">' + esc(t.titre) + '</option>').join('') + '</select>') +
+      (retour ? champ('Dépositaire', '<select name="lieu"></select>') : champ('Dépositaire (librairie, point de vente)', input('lieuNom', '', 'list="dl-lieux" required placeholder="Ex. : Librairie de France, Plateau"'))) +
+      '<div class="ligne-champs">' + champ('Quantité', input('qte', '', 'inputmode="numeric" required')) + (retour ? '' : champ('Commission du dépositaire (%)', input('commPct', '30', 'inputmode="decimal"'))) + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-dep2">' + I('ok') + (retour ? 'Enregistrer le retour' : 'Enregistrer le dépôt') + '</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-dep2', el), st = f.querySelector('[name=titreId]');
+      const maj = () => { const t = titre(st.value), l = f.querySelector('[name=lieu]'); if (l) l.innerHTML = Object.keys(t.stockLieux || {}).filter(k => k !== MAGASIN && num(t.stockLieux[k]) > 0).map(k => '<option value="' + k + '">' + esc(nomLieu(t, k)) + ' (' + num(t.stockLieux[k]) + ' ex.)</option>').join(''); };
+      st.onchange = maj; maj();
+      $('#b-dep2', el).onclick = async () => {
+        const t = titre(st.value), q = num(v(f, 'qte')); if (!(q > 0)) return toast('Indiquez la quantité.', true);
+        const lieu = retour ? v(f, 'lieu') : cleLieu(v(f, 'lieuNom')), lieuNom = retour ? nomLieu(t, lieu) : v(f, 'lieuNom');
+        if (!lieuNom) return toast('Indiquez le dépositaire.', true);
+        const src = retour ? lieu : MAGASIN, dst = retour ? MAGASIN : lieu;
+        if (q > stockLieu(t, src)) return toast('Stock insuffisant : ' + stockLieu(t, src) + ' ex.', true);
+        const b = db.batch(), maj_ = { ['stockLieux.' + src]: FV.increment(-q), ['stockLieux.' + dst]: FV.increment(q), updatedAt: now() };
+        if (!retour) { maj_['lieux.' + lieu] = lieuNom; maj_['commissions.' + lieu] = num(v(f, 'commPct')); }
+        b.update(db.collection('titres').doc(t.id), maj_);
+        b.set(db.collection('ventesLivres').doc(), { type: retour ? 'retour' : 'depot', titreId: t.id, titreTitre: t.titre, lieu, lieuNom, qte: q, date: TS.now(), par: S.profil.nom, createdAt: now() });
+        await ecrire(b.commit(), retour ? 'Retour enregistré' : 'Dépôt enregistré'); fermer();
+        if (!retour && await confirmer('Imprimer le bon de dépôt à faire signer par ' + lieuNom + ' ?', 'Imprimer')) bonDepot(t, lieuNom, q, num(v(f, 'commPct')));
+      };
+    } });
+}
+function bonDepot(t, lieuNom, q, pct) {
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>BON DE DÉPÔT-VENTE</h1><div>Date : ' + dfmt(new Date()) + '</div></div><div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">DÉPOSITAIRE</div><b>' + esc(lieuNom) + '</b></div></div>' +
+    '<table><thead><tr><th>Titre</th><th>ISBN</th><th class="num">Prix public</th><th class="num">Quantité</th></tr></thead><tbody><tr><td>' + esc(t.titre) + '<div style="font-size:9pt;color:#666">' + esc(t.auteurNom || '') + '</div></td><td>' + esc(t.isbn || '—') + '</td><td class="num">' + fcfa(t.prixPublic) + '</td><td class="num"><b>' + q + '</b></td></tr></tbody></table>' +
+    '<p style="line-height:1.6">Les exemplaires restent la propriété de ' + esc(ent().nom) + ' jusqu\'à leur vente. Le dépositaire retient une commission de <b>' + fq(pct) + ' %</b> du prix public sur chaque exemplaire vendu, déclare ses ventes et règle le solde chaque mois. Les invendus sont restitués sur demande.</p>' +
+    '<div class="doc-sign"><div>Le dépositaire<br><br>Signature et cachet</div><div>Pour ' + esc(ent().nom) + '<br>' + esc(S.profil.nom) + '</div></div></div>';
+  setTimeout(() => window.print(), 150);
+}
+function formPromo(e) {
+  const nouveau = !e; e = e || { type: 'Dédicace', titres: [] };
+  modal({ titre: nouveau ? 'Nouvel événement de promotion' : e.nom,
+    corps: '<form id="f-pr">' + champ('Nom de l\'événement', input('nom', e.nom, 'required placeholder="Ex. : Dédicace au SILA 2027"')) +
+      '<div class="ligne-champs">' + champ('Type', select('type', ['Dédicace', 'Salon du livre', 'Lancement', 'Médias', 'Autre'], e.type)) + champ('Date', input('date', e.date, 'type="date"')) + '</div>' + champ('Lieu', input('lieu', e.lieu)) +
+      '<p class="lbl">Titres concernés</p><div class="checks">' + S.data.titres.filter(t => t.etape !== 'refusé').map(t => '<label class="check"><input type="checkbox" name="titre" value="' + t.id + '"' + ((e.titres || []).indexOf(t.id) >= 0 ? ' checked' : '') + '>' + esc(t.titre) + '</label>').join('') + '</div>' +
+      '<div class="ligne-champs">' + champ('Budget prévu (F)', input('budget', e.budget || '', 'inputmode="numeric"')) + champ('Dépenses réelles (F)', input('depense', e.depense || '', 'inputmode="numeric"')) + '</div>' + champ('Résultats, contacts, remarques', '<textarea name="notes">' + esc(e.notes || '') + '</textarea>') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-pr">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-pr', el).onclick = async () => { const f = $('#f-pr', el), d = { nom: v(f, 'nom'), type: v(f, 'type'), date: v(f, 'date'), lieu: v(f, 'lieu'), titres: $$('[name=titre]:checked', f).map(c => c.value), budget: num(v(f, 'budget')), depense: num(v(f, 'depense')), notes: v(f, 'notes'), updatedAt: now() };
+      if (!d.nom) return toast('Le nom est obligatoire.', true);
+      await ecrire(nouveau ? db.collection('promotions').add(Object.assign(d, { createdAt: now() })) : db.collection('promotions').doc(e.id).update(d), 'Événement enregistré'); fermer(); }; } });
+}
+
+/* ----- Droits d'auteur : relevé imprimable et règlement tracé ----- */
+function releveDroits(x, p) {
+  const e = ent(), au = auteur(x.t.auteurId) || {}, parCanal = {};
+  x.vs.forEach(v_ => { const k = CANAUX[v_.canal] + (v_.canal === 'depot' ? ' · ' + v_.lieuNom : ''); parCanal[k] = parCanal[k] || { q: 0, m: 0, n: 0 }; parCanal[k].q += num(v_.qte); parCanal[k].m += num(v_.montant); parCanal[k].n += num(v_.montant) - num(v_.commission) - num(v_.commissionApporteur); });
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>RELEVÉ DE DROITS D\'AUTEUR</h1><div>Période : du ' + dfmt(p.du) + ' au ' + dfmt(new Date(p.au - 864e5)) + '</div><div>Établi le ' + dfmt(new Date()) + '</div></div>' +
+    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:240px"><div style="font-size:9pt;color:#666">AUTEUR</div><b>' + esc(x.t.auteurNom || '') + '</b>' + (au.tel ? '<br>' + esc(au.tel) : '') + '</div></div>' +
+    '<p><b>' + esc(x.t.titre) + '</b>' + (x.t.isbn ? ' · ISBN ' + esc(x.t.isbn) : '') + '<br>Contrat ' + esc(x.T.lib.toLowerCase()) + ' · ' + esc(x.T.pctLib.toLowerCase()) + ' : <b>' + fq(x.pct) + ' %</b>' + (x.ct.type === 'editeur' ? ' · prix public ' + fcfa(x.t.prixPublic) : '') + '</p>' +
+    '<table><thead><tr><th>Canal de vente</th><th class="num">Exemplaires</th><th class="num">Ventes</th><th class="num">Recettes nettes</th></tr></thead><tbody>' + (Object.keys(parCanal).length ? Object.entries(parCanal).map(([k, y]) => '<tr><td>' + esc(k) + '</td><td class="num">' + y.q + '</td><td class="num">' + fcfa(y.m) + '</td><td class="num">' + fcfa(y.n) + '</td></tr>').join('') : '<tr><td colspan="4">Aucune vente sur la période.</td></tr>') + '</tbody></table>' +
+    '<div class="tot"><div><span>Base de calcul</span><span>' + fcfa(x.base) + '</span></div><div><span>Droits (' + fq(x.pct) + ' %)</span><span>' + fcfa(x.brut) + '</span></div>' + (x.imputee ? '<div><span>Avance déduite</span><span>−' + fcfa(x.imputee) + '</span></div>' : '') + '<div class="g"><span>NET À VERSER</span><span>' + fcfa(x.net) + '</span></div>' +
+    (num(x.ct.avance) ? '<div><span>Avance restant à récupérer après ce relevé</span><span>' + fcfa(Math.max(0, x.avanceRest - x.imputee)) + '</span></div>' : '') + '</div>' +
+    (x.deja ? '<p style="margin-top:14px">Réglé le ' + dfmt(toDate(x.deja.createdAt)) + ' (' + esc(x.deja.mode || '') + ').</p>' : '') +
+    '<div class="doc-sign"><div>L\'auteur<br><br>Bon pour accord</div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  setTimeout(() => window.print(), 150);
+}
+function formPayerDroits(x, p) {
+  modal({ titre: 'Régler les droits · ' + x.t.auteurNom,
+    corps: '<div class="info">« ' + esc(x.t.titre) + ' » · ' + esc(p.lib) + '<br>Droits ' + fcfa(x.brut) + (x.imputee ? ' − avance ' + fcfa(x.imputee) : '') + ' = <b>' + fcfa(x.net) + '</b> à verser.</div><form id="f-dr">' + (x.net > 0 ? champ('Mode de paiement', select('mode', MODES, 'Espèces')) : '<p class="muet">Rien à verser : les droits de la période remboursent l\'avance.</p>') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-dr">' + I('ok') + 'Enregistrer le règlement</button>',
+    ouvert: (el, fermer) => { $('#b-dr', el).onclick = async () => {
+      const mode = x.net > 0 ? v($('#f-dr', el), 'mode') : '', b = db.batch(), cle = isoJour(p.du) + '_' + isoJour(p.au);
+      b.set(db.collection('droitsLivres').doc(x.t.id + '_' + cle), { titreId: x.t.id, titreTitre: x.t.titre, auteurId: x.t.auteurId || '', auteurNom: x.t.auteurNom, periodeCle: cle, periodeLib: p.lib, exemplaires: x.qte, base: x.base, pct: x.pct, brut: x.brut, avanceImputee: x.imputee, net: x.net, mode, par: S.profil.nom, createdAt: now() });
+      if (x.net > 0) b.set(db.collection('depenses').doc(), { libelle: 'Droits d\'auteur · ' + x.t.auteurNom + ' · « ' + x.t.titre + ' » · ' + p.lib, montant: x.net, categorie: 'Droits d\'auteur', mode, pole: 'DG Éditions', date: TS.now(), par: S.profil.nom, createdAt: now() });
+      await ecrire(b.commit(), 'Règlement enregistré'); journaliser('prix', 'Droits réglés à ' + x.t.auteurNom + ' (' + p.lib + ') : ' + fcfa(x.net)); fermer();
+      if (await confirmer('Imprimer le relevé réglé pour l\'auteur ?', 'Imprimer')) releveDroits(Object.assign({}, x, { deja: { createdAt: new Date(), mode } }), p);
+    }; } });
+}
+
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
@@ -2282,6 +2686,25 @@ const ACT = {
   aller: d => { location.hash = '#/' + d.r; },
   'pdg-t': d => { S.f.pdgT = d.k; page(); },
   'ecole-nouvelle': () => formEcole(),
+  'ed-t': d => { S.f.edT = d.k; page(); },
+  'ed-e': d => { S.f.edE = d.k; page(); },
+  'ed-voir': d => ficheTitre(d.id),
+  'ed-titre': () => formTitre(),
+  'ed-auteur': d => formAuteur(d.id ? auteur(d.id) : null),
+  'ed-promo': d => formPromo(d.id ? S.data.promotions.find(x => x.id === d.id) : null),
+  'ed-vente': () => formVente(),
+  'ed-depot': () => formDepot(false),
+  'ed-retour': () => formDepot(true),
+  'dr-p': d => { S.f.drP = d.k; page(); },
+  'dr-releve': d => { const t = titre(d.id), p = periodeDroits(S.f.drP || 'trimp'); if (t) releveDroits(droitsTitre(t, p), p); },
+  'dr-payer': d => { const t = titre(d.id), p = periodeDroits(S.f.drP || 'trimp'); if (t) formPayerDroits(droitsTitre(t, p), p); },
+  'com-payer': async d => {
+    const l = S.data.ventesLivres.filter(x => x.type === 'vente' && x.apporteurNom === d.k && num(x.commissionApporteur) && !x.apporteurPaye), m = l.reduce((s, x) => s + num(x.commissionApporteur), 0);
+    if (!m || !await confirmer('Payer ' + fcfa(m) + ' de commission à ' + d.k + ' (' + l.length + ' vente(s)) ?', 'Payer')) return;
+    const b = db.batch(); l.forEach(x => b.update(db.collection('ventesLivres').doc(x.id), { apporteurPaye: true, apporteurPayeLe: new Date().toISOString() }));
+    b.set(db.collection('depenses').doc(), { libelle: 'Commission apporteur d\'affaires · ' + d.k, montant: m, categorie: 'Autre', mode: 'Espèces', pole: 'DG Éditions', date: TS.now(), par: S.profil.nom, createdAt: now() });
+    await ecrire(b.commit(), 'Commission payée'); journaliser('prix', 'Commission payée à ' + d.k + ' : ' + fcfa(m));
+  },
   'ecole-voir': d => ficheEcole(d.id),
   'ec-f': d => { S.f.ecF = d.k; page(); },
   'ab-tout': async (d, el) => { const l = echeancesAEmettre(); if (!l.length) return; if (!await confirmer('Émettre ' + l.length + ' facture(s) d\'abonnement pour ' + fcfa(l.reduce((s, e) => s + e.montant, 0)) + ' ? Chaque facture reçoit son numéro définitif.', 'Tout émettre')) return; if (el) el.disabled = true; await emettreEcheances(l); },

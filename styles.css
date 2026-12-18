@@ -348,6 +348,16 @@ body.lecture .entete .actions,body.lecture .kb-b,body.lecture .cpt-actions,body.
 .mode-c input:focus-visible+span{outline:2px solid var(--orange)}
 @media (max-width:560px){.modes-c{grid-template-columns:1fr}}
 
+/* ---------- DG Éditions ---------- */
+.ar{font-family:"Noto Naskh Arabic","Amiri","Traditional Arabic","Geeza Pro","Segoe UI",serif;line-height:1.7}
+.livre-carte{cursor:pointer}
+.progression{height:6px;border-radius:99px;background:#EEECE8;overflow:hidden}
+.progression i{display:block;height:100%;background:linear-gradient(90deg,var(--orange),var(--orange-fonce));border-radius:99px}
+.chaine{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 14px}
+.chaine span{font-size:11px;font-weight:600;padding:4px 8px;border-radius:99px;background:#F1EFEA;color:var(--gris)}
+.chaine span.fait{background:var(--vert-pale);color:#176b3b}
+.chaine span.actuel{background:var(--orange);color:var(--noir)}
+
 /* ---------- Tablettes et iPad ---------- */
 @media (min-width:901px) and (max-width:1200px){
   .sidebar{width:212px}
