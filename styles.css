@@ -1,9 +1,9 @@
-@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(archivo-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:500;font-display:swap;src:url(archivo-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(archivo-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:700;font-display:swap;src:url(archivo-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(archivo-latin-800-normal.woff2) format("woff2")}
-@font-face{font-family:"Archivo Black";font-weight:400;font-display:swap;src:url(archivo-black-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:500;font-display:swap;src:url(fonts/archivo-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:700;font-display:swap;src:url(fonts/archivo-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(fonts/archivo-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo Black";font-weight:400;font-display:swap;src:url(fonts/archivo-black-latin-400-normal.woff2) format("woff2")}
 
 :root{
   --noir:#111111; --noir2:#1c1c1c; --noir3:#2a2a2a;
@@ -313,6 +313,7 @@ details.recette>summary{cursor:pointer;font-weight:700;padding:10px 0}
 }
 
 /* ---------- Espace PDG, associés, lecture seule ---------- */
+.carte h2>svg{width:22px;height:22px;vertical-align:-4px;margin-right:8px;color:var(--orange-fonce)}
 .pin-carte{max-width:420px;margin:20px auto}
 .pin-carte h2{display:flex;align-items:center;gap:10px}
 .pin-carte h2 svg{width:24px;height:24px;color:var(--orange-fonce)}
