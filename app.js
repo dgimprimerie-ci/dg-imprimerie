@@ -58,7 +58,13 @@ const P = {
   entree: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   sortieStock: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
-  fleche: '<path d="m9 18 6-6-6-6"/>'
+  fleche: '<path d="m9 18 6-6-6-6"/>',
+  'fleche-g': '<path d="m15 18-6-6 6-6"/>',
+  comptoir: '<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',
+  atelier: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+  livraison: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  facture: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  calcul: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/>'
 };
 const I = n => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';
 
@@ -88,11 +94,11 @@ function marqueSVG() {
 }
 
 /* ============ État ============ */
-const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'users'];
+const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], users: [] },
-  route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7) },
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [] }, tarif: {}, cpt: null,
+  route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
 const ROLES = { admin: 'Administrateur', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier' };
@@ -101,15 +107,20 @@ const BADGE_STATUT = { 'reçue': 'b-gris', maquette: 'b-violet', 'BAT validé': 
 const MODES = ['Espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Virement', 'Chèque'];
 const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Électricité', 'Loyer', 'Salaires', 'Transport', 'Maintenance', 'Internet & téléphone', 'Autre'];
 const NAV = [
-  { id: 'tableau', lib: 'Tableau de bord', ic: 'accueil', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'commandes', lib: 'Commandes & devis', ic: 'commandes', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'clients', lib: 'Clients', ic: 'clients', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'catalogue', lib: 'Catalogue & tarifs', ic: 'catalogue', roles: ['admin', 'caissier'] },
-  { id: 'stock', lib: 'Stock', ic: 'stock', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'caisse', lib: 'Caisse & dépenses', ic: 'caisse', roles: ['admin', 'caissier'] },
-  { id: 'rapports', lib: 'Rapports', ic: 'rapports', roles: ['admin'] },
-  { id: 'equipe', lib: 'Équipe', ic: 'equipe', roles: ['admin'] },
-  { id: 'parametres', lib: 'Paramètres', ic: 'reglages', roles: ['admin', 'caissier', 'operateur'] }
+  { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'comptoir', lib: 'Comptoir', ic: 'comptoir', g: 'Opérations', roles: ['admin', 'caissier'] },
+  { id: 'production', lib: 'Atelier', ic: 'atelier', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'livraisons', lib: 'Livraisons', ic: 'livraison', g: 'Opérations', roles: ['admin', 'caissier'] },
+  { id: 'commandes', lib: 'Commandes et devis', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'catalogue', lib: 'Catalogue et tarifs', ic: 'catalogue', g: 'Commercial', roles: ['admin', 'caissier'] },
+  { id: 'calculateur', lib: 'Calculateur', ic: 'calcul', g: 'Commercial', roles: ['admin'] },
+  { id: 'facturation', lib: 'Facturation', ic: 'facture', g: 'Commercial', roles: ['admin', 'caissier'] },
+  { id: 'caisse', lib: 'Caisse et dépenses', ic: 'caisse', g: 'Commercial', roles: ['admin', 'caissier'] },
+  { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
+  { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
+  { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur'] }
 ];
 const role = () => (S.profil && S.profil.role) || 'operateur';
 const estAdmin = () => role() === 'admin';
@@ -165,11 +176,12 @@ const badge = (t, c) => '<span class="badge ' + (c || BADGE_STATUT[t] || 'b-gris
 
 /* ============ Calculs ============ */
 const totalLignes = l => (l || []).reduce((s, x) => s + num(x.qte) * num(x.pu), 0);
-const reste = c => Math.max(0, num(c.total) - num(c.paye));
+const du = c => Math.max(0, num(c.total) - num(c.avoirs));
+const reste = c => Math.max(0, du(c) - num(c.paye));
 function etatPaiement(c) {
   if (c.type === 'devis') return '';
-  if (num(c.total) <= 0) return badge('—', 'b-gris');
-  if (num(c.paye) >= num(c.total)) return badge('Soldé', 'b-vert');
+  if (du(c) <= 0) return badge('—', 'b-gris');
+  if (num(c.paye) >= du(c)) return badge('Soldé', 'b-vert');
   if (num(c.paye) > 0) return badge('Acompte', 'b-orange');
   return badge('Non payé', 'b-rouge');
 }
@@ -179,7 +191,7 @@ const client = id => S.data.clients.find(c => c.id === id);
 function telWa(t) { let d = String(t || '').replace(/\D/g, ''); if (!d) return ''; if (d.length === 10) d = '225' + d; if (d.indexOf('00') === 0) d = d.slice(2); return d; }
 
 async function prochainNumero(type) {
-  const an = new Date().getFullYear(), cle = type + '_' + an, pre = type === 'devis' ? 'DV' : 'CMD';
+  const an = new Date().getFullYear(), cle = type + '_' + an, pre = ({ devis: 'DV', commande: 'CMD', facture: 'FAC', avoir: 'AV' })[type] || 'DOC';
   const ref = db.collection('compteurs').doc('global');
   const tx = db.runTransaction(async t => { const d = await t.get(ref); const n = ((d.exists && d.data()[cle]) || 0) + 1; t.set(ref, { [cle]: n }, { merge: true }); return n; });
   const delai = new Promise(r => setTimeout(() => r(null), 5000));
@@ -275,37 +287,46 @@ async function demarrer(u) {
 
 function ecouter() {
   let attente = null;
-  const rafraichir = () => { clearTimeout(attente); attente = setTimeout(page, 60); };
+  const rafraichir = () => { clearTimeout(attente); attente = setTimeout(() => { if (enSaisie()) { S.aRafraichir = true; return; } page(); }, 60); };
   const opts = { serverTimestamps: 'estimate' };
   COLL.forEach(c => {
     if (c === 'users' && !estAdmin()) return;
     let q = db.collection(c);
     if (c === 'clotures' && role() === 'operateur') return;
-    if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
+    if ((c === 'achats' || c === 'factures') && role() === 'operateur') return;
+    if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures', 'achats', 'factures'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
     S.unsub.push(q.onSnapshot(snap => {
       S.data[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts)));
       rafraichir();
     }, err => console.warn(c, err)));
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('users').doc(S.user.uid).onSnapshot(d => {
     if (!d.exists || d.data().actif !== true) { auth.signOut(); return; }
     S.profil = Object.assign({ id: d.id }, d.data());
   }, () => {}));
 }
 
+/* Ne pas redessiner la page pendant qu'on tape dans un champ : on attend la fin de la saisie */
+const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); return !!(a && c && c.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search'); };
+document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
+
 /* ============ Coque & navigation ============ */
 function coque() {
   const items = NAV.filter(n => peut(n.id));
-  const p = S.profil;
+  const p = S.profil, groupes = [];
+  items.forEach(n => { let g = groupes.find(x => x.g === n.g); if (!g) groupes.push(g = { g: n.g, l: [] }); g.l.push(n); });
+  const bas = (peut('comptoir') ? ['tableau', 'comptoir', 'production', 'caisse'] : ['tableau', 'production', 'stock', 'commandes']).filter(peut).slice(0, 4);
+  const court = { tableau: 'Accueil', comptoir: 'Comptoir', production: 'Atelier', caisse: 'Caisse', stock: 'Stock', commandes: 'Commandes' };
   $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo">' + logoSVG(true) + '</div><nav class="nav" aria-label="Menu principal">' +
-    items.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') +
+    groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('')).join('') +
     '</nav><div class="moi"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div>' +
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
     '<div class="main"><header class="topbar">' + marqueSVG() + '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter">' + I('sortie') + '</button></header>' +
     '<main class="contenu" id="contenu"></main></div>' +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
-    ['tableau', 'commandes', 'clients', peut('caisse') ? 'caisse' : 'stock'].map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + ({ tableau: 'Accueil', commandes: 'Commandes', clients: 'Clients', caisse: 'Caisse', stock: 'Stock' })[id] + '</span></a>'; }).join('') +
+    bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
     '<a href="#/plus" data-nav="plus">' + I('plusmenu') + '<span>Plus</span></a></nav></div>';
 }
 function allerA(r) {
@@ -340,7 +361,7 @@ PAGES.tableau = function () {
   const h = new Date().getHours();
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    btn('Nouveau devis', 'nouveau-devis', 'btn-clair', 'commandes') + btn('Nouvelle commande', 'nouvelle-commande', 'btn-orange', 'plus')) +
+    (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) +
     '<div class="grille g4" style="margin-bottom:16px">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
       stat('Encaissé ce mois', fcfa(moisT), MOIS[new Date().getMonth()] + ' ' + new Date().getFullYear(), 'caisse', ['#FFF4E0', '#8a4f00']) : '') +
@@ -348,7 +369,7 @@ PAGES.tableau = function () {
     (voirArgent ? stat('Reste à encaisser', fcfa(impayes), nbImp + ' commande(s) non soldée(s)', 'alerte', ['#FDECEC', '#a11f1f'])
       : stat('Alertes stock', alertes.length, 'article(s) sous le seuil', 'stock', ['#FDECEC', '#a11f1f'])) +
     '</div><div class="grille g-tableau">' +
-    '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/commandes">Tout voir</a></div>' +
+    '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/production">Voir l\'atelier</a></div>' +
     (aLivrer.length ? '<div class="tableau-wrap"><table class="tab"><tbody>' + aLivrer.map(c => {
       const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, retard = d && d < auj;
       return '<tr class="clic" data-act="voir-commande" data-id="' + c.id + '"><td><div class="fort">' + esc(c.clientNom) + '</div><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></td>' +
@@ -376,8 +397,8 @@ function filtrerCommandes() {
   });
 }
 PAGES.commandes = function () {
-  return entete('Commandes & devis', S.data.commandes.filter(enCours).length + ' commande(s) en cours',
-    btn('Nouveau devis', 'nouveau-devis', 'btn-clair', 'commandes') + btn('Nouvelle commande', 'nouvelle-commande', 'btn-orange', 'plus')) +
+  return entete('Commandes et devis', S.data.commandes.filter(enCours).length + ' commande(s) en cours',
+    (role() !== 'operateur' ? btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Comptoir', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : '')) +
     '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cmd" type="search" placeholder="Rechercher : n°, client, travail…" value="' + esc(S.f.cmdQ) + '" aria-label="Rechercher"></label></div>' +
     '<div class="puces" style="margin-bottom:14px">' + FILTRES_CMD.map(x => '<button class="puce' + (S.f.cmdFiltre === x.k ? ' actif' : '') + '" data-act="filtre-cmd" data-k="' + x.k + '">' + x.l + '</button>').join('') + '</div>' +
     '<div id="liste-cmd">' + listeCommandes() + '</div>';
@@ -487,15 +508,17 @@ function detailCommande(id) {
     (!devis && c.statut !== 'annulée' ? '<div class="champ" style="margin:0"><label>Avancement (appuyez sur une étape)</label></div><div class="etapes">' + ETAPES.map((e, i) => '<button class="etape' + (i < idx ? ' faite' : i === idx ? ' courante' : '') + '" data-etape="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>' : '') +
     '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px;margin-bottom:14px"><table class="tab"><thead><tr><th>Désignation</th><th class="num">Qté</th>' + (argent ? '<th class="num">P.U.</th><th class="num">Montant</th>' : '') + '</tr></thead><tbody>' +
     (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td>' + (argent ? '<td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
-    (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' +
+    (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' + (num(c.avoirs) ? '<div>Avoirs : −' + fcfa(c.avoirs) + '</div>' : '') + (c.factureNumero ? '<div class="muet">Facture ' + esc(c.factureNumero) + '</div>' : '') +
       (!devis ? '<div>Payé : <b style="color:var(--vert)">' + fcfa(c.paye) + '</b> · Reste : <b style="color:' + (reste(c) ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' : '') +
     (texteTech(c) ? '<div class="info" style="background:#F4F2EE;color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
     (c.notes ? '<div class="info" style="background:#F4F2EE;color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + '</div></div><div style="display:flex;gap:4px"><button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' + (estAdmin() ? '<button class="btn-icone" data-suppr-pay="' + p.id + '" aria-label="Supprimer ce paiement" title="Supprimer">' + I('supprimer') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') : '');
   const pied = [];
-  if (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée')) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
+  if (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée' && !c.factureId)) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
   if (!devis && c.statut !== 'annulée') pied.push('<button class="btn btn-clair btn-petit" data-a="atelier">' + I('commandes') + 'Fiche atelier</button>');
-  if (argent) pied.push('<button class="btn btn-clair btn-petit" data-a="imprimer">' + I('imprimer') + (devis ? 'Imprimer le devis' : 'Facture') + '</button>');
+  if (argent) pied.push('<button class="btn btn-clair btn-petit" data-a="imprimer">' + I('imprimer') + (devis ? 'Imprimer le devis' : c.factureId ? 'Facture ' + esc(c.factureNumero || '') : 'Émettre la facture') + '</button>');
+  if (!devis && argent && c.factureId) pied.push('<button class="btn btn-clair btn-petit" data-a="avoir">Avoir</button>');
+  if (!devis && argent && c.statut === 'prête') pied.push('<button class="btn btn-orange btn-petit" data-a="livrer">' + I('livraison') + 'Remettre au client</button>');
   if (c.clientTel) pied.push('<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'WhatsApp</button>');
   if (devis && argent && c.statut !== 'refusé') pied.push('<button class="btn btn-clair btn-petit" data-a="refuser">Refusé</button><button class="btn btn-orange btn-petit" data-a="convertir">' + I('ok') + 'Accepté → Commande</button>');
   if (!devis && argent && c.statut !== 'annulée' && reste(c) > 0) pied.push('<button class="btn btn-orange btn-petit" data-a="encaisser">' + I('argent') + 'Encaisser</button>');
@@ -508,9 +531,8 @@ function detailCommande(id) {
         const et = e.target.closest('[data-etape]');
         if (et) {
           const s = et.dataset.etape; if (s === c.statut) return;
-          ecrire(db.collection('commandes').doc(id).update({ statut: s, updatedAt: now(), historique: FV.arrayUnion({ statut: s, le: new Date().toISOString(), par: S.profil.nom }) }));
-          fermer(); toast('Statut : ' + s); setTimeout(() => detailCommande(id), 200);
-          if (s === 'prête' && c.clientTel && await confirmer('La commande est prête. Prévenir le client sur WhatsApp ?', 'Prévenir le client')) whatsapp(c, 'prete');
+          if (s === 'livrée' && role() !== 'operateur') { fermer(); formLivraison(c); return; }
+          fermer(); setTimeout(() => detailCommande(id), 200); passerEtape(c, s);
           return;
         }
         const r = e.target.closest('[data-recu]'); if (r) { const p = pays.find(x => x.id === r.dataset.recu); if (p) imprimer('recu', c, p); return; }
@@ -526,7 +548,13 @@ function detailCommande(id) {
         const a = e.target.closest('[data-a]'); if (!a) return;
         const act = a.dataset.a;
         if (act === 'modifier') { fermer(); formCommande(c); }
-        else if (act === 'imprimer') imprimer(devis ? 'devis' : 'facture', c);
+        else if (act === 'imprimer') {
+          if (devis) imprimer('devis', c);
+          else if (c.factureId) { const f = S.data.factures.find(x => x.id === c.factureId); if (f) imprimerFacture(f); else toast('Facture en cours de chargement, réessayez.', true); }
+          else if (await confirmer('Émettre la facture définitive de ' + c.numero + ' (' + fcfa(c.total) + ') ? Une fois émise, elle ne pourra plus être modifiée : une erreur se corrigera par un avoir.', 'Émettre la facture')) { const f = await emettreFacture(c); fermer(); if (f) imprimerFacture(f); }
+        }
+        else if (act === 'avoir') { const f = S.data.factures.find(x => x.id === c.factureId); if (f) { fermer(); formAvoir(f); } }
+        else if (act === 'livrer') { fermer(); formLivraison(c); }
         else if (act === 'atelier') imprimer('atelier', c);
         else if (act === 'wa') whatsapp(c);
         else if (act === 'encaisser') { fermer(); formPaiement(c); }
@@ -583,7 +611,7 @@ function listeClients() {
   const l = S.data.clients.filter(c => !q || norm([c.nom, c.tel, c.entreprise].join(' ')).indexOf(q) >= 0).sort((a, b) => norm(a.nom).localeCompare(norm(b.nom)));
   if (!l.length) return '<div class="carte">' + vide('clients', S.data.clients.length ? 'Aucun résultat' : 'Aucun client', 'Les clients sont aussi créés automatiquement avec les commandes.', btn('Nouveau client', 'nouveau-client', 'btn-orange', 'plus')) + '</div>';
   return '<div class="carte tableau-wrap adaptable"><table class="tab"><thead><tr><th>Client</th><th>Téléphone</th><th class="num">Commandes</th>' + (argent ? '<th class="num">Chiffre total</th><th class="num">Reste dû</th>' : '') + '</tr></thead><tbody>' +
-    l.map(c => { const s = statsClient(c.id); return '<tr class="clic" data-act="voir-client" data-id="' + c.id + '"><td><div class="fort">' + esc(c.nom) + '</div>' + (c.entreprise ? '<div class="muet">' + esc(c.entreprise) + '</div>' : '') + '</td><td>' + esc(c.tel || '—') + '</td><td class="num">' + s.nb + '</td>' + (argent ? '<td class="num">' + fcfa(s.total) + '</td><td class="num' + (s.reste ? ' fort' : '') + '" style="' + (s.reste ? 'color:var(--rouge)' : '') + '">' + fcfa(s.reste) + '</td>' : '') + '</tr>'; }).join('') +
+    l.map(c => { const s = statsClient(c.id); return '<tr class="clic" data-act="voir-client" data-id="' + c.id + '"><td><div class="fort">' + esc(c.nom) + (num(c.remisePct) ? ' ' + badge('−' + fq(c.remisePct) + ' %', 'b-bleu') : '') + '</div><div class="muet">' + esc(TYPES_CLI[c.type] || 'Client') + (c.entreprise ? ' · ' + esc(c.entreprise) : '') + '</div></td><td>' + esc(c.tel || '—') + '</td><td class="num">' + s.nb + '</td>' + (argent ? '<td class="num">' + fcfa(s.total) + '</td><td class="num' + (s.reste ? ' fort' : '') + '" style="' + (s.reste ? 'color:var(--rouge)' : '') + '">' + fcfa(s.reste) + '</td>' : '') + '</tr>'; }).join('') +
     '</tbody></table></div><div class="liste-mobile">' + l.map(c => { const s = statsClient(c.id); return '<button class="item" data-act="voir-client" data-id="' + c.id + '"><div class="haut"><div style="display:flex;gap:10px;align-items:center"><div class="avatar" style="width:38px;height:38px">' + esc(initiales(c.nom)) + '</div><div><div class="titre">' + esc(c.nom) + '</div><div class="muet">' + esc(c.tel || 'Pas de téléphone') + '</div></div></div>' + (argent && s.reste ? badge('Doit ' + fcfa(s.reste), 'b-rouge') : '') + '</div></button>'; }).join('') + '</div>';
 }
 POST.clients = c => { const q = $('#q-cli', c); q.oninput = () => { S.f.cliQ = q.value; $('#liste-cli').innerHTML = listeClients(); }; };
@@ -593,11 +621,13 @@ function formClient(x) {
     titre: x.id ? 'Modifier le client' : 'Nouveau client',
     corps: '<form id="f-cli">' + champ('Nom complet ou raison sociale', input('nom', x.nom, 'required')) +
       '<div class="ligne-champs">' + champ('Téléphone / WhatsApp', input('tel', x.tel, 'type="tel" inputmode="tel" placeholder="07 00 00 00 00"')) + champ('Entreprise / école (facultatif)', input('entreprise', x.entreprise)) + '</div>' +
-      '<div class="ligne-champs">' + champ('E-mail (facultatif)', input('email', x.email, 'type="email"')) + champ('Adresse / quartier', input('adresse', x.adresse)) + '</div></form>',
+      '<div class="ligne-champs">' + champ('E-mail (facultatif)', input('email', x.email, 'type="email"')) + champ('Adresse / quartier', input('adresse', x.adresse)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Type de client', select('type', Object.keys(TYPES_CLI).map(k => ({ v: k, l: TYPES_CLI[k] })), x.type || 'particulier')) + champ('Remise permanente, tarif conventionné (%)', input('remisePct', x.remisePct || '', (estAdmin() ? '' : 'disabled ') + 'inputmode="decimal" placeholder="0"')) + '</div></form>',
     pied: (x.id && estAdmin() ? '<button class="btn btn-danger" id="b-del-cli" style="margin-right:auto">' + I('supprimer') + 'Supprimer</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-cli">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => {
       $('#b-cli', el).onclick = () => {
-        const f = $('#f-cli', el), d = { nom: v(f, 'nom'), tel: v(f, 'tel'), whatsapp: v(f, 'tel'), entreprise: v(f, 'entreprise'), email: v(f, 'email'), adresse: v(f, 'adresse'), updatedAt: now() };
+        const f = $('#f-cli', el), d = { nom: v(f, 'nom'), tel: v(f, 'tel'), whatsapp: v(f, 'tel'), entreprise: v(f, 'entreprise'), email: v(f, 'email'), adresse: v(f, 'adresse'), type: v(f, 'type'), updatedAt: now() };
+        if (estAdmin()) d.remisePct = num(v(f, 'remisePct'));
         if (!d.nom) return toast('Le nom est obligatoire.', true);
         if (x.id) ecrire(db.collection('clients').doc(x.id).update(d)); else ecrire(db.collection('clients').add(Object.assign(d, { createdAt: now() })));
         fermer(); toast('Client enregistré');
@@ -623,85 +653,15 @@ function detailClient(id) {
     ouvert: (el, fermer) => el.addEventListener('click', e => {
       const r = e.target.closest('[data-cmd]'); if (r) { fermer(); detailCommande(r.dataset.cmd); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
-      fermer(); if (a.dataset.a === 'mod') formClient(c); else formCommande(null, 'commande', c);
+      fermer(); if (a.dataset.a === 'mod') formClient(c); else if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = c.nom; S.cpt.clientTel = c.tel || ''; location.hash = '#/comptoir'; } else formCommande(null, 'commande', c);
     })
   });
 }
 
-/* ----- Catalogue ----- */
+/* ----- Catalogue (ancien catalogue de départ, gardé pour compatibilité) ----- */
 const CATALOGUE_DEPART = [['Cartes de visite (boîte de 100)', 'Petits formats', 'boîte'], ['Flyers A5 (le cent)', 'Petits formats', 'cent'], ['Affiche A3', 'Grands formats', 'unité'], ['Banderole (m²)', 'Grands formats', 'm²'], ['Kakémono / roll-up', 'Grands formats', 'unité'],
   ['Photocopie N&B A4', 'Reprographie', 'page'], ['Impression couleur A4', 'Reprographie', 'page'], ['Reliure spirale', 'Finition', 'unité'], ['Plastification A4', 'Finition', 'unité'], ['Bulletins scolaires', 'Scolaire', 'unité'], ['Cahiers personnalisés', 'Scolaire', 'unité'],
   ['Carnets de reçus / factures', 'Administratif', 'carnet'], ['Tampon / cachet', 'Administratif', 'unité'], ['T-shirt personnalisé', 'Textile & objets', 'unité'], ['Conception graphique / maquette', 'Services', 'forfait'], ['Mémoire (impression + reliure)', 'Scolaire', 'unité']];
-PAGES.catalogue = function () {
-  const q = norm(S.f.catQ), cats = {};
-  S.data.produits.filter(p => !q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0).forEach(p => { (cats[p.categorie || 'Divers'] = cats[p.categorie || 'Divers'] || []).push(p); });
-  const noms = Object.keys(cats).sort();
-  return entete('Catalogue & tarifs', S.data.produits.length + ' produit(s) ou service(s)', (estAdmin() ? btn('Nouveau produit', 'nouveau-produit', 'btn-orange', 'plus') : '')) +
-    (S.data.produits.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cat" type="search" placeholder="Rechercher un produit…" value="' + esc(S.f.catQ) + '" aria-label="Rechercher"></label></div>' +
-      noms.map(n => '<div class="carte" style="margin-bottom:14px"><div class="carte-pad" style="padding-bottom:4px"><h2 style="margin:0">' + esc(n) + '</h2></div><div class="tableau-wrap"><table class="tab"><tbody>' +
-        cats[n].sort((a, b) => a.nom.localeCompare(b.nom)).map(p => '<tr' + (estAdmin() ? ' class="clic" data-act="modifier-produit" data-id="' + p.id + '"' : '') + '><td><div class="fort">' + esc(p.nom) + '</div><div class="muet">par ' + esc(p.unite || 'unité') + '</div></td><td class="num">' + (num(p.prix) ? '<b>' + fcfa(p.prix) + '</b>' : badge('Prix à définir', 'b-orange')) + '</td>' + (p.actif === false ? '<td>' + badge('Masqué') + '</td>' : '') + '</tr>').join('') + '</tbody></table></div></div>').join('')
-      : '<div class="carte">' + vide('catalogue', 'Catalogue vide', 'Ajoutez vos produits et leurs prix : ils se rempliront tout seuls dans les commandes.', estAdmin() ? btn('Créer un catalogue de départ', 'catalogue-depart', 'btn-orange', 'plus') : '') + '</div>');
-};
-POST.catalogue = c => { const q = $('#q-cat', c); if (q) q.oninput = () => { S.f.catQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-cat'); n.focus(); n.setSelectionRange(pos, pos); }; };
-function formProduit(p) {
-  p = p || { unite: 'unité', actif: true };
-  const cats = Array.from(new Set(S.data.produits.map(x => x.categorie).filter(Boolean).concat(['Petits formats', 'Grands formats', 'Reprographie', 'Finition', 'Scolaire', 'Administratif', 'Textile & objets', 'Services']))).sort();
-  modal({
-    titre: p.id ? 'Modifier le produit' : 'Nouveau produit',
-    corps: '<form id="f-prod"><datalist id="dl-cat">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' + champ('Nom du produit ou service', input('nom', p.nom, 'required placeholder="Ex. : Cartes de visite (boîte de 100)"')) +
-      '<div class="ligne-champs">' + champ('Catégorie', input('categorie', p.categorie, 'list="dl-cat"')) + champ('Unité de vente', input('unite', p.unite, 'placeholder="unité, boîte, m², page…"')) + '</div>' +
-      '<div class="ligne-champs">' + champ('Prix de vente (F CFA)', input('prix', p.prix || '', 'inputmode="numeric" placeholder="0"')) + champ('Visible dans les commandes', select('actif', [{ v: '1', l: 'Oui' }, { v: '0', l: 'Non (masqué)' }], p.actif === false ? '0' : '1')) + '</div></form>',
-    pied: (p.id ? '<button class="btn btn-danger" id="b-del-prod" style="margin-right:auto">' + I('supprimer') + 'Supprimer</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-prod">' + I('ok') + 'Enregistrer</button>',
-    ouvert: (el, fermer) => {
-      $('#b-prod', el).onclick = () => {
-        const f = $('#f-prod', el), d = { nom: v(f, 'nom'), categorie: v(f, 'categorie') || 'Divers', unite: v(f, 'unite') || 'unité', prix: num(v(f, 'prix')), actif: v(f, 'actif') === '1', updatedAt: now() };
-        if (!d.nom) return toast('Le nom est obligatoire.', true);
-        if (p.id) ecrire(db.collection('produits').doc(p.id).update(d)); else ecrire(db.collection('produits').add(Object.assign(d, { createdAt: now() })));
-        fermer(); toast('Produit enregistré');
-      };
-      const del = $('#b-del-prod', el);
-      if (del) del.onclick = async () => { if (await confirmer('Supprimer « ' + p.nom + ' » du catalogue ?', 'Supprimer', true)) { ecrire(db.collection('produits').doc(p.id).delete()); fermer(); toast('Produit supprimé'); } };
-    }
-  });
-}
-
-/* ----- Stock ----- */
-PAGES.stock = function () {
-  const q = norm(S.f.stockQ), gerer = role() !== 'operateur' || true;
-  const l = S.data.stock.filter(a => !q || norm(a.nom).indexOf(q) >= 0).sort((a, b) => (num(a.quantite) <= num(a.seuil) ? 0 : 1) - (num(b.quantite) <= num(b.seuil) ? 0 : 1) || a.nom.localeCompare(b.nom));
-  const alertes = S.data.stock.filter(a => num(a.quantite) <= num(a.seuil)).length;
-  const valeur = S.data.stock.reduce((s, a) => s + num(a.quantite) * num(a.prixAchat), 0);
-  const mv = S.data.mouvements.slice(0, 12);
-  return entete('Stock', S.data.stock.length + ' article(s)' + (alertes ? ' · <b style="color:var(--rouge)">' + alertes + ' en alerte</b>' : ''), estAdmin() || role() === 'caissier' ? btn('Nouvel article', 'nouvel-article', 'btn-orange', 'plus') : '') +
-    (role() !== 'operateur' && S.data.stock.length ? '<div class="grille g3" style="margin-bottom:16px">' + stat('Articles suivis', S.data.stock.length, 'papier, encre, consommables', 'stock', ['#E8F0FC', '#164f96']) + stat('En alerte', alertes, 'sous le seuil minimum', 'alerte', ['#FDECEC', '#a11f1f']) + stat('Valeur du stock', fcfa(valeur), 'au prix d\'achat', 'argent', ['#E5F5EC', '#176b3b']) + '</div>' : '') +
-    (S.data.stock.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-stock" type="search" placeholder="Rechercher un article…" value="' + esc(S.f.stockQ) + '" aria-label="Rechercher"></label></div>' +
-      '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab"><thead><tr><th>Article</th><th class="num">Quantité</th><th class="num">Seuil</th><th></th></tr></thead><tbody>' +
-      l.map(a => { const bas = num(a.quantite) <= num(a.seuil); return '<tr><td' + (estAdmin() ? ' class="clic" data-act="modifier-article" data-id="' + a.id + '"' : '') + '><div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc(a.unite || '') + (a.prixAchat ? ' · achat ' + fcfa(a.prixAchat) : '') + '</div></td><td class="num">' + badge(num(a.quantite) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '</td><td class="num muet">' + num(a.seuil) + '</td>' +
-        '<td class="num" style="white-space:nowrap"><button class="btn btn-clair btn-petit" data-act="mvt" data-id="' + a.id + '" data-t="entree" aria-label="Entrée de stock">' + I('entree') + 'Entrée</button> <button class="btn btn-clair btn-petit" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock">' + I('sortieStock') + 'Sortie</button></td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<div class="carte carte-pad"><h2>Derniers mouvements</h2>' + (mv.length ? mv.map(m => '<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + esc(m.articleNom) + '</b> <span class="muet">· ' + esc(m.motif || '') + '</span><div class="muet">' + dhfmt(toDate(m.createdAt)) + ' · ' + esc(m.par || '') + '</div></div>' + badge((m.type === 'entree' ? '+' : '−') + num(m.qte), m.type === 'entree' ? 'b-vert' : 'b-orange') + '</div>').join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') + '</div>'
-      : '<div class="carte">' + vide('stock', 'Aucun article en stock', 'Ajoutez vos rames de papier, encres, toners… et définissez un seuil d\'alerte.', btn('Nouvel article', 'nouvel-article', 'btn-orange', 'plus')) + '</div>');
-};
-POST.stock = c => { const q = $('#q-stock', c); if (q) q.oninput = () => { S.f.stockQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-stock'); n.focus(); n.setSelectionRange(pos, pos); }; };
-function formArticle(a) {
-  a = a || { unite: 'rame', seuil: 5, quantite: 0 };
-  modal({
-    titre: a.id ? 'Modifier l\'article' : 'Nouvel article de stock',
-    corps: '<form id="f-art">' + champ('Nom de l\'article', input('nom', a.nom, 'required placeholder="Ex. : Papier A4 80 g"')) +
-      '<div class="ligne-champs">' + champ('Unité', input('unite', a.unite, 'placeholder="rame, cartouche, rouleau…"')) + champ('Prix d\'achat unitaire (F CFA)', input('prixAchat', a.prixAchat || '', 'inputmode="numeric"')) + '</div>' +
-      '<div class="ligne-champs">' + (a.id ? '' : champ('Quantité actuelle', input('quantite', a.quantite, 'inputmode="decimal"'))) + champ('Seuil d\'alerte (minimum)', input('seuil', a.seuil, 'inputmode="decimal"')) + '</div></form>',
-    pied: (a.id ? '<button class="btn btn-danger" id="b-del-art" style="margin-right:auto">' + I('supprimer') + 'Supprimer</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-art">' + I('ok') + 'Enregistrer</button>',
-    ouvert: (el, fermer) => {
-      $('#b-art', el).onclick = () => {
-        const f = $('#f-art', el), d = { nom: v(f, 'nom'), unite: v(f, 'unite'), prixAchat: num(v(f, 'prixAchat')), seuil: num(v(f, 'seuil')), updatedAt: now() };
-        if (!d.nom) return toast('Le nom est obligatoire.', true);
-        if (a.id) ecrire(db.collection('stock').doc(a.id).update(d)); else ecrire(db.collection('stock').add(Object.assign(d, { quantite: num(v(f, 'quantite')), createdAt: now() })));
-        fermer(); toast('Article enregistré');
-      };
-      const del = $('#b-del-art', el);
-      if (del) del.onclick = async () => { if (await confirmer('Supprimer l\'article « ' + a.nom + ' » ?', 'Supprimer', true)) { ecrire(db.collection('stock').doc(a.id).delete()); fermer(); toast('Article supprimé'); } };
-    }
-  });
-}
 function formMouvement(a, type) {
   const entree = type === 'entree';
   modal({
@@ -804,14 +764,16 @@ function menuExport() {
   modal({
     titre: 'Exporter vers Excel',
     corps: '<p class="muet" style="margin-top:0">Fichiers CSV, qui s\'ouvrent dans Excel ou Google Sheets.</p><div class="grille" style="gap:10px">' +
-      [['commandes', 'Toutes les commandes et devis'], ['paiements', 'Tous les paiements'], ['depenses', 'Toutes les dépenses'], ['clients', 'Liste des clients'], ['stock', 'État du stock']].map(x => '<button class="btn btn-clair" style="justify-content:flex-start" data-x="' + x[0] + '">' + I('telecharger') + x[1] + '</button>').join('') + '</div>',
+      [['commandes', 'Toutes les commandes et devis'], ['factures', 'Factures et avoirs'], ['achats', 'Achats'], ['paiements', 'Tous les paiements'], ['depenses', 'Toutes les dépenses'], ['clients', 'Liste des clients'], ['stock', 'État du stock']].map(x => '<button class="btn btn-clair" style="justify-content:flex-start" data-x="' + x[0] + '">' + I('telecharger') + x[1] + '</button>').join('') + '</div>',
     ouvert: (el) => el.addEventListener('click', e => {
       const b = e.target.closest('[data-x]'); if (!b) return; const k = b.dataset.x, j = isoJour(new Date());
       if (k === 'commandes') csv('commandes-' + j + '.csv', ['Numéro', 'Type', 'Date', 'Client', 'Téléphone', 'Travaux', 'Statut', 'Total', 'Payé', 'Reste', 'Livraison', 'Responsable'], S.data.commandes.map(c => [c.numero, c.type, dfmt(toDate(c.createdAt)), c.clientNom, c.clientTel, resumeLignes(c), c.statut, num(c.total), num(c.paye), c.type === 'devis' ? '' : reste(c), c.dateLivraison, c.responsable]));
+      if (k === 'factures') csv('factures-' + j + '.csv', ['Numéro', 'Type', 'Date', 'Client', 'Commande', 'Montant', 'Motif'], S.data.factures.map(x => [x.numero, x.type, dfmt(toDate(x.date)), x.clientNom, x.commandeNumero, x.type === 'avoir' ? -num(x.montant) : num(x.total), x.motif || '']));
+      if (k === 'achats') csv('achats-' + j + '.csv', ['Date', 'Article', 'Fournisseur', 'Quantité', 'Unité', 'Montant', 'Prix unitaire'], S.data.achats.map(x => [dfmt(toDate(x.createdAt)), x.articleNom, x.fournisseur, num(x.quantite), x.unite, num(x.montant), num(x.prixUnitaire)]));
       if (k === 'paiements') csv('paiements-' + j + '.csv', ['Date', 'Commande', 'Client', 'Montant', 'Mode', 'Note', 'Encaissé par'], S.data.paiements.map(p => [dhfmt(toDate(p.date)), p.numero, p.clientNom, num(p.montant), p.mode, p.note, p.par]));
       if (k === 'depenses') csv('depenses-' + j + '.csv', ['Date', 'Libellé', 'Catégorie', 'Montant', 'Mode', 'Par'], S.data.depenses.map(p => [dhfmt(toDate(p.date)), p.libelle, p.categorie, num(p.montant), p.mode, p.par]));
       if (k === 'clients') csv('clients-' + j + '.csv', ['Nom', 'Téléphone', 'Entreprise', 'E-mail', 'Adresse', 'Nb commandes', 'Chiffre total', 'Reste dû'], S.data.clients.map(c => { const s = statsClient(c.id); return [c.nom, c.tel, c.entreprise, c.email, c.adresse, s.nb, s.total, s.reste]; }));
-      if (k === 'stock') csv('stock-' + j + '.csv', ['Article', 'Unité', 'Quantité', 'Seuil', 'Prix achat'], S.data.stock.map(a => [a.nom, a.unite, num(a.quantite), num(a.seuil), num(a.prixAchat)]));
+      if (k === 'stock') csv('stock-' + j + '.csv', ['Article', 'Catégorie', 'Unité', 'Quantité', 'Seuil', 'Prix unitaire', 'Valeur'], S.data.stock.map(a => [a.nom, a.categorie, a.unite, num(a.quantite), num(a.seuil), puArticle(a), Math.round(num(a.quantite) * puArticle(a))]));
       toast('Fichier téléchargé');
     })
   });
@@ -875,6 +837,7 @@ PAGES.parametres = function () {
     '<div class="actions">' + btn('Changer mon mot de passe', 'reset-mdp', 'btn-clair') + btn('Se déconnecter', 'deconnexion', 'btn-noir', 'sortie') + '</div></div>' +
     '<div class="carte carte-pad"><h2>Installer l\'application</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Sur PC (Chrome ou Edge) : icône d\'installation dans la barre d\'adresse. Sur Android : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ».</p>' +
     (S.installPrompt ? btn('Installer maintenant', 'installer', 'btn-orange', 'installer') : '') + '</div>' +
+    (a ? '<div class="carte carte-pad"><h2>Calcul des prix</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Main-d\'œuvre ' + fcfa(tarif().tauxHoraire) + ' / h · frais généraux ' + fq(tarif().fraisPct) + ' % · marge ' + fq(tarif().margePct) + ' % · gâche ' + fq(tarif().gachePct) + ' % · arrondi ' + fcfa(tarif().arrondi) + '</p>' + btn('Modifier les paramètres de calcul', 'tarif', 'btn-clair', 'calcul') + '</div>' : '') +
     (a ? '<div class="carte carte-pad"><h2>Sauvegarde</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Téléchargez une copie complète de vos données (à faire chaque mois et à garder sur clé USB ou Google Drive).</p>' + btn('Télécharger la sauvegarde', 'sauvegarde', 'btn-clair', 'telecharger') + '</div>' : '') + '</div></div>';
 };
 POST.parametres = c => {
@@ -885,23 +848,623 @@ PAGES.plus = function () {
   return entete('Menu', '') + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 };
 
+/* ============ LOT 1 · Moteur de prix ============ */
+const TARIF_DEF = { tauxHoraire: 1500, fraisPct: 10, margePct: 35, gachePct: 3, arrondi: 50, urgencePct: 25, acomptePct: 50, margeMinPct: 10 };
+const tarif = () => Object.assign({}, TARIF_DEF, S.tarif || {});
+const article = id => S.data.stock.find(a => a.id === id);
+const puArticle = a => !a ? 0 : (num(a.prixUnitaire) || num(a.prixAchat));
+/* Arrondi commercial : au pas choisi, mais à 5 F près pour les petits montants (une photocopie reste à 25 F, pas 50 F) */
+const arrondir = (x, pas) => { pas = num(pas) || 1; if (x < pas * 10) pas = Math.min(pas, x < 100 ? 5 : 25); return Math.ceil(Math.round(x * 100) / 100 / pas) * pas; };
+const fq = x => (Math.round(x * 100) / 100).toLocaleString('fr-FR');
+const aRecette = p => { const k = (p && p.calc) || {}; return !!((k.papiers || []).length || k.encreNB || k.encreCoul || (k.unites || []).length || num(k.minutes) || num(k.minutesFixe) || (k.options || []).length); };
+function prixPalier(p, q) {
+  let pu = num(p.prix);
+  (p.paliers || []).filter(x => num(x.min) > 0 && num(x.prix) > 0).sort((a, b) => num(a.min) - num(b.min)).forEach(x => { if (q >= num(x.min)) pu = num(x.prix); });
+  return pu;
+}
+function cfgDefaut(p) {
+  const k = (p && p.calc) || {};
+  return { qte: 1, pages: 1, rv: false, couleur: !!k.couleurDef || (!k.encreNB && !!k.encreCoul), papierId: (k.papiers || [])[0] || '', options: [], urgent: false };
+}
+/* Calcule le coût de revient et le prix d'une ligne : p = service du catalogue, cfg = configuration, cli = client (remise) */
+function calculer(p, cfg, cli) {
+  const T = tarif(), k = p.calc || {}, det = [], conso = {};
+  const q = Math.max(1, Math.round(num(cfg.qte)) || 1);
+  const pages = k.pagesVar ? Math.max(1, Math.round(num(cfg.pages)) || 1) : 1;
+  const rv = !!(k.rv && cfg.rv), poses = Math.max(1, num(k.poses) || 1), g = 1 + num(T.gachePct) / 100;
+  const ligne = (lib, id, qte) => {
+    const a = article(id); if (!a || !(qte > 0)) return;
+    conso[id] = (conso[id] || 0) + qte;
+    det.push({ lib: lib, info: fq(qte) + ' ' + (a.unite || '') + ' × ' + fcfa(puArticle(a)), m: qte * puArticle(a) });
+  };
+  let feuilles = 0, faces = 0;
+  const papierId = cfg.papierId || (k.papiers || [])[0] || '';
+  const encreId = cfg.couleur ? k.encreCoul : k.encreNB;
+  if (papierId || encreId) {
+    /* La gâche s'ajoute en feuilles entières, sans doubler le coût d'un petit tirage (1 copie = 1 feuille) */
+    const avecGache = n => n + Math.round(n * (g - 1));
+    feuilles = avecGache(Math.ceil(q * (rv ? Math.ceil(pages / 2) : pages) / poses));
+    faces = avecGache(Math.ceil(q * pages / poses));
+    if (papierId) ligne('Papier', papierId, feuilles);
+    if (encreId) ligne(cfg.couleur ? 'Impression couleur' : 'Impression noir et blanc', encreId, faces * (num(k.coefFace) || 1));
+  }
+  (k.unites || []).forEach(u => { const a = article(u.articleId); if (a) ligne(a.nom, u.articleId, num(u.qte) * q); });
+  let minutes = num(k.minutes) * q * (k.pagesVar && k.minutesParPage ? pages : 1) + num(k.minutesFixe);
+  (k.options || []).forEach(o => {
+    if ((cfg.options || []).indexOf(o.nom) < 0) return;
+    if (o.articleId) ligne(o.nom, o.articleId, num(o.qte) * q);
+    minutes += num(o.minutes) * q;
+  });
+  if (minutes > 0) det.push({ lib: 'Main-d\'œuvre', info: fq(minutes) + ' min × ' + fcfa(T.tauxHoraire) + ' / h', m: minutes / 60 * num(T.tauxHoraire) });
+  const matiere = det.reduce((s, x) => s + x.m, 0), frais = matiere * num(T.fraisPct) / 100, cout = matiere + frais;
+  const margePct = (k.margePct !== '' && k.margePct != null && !isNaN(parseFloat(k.margePct))) ? num(k.margePct) : num(T.margePct);
+  const urg = cfg.urgent ? 1 + num(T.urgencePct) / 100 : 1;
+  const conseille = cout > 0 ? arrondir(cout * (1 + margePct / 100) * urg, T.arrondi) : 0;
+  /* Prix public : au nombre de pages si le service se vend à la page ; le prix couleur est distinct du noir et blanc */
+  const nbUnites = k.pagesVar && /page/i.test(p.unite || '') ? q * pages : q, bicolore = !!(k.encreNB && k.encreCoul);
+  const pub = (bicolore && cfg.couleur ? num(p.prixCouleur) : prixPalier(p, nbUnites)) * nbUnites * urg;
+  const base = pub > 0 ? pub : conseille;
+  const remisePct = cli ? num(cli.remisePct) : 0;
+  const remise = Math.round(base * remisePct / 100);
+  const final = base > 0 ? arrondir(base - remise, T.arrondi) : 0;
+  const plancher = cout * (1 + num(T.margeMinPct) / 100);
+  return { q, pages, rv, det, matiere, frais, cout, margePct, conseille, pub, base, remisePct, remise, final, pu: final / q, plancher,
+    sousPlancher: cout > 0 && final > 0 && final < plancher, feuilles, faces, conso, recette: aRecette(p), margeReelle: cout > 0 && final > 0 ? (final - cout) / cout * 100 : null };
+}
+function designer(p, cfg, r) {
+  const k = p.calc || {}, bits = [];
+  if (k.encreNB && k.encreCoul) bits.push(cfg.couleur ? 'couleur' : 'noir et blanc');
+  if (k.rv) bits.push(cfg.rv ? 'recto-verso' : 'recto');
+  if (k.pagesVar && r.pages > 1) bits.push(r.pages + ' pages');
+  const pap = article(cfg.papierId); if (pap && (k.papiers || []).length > 1) bits.push(pap.nom);
+  (cfg.options || []).forEach(o => bits.push(o));
+  if (cfg.urgent) bits.push('urgent');
+  return p.nom + (bits.length ? ' · ' + bits.join(', ') : '');
+}
+function techniqueDe(p, cfg) {
+  const k = p.calc || {}, pap = article(cfg.papierId);
+  return { format: k.format || '', papier: pap ? pap.nom : '', impression: (k.encreNB || k.encreCoul) ? ((k.rv && cfg.rv ? 'Recto-verso ' : 'Recto ') + (cfg.couleur ? 'couleur' : 'noir & blanc')) : '', finitions: (cfg.options || []).join(', ') };
+}
+const detailCout = r => '<table class="det"><tbody>' + r.det.map(x => '<tr><td>' + esc(x.lib) + '<div class="muet">' + esc(x.info) + '</div></td><td class="num">' + fcfa(x.m) + '</td></tr>').join('') +
+  '<tr><td>Frais généraux (' + fq(tarif().fraisPct) + ' %)</td><td class="num">' + fcfa(r.frais) + '</td></tr>' +
+  '<tr class="fort"><td>Coût de revient</td><td class="num">' + fcfa(r.cout) + '</td></tr>' +
+  '<tr><td>Prix conseillé (marge ' + fq(r.margePct) + ' %)</td><td class="num">' + fcfa(r.conseille) + '</td></tr>' +
+  (r.pub > 0 ? '<tr><td>Prix public du catalogue</td><td class="num">' + fcfa(r.pub) + '</td></tr>' : '') +
+  (r.margeReelle != null ? '<tr><td>Marge réelle</td><td class="num" style="color:' + (r.sousPlancher ? 'var(--rouge)' : 'var(--vert)') + '">' + fq(r.margeReelle) + ' %</td></tr>' : '') + '</tbody></table>';
+
+/* ============ Statuts, stock automatique ============ */
+function changerStatut(c, s, extra) {
+  const b = db.batch();
+  const maj = Object.assign({ statut: s, updatedAt: now(), historique: FV.arrayUnion({ statut: s, le: new Date().toISOString(), par: S.profil.nom }) }, extra || {});
+  if (!c.stockDeduit && ETAPES.indexOf(s) >= ETAPES.indexOf('impression')) {
+    const tot = {};
+    (c.lignes || []).forEach(l => Object.keys(l.conso || {}).forEach(id => { tot[id] = (tot[id] || 0) + num(l.conso[id]); }));
+    const ids = Object.keys(tot).filter(id => article(id));
+    ids.forEach(id => {
+      const q = Math.round(tot[id] * 100) / 100;
+      b.update(db.collection('stock').doc(id), { quantite: FV.increment(-q), updatedAt: now() });
+      b.set(db.collection('mouvements').doc(), { articleId: id, articleNom: article(id).nom, type: 'sortie', qte: q, motif: 'Commande ' + c.numero, auto: true, par: S.profil.nom, createdAt: now() });
+    });
+    if (ids.length) maj.stockDeduit = true;
+  }
+  b.update(db.collection('commandes').doc(c.id), maj);
+  return ecrire(b.commit());
+}
+async function passerEtape(c, s) {
+  changerStatut(c, s);
+  toast('Statut : ' + s + (!c.stockDeduit && ETAPES.indexOf(s) >= ETAPES.indexOf('impression') && (c.lignes || []).some(l => l.conso && Object.keys(l.conso).length) ? ' · stock mis à jour' : ''));
+  if (s === 'prête' && c.clientTel && await confirmer('La commande ' + c.numero + ' est prête. Prévenir le client sur WhatsApp ?', 'Prévenir le client')) whatsapp(c, 'prete');
+}
+
+/* ============ Comptoir ============ */
+function cptInit() {
+  if (!S.cpt) S.cpt = { clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false };
+  return S.cpt;
+}
+const cliDe = nom => nom ? S.data.clients.find(x => norm(x.nom) === norm(nom)) : null;
+const TYPES_CLI = { particulier: 'Particulier', entreprise: 'Entreprise / administration', etablissement: 'Établissement scolaire', auteur: 'Auteur' };
+PAGES.comptoir = function () {
+  cptInit();
+  return entete('Comptoir', 'Nouvelle prise en charge, du client à la facture', btn('Ligne libre', 'cpt-libre', 'btn-clair', 'plus') + btn('Tout effacer', 'cpt-vider', 'btn-clair', 'x')) +
+    '<div class="cpt"><div class="cpt-g">' +
+    '<section class="carte carte-pad"><h2><span class="pas">1</span>Client</h2><datalist id="dl-cpt-cli">' + S.data.clients.map(x => '<option value="' + esc(x.nom) + '">').join('') + '</datalist>' +
+    '<div class="ligne-champs">' + champ('Nom du client', '<input id="cpt-nom" list="dl-cpt-cli" autocomplete="off" placeholder="Nom, école, entreprise…" value="' + esc(S.cpt.clientNom) + '">') +
+    champ('Téléphone / WhatsApp', '<input id="cpt-tel" type="tel" inputmode="tel" placeholder="07 00 00 00 00" value="' + esc(S.cpt.clientTel) + '">') + '</div><div id="cpt-cli-info"></div></section>' +
+    '<section class="carte carte-pad"><h2><span class="pas">2</span>Service</h2><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="cpt-q" type="search" placeholder="Chercher un service…" value="' + esc(S.cpt.q) + '" aria-label="Chercher un service"></label><div id="cpt-fam" class="puces" style="margin-bottom:12px"></div><div id="cpt-services" class="svc-grille"></div></section>' +
+    '<section class="carte carte-pad" id="cpt-config"></section></div>' +
+    '<div class="cpt-d"><section class="carte carte-pad cpt-panier" id="cpt-panier"></section></div></div>';
+};
+function cptClient() { return cliDe(S.cpt.clientNom); }
+function cptRendreClient() {
+  const el = $('#cpt-cli-info'); if (!el) return;
+  const c = cptClient();
+  if (!S.cpt.clientNom) { el.innerHTML = '<p class="muet" style="margin:0">Tapez le nom : un client connu est reconnu, sinon il sera créé.</p>'; return; }
+  if (!c) { el.innerHTML = '<p style="margin:0">' + badge('Nouveau client', 'b-bleu') + ' <span class="muet">sera créé à l\'enregistrement</span></p>'; return; }
+  const s = statsClient(c.id);
+  el.innerHTML = '<p style="margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">' + badge(TYPES_CLI[c.type] || 'Client', 'b-gris') + (num(c.remisePct) ? badge('Tarif conventionné −' + fq(c.remisePct) + ' %', 'b-bleu') : '') +
+    badge(s.nb + ' commande(s)', 'b-gris') + (s.reste ? badge('Doit ' + fcfa(s.reste), 'b-rouge') : '') + '</p>';
+}
+function cptServices() {
+  const q = norm(S.cpt.q), f = S.cpt.fam;
+  return S.data.produits.filter(p => p.actif !== false && (!f || (p.categorie || 'Divers') === f) && (!q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0)).sort((a, b) => a.nom.localeCompare(b.nom));
+}
+function cptRendreServices() {
+  const fams = Array.from(new Set(S.data.produits.filter(p => p.actif !== false).map(p => p.categorie || 'Divers'))).sort();
+  $('#cpt-fam').innerHTML = ['', ...fams].map(x => '<button class="puce' + (S.cpt.fam === x ? ' actif' : '') + '" data-act="cpt-fam" data-k="' + esc(x) + '">' + esc(x || 'Tous') + '</button>').join('');
+  const l = cptServices();
+  $('#cpt-services').innerHTML = l.length ? l.map(p => '<button class="svc' + (S.cpt.serviceId === p.id ? ' actif' : '') + '" data-act="cpt-svc" data-id="' + p.id + '"><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : (aRecette(p) ? 'prix calculé' : 'prix à saisir')) + '</span></button>').join('')
+    : '<p class="muet" style="margin:0">Aucun service. ' + (estAdmin() ? 'Installez les services DG depuis le Catalogue.' : '') + '</p>';
+}
+function cptRendreConfig() {
+  const el = $('#cpt-config'); if (!el) return;
+  const p = S.data.produits.find(x => x.id === S.cpt.serviceId);
+  if (!p) { el.innerHTML = '<h2><span class="pas">3</span>Configuration</h2><p class="muet" style="margin:0">Choisissez un service ci-dessus.</p>'; return; }
+  const k = p.calc || {}, cfg = S.cpt.cfg || (S.cpt.cfg = cfgDefaut(p));
+  const bascule = (lib, cle, val) => '<button class="puce' + (cfg[cle] === val ? ' actif' : '') + '" data-act="cpt-set" data-k="' + cle + '" data-v="' + val + '">' + lib + '</button>';
+  el.innerHTML = '<h2><span class="pas">3</span>' + esc(p.nom) + '</h2>' +
+    '<div class="ligne-champs">' + champ(k.pagesVar ? 'Nombre d\'exemplaires' : 'Quantité (' + esc(p.unite || 'unité') + ')', '<input id="cpt-qte" type="number" inputmode="numeric" min="1" value="' + esc(cfg.qte) + '">') +
+    (k.pagesVar ? champ('Pages par exemplaire', '<input id="cpt-pages" type="number" inputmode="numeric" min="1" value="' + esc(cfg.pages) + '">') : '') + '</div>' +
+    ((k.papiers || []).length > 1 ? champ('Papier', '<select id="cpt-papier">' + k.papiers.map(id => { const a = article(id); return a ? '<option value="' + id + '"' + (cfg.papierId === id ? ' selected' : '') + '>' + esc(a.nom) + '</option>' : ''; }).join('') + '</select>') : '') +
+    '<div class="choix">' + (k.encreNB && k.encreCoul ? '<div class="puces">' + bascule('Noir et blanc', 'couleur', false) + bascule('Couleur', 'couleur', true) + '</div>' : '') +
+    (k.rv ? '<div class="puces">' + bascule('Recto', 'rv', false) + bascule('Recto-verso', 'rv', true) + '</div>' : '') +
+    '<div class="puces">' + bascule('Délai normal', 'urgent', false) + bascule('Urgent (+' + fq(tarif().urgencePct) + ' %)', 'urgent', true) + '</div></div>' +
+    ((k.options || []).length ? '<p class="lbl">Finitions</p><div class="puces" style="margin-bottom:12px">' + k.options.map(o => '<button class="puce' + ((cfg.options || []).indexOf(o.nom) >= 0 ? ' actif' : '') + '" data-act="cpt-opt" data-k="' + esc(o.nom) + '">' + esc(o.nom) + '</button>').join('') + '</div>' : '') +
+    '<div id="cpt-prix"></div>';
+  cptMajPrix();
+  const qi = $('#cpt-qte'), pi = $('#cpt-pages'), pa = $('#cpt-papier');
+  if (qi) qi.oninput = () => { cfg.qte = qi.value; cptMajPrix(); };
+  if (pi) pi.oninput = () => { cfg.pages = pi.value; cptMajPrix(); };
+  if (pa) pa.onchange = () => { cfg.papierId = pa.value; cptMajPrix(); };
+}
+function cptMajPrix() {
+  const el = $('#cpt-prix'), p = S.data.produits.find(x => x.id === S.cpt.serviceId); if (!el || !p) return;
+  const r = calculer(p, S.cpt.cfg, cptClient()), voirCout = estAdmin();
+  el.innerHTML = '<div class="prixbox"><div><div class="muet" style="color:#cfc9bf">' + esc(designer(p, S.cpt.cfg, r)) + '</div><div class="pf">' + (r.final ? fcfa(r.final) : 'Prix à saisir') + '</div>' +
+    (r.final ? '<div class="pu">soit ' + fcfa(Math.round(r.pu)) + ' l\'unité' + (r.remise ? ' · remise ' + fcfa(r.remise) : '') + '</div>' : '') + '</div>' +
+    '<button class="btn btn-orange" data-act="cpt-ajouter">' + I('plus') + 'Ajouter</button></div>' +
+    (r.sousPlancher ? '<div class="erreur" style="margin:10px 0 0">Prix sous le plancher (coût + ' + fq(tarif().margeMinPct) + ' %). ' + (voirCout ? 'Vérifiez le prix public de ce service.' : 'L\'accord de l\'administrateur est nécessaire.') + '</div>' : '') +
+    (!r.final ? '<p class="muet" style="margin:8px 0 0">Ce service n\'a ni prix public ni recette : le prix se saisit au panier.</p>' : '') +
+    (voirCout && r.recette ? '<details class="detcout"><summary>Détail du coût de revient</summary>' + detailCout(r) + '</details>' : '');
+}
+function cptLigneDe(p, cfg) {
+  const r = calculer(p, cfg, cptClient());
+  return { produitId: p.id, config: JSON.parse(JSON.stringify(cfg)), designation: designer(p, cfg, r), qte: r.q, pu: r.final ? Math.round(r.final / r.q * 100) / 100 : 0, montant: r.final, cout: Math.round(r.cout), conso: r.conso, technique: techniqueDe(p, cfg), sousPlancher: r.sousPlancher };
+}
+function cptRecalculer() {
+  S.cpt.lignes = S.cpt.lignes.map(l => { const p = l.produitId && S.data.produits.find(x => x.id === l.produitId); return p && !l.prixManuel ? cptLigneDe(p, l.config) : l; });
+}
+const montantLigne = l => l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu);
+function cptRendrePanier() {
+  const el = $('#cpt-panier'); if (!el) return;
+  const k = S.cpt, st = k.lignes.reduce((s, l) => s + montantLigne(l), 0), tot = Math.max(0, st - num(k.remise)), T = tarif();
+  el.innerHTML = '<h2><span class="pas">4</span>Panier et validation</h2>' +
+    (k.lignes.length ? '<div class="panier">' + k.lignes.map((l, i) => '<div class="pl"><div class="pl-t"><b>' + esc(l.designation) + '</b><div class="muet">' + fq(l.qte) + ' × ' + fcfa(l.pu) + (l.sousPlancher ? ' · <span style="color:var(--rouge)">sous le plancher</span>' : '') + '</div></div>' +
+      '<div class="pl-m"><input aria-label="Montant de la ligne" inputmode="numeric" data-mt="' + i + '" value="' + Math.round(montantLigne(l)) + '"' + (estAdmin() || !l.produitId || l.prixManuel ? '' : ' readonly') + '><button class="btn-icone" data-act="cpt-suppr" data-i="' + i + '" aria-label="Retirer">' + I('x') + '</button></div></div>').join('') + '</div>'
+      : '<p class="muet">Le panier est vide. Configurez un service puis appuyez sur « Ajouter ».</p>') +
+    '<div class="ligne-champs" style="margin-top:12px">' + champ('Remise globale (F)', '<input id="cpt-remise" inputmode="numeric" placeholder="0" value="' + esc(k.remise) + '">') + champ('Livraison promise', '<input id="cpt-liv" type="date" value="' + esc(k.dateLivraison) + '">') + '</div>' +
+    '<div class="totaux"><div>Sous-total : <b>' + fcfa(st) + '</b></div><div class="grand">Total : ' + fcfa(tot) + '</div></div>' +
+    '<div class="ligne-champs">' + champ('Acompte versé (F)', '<input id="cpt-acompte" inputmode="numeric" placeholder="' + (tot ? 'conseillé : ' + fcfa(arrondir(tot * num(T.acomptePct) / 100, T.arrondi)) : '0') + '" value="' + esc(k.acompte) + '">') + champ('Mode de paiement', '<select id="cpt-mode">' + MODES.map(m => '<option' + (m === k.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>') + '</div>' +
+    champ('Consignes pour l\'atelier', '<textarea id="cpt-notes" placeholder="Fichier reçu par WhatsApp, couleurs, remarques…">' + esc(k.notes) + '</textarea>') +
+    '<div class="cpt-actions">' + btn('Enregistrer le devis', 'cpt-devis', 'btn-clair', 'commandes') + btn('Valider la commande', 'cpt-commande', 'btn-orange', 'ok') + '</div>';
+  const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) { const t = Math.max(0, k.lignes.reduce((s, l) => s + montantLigne(l), 0) - num(k.remise)); const g = $('.totaux', el); if (g) g.innerHTML = '<div>Sous-total : <b>' + fcfa(k.lignes.reduce((s, l) => s + montantLigne(l), 0)) + '</b></div><div class="grand">Total : ' + fcfa(t) + '</div>'; } }; };
+  bind('#cpt-remise', 'remise', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-acompte', 'acompte'); bind('#cpt-notes', 'notes');
+  const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; };
+  $$('[data-mt]', el).forEach(x => x.oninput = () => { const l = k.lignes[+x.dataset.mt]; l.montant = num(x.value); l.pu = Math.round(l.montant / Math.max(1, num(l.qte)) * 100) / 100; l.prixManuel = true; bind('#cpt-remise', 'remise', true); $('#cpt-remise', el).dispatchEvent(new Event('input')); });
+}
+POST.comptoir = c => {
+  cptRendreClient(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
+  const nom = $('#cpt-nom', c), tel = $('#cpt-tel', c), q = $('#cpt-q', c);
+  nom.oninput = () => { S.cpt.clientNom = nom.value; const x = cliDe(nom.value); if (x && x.tel && !tel.value) { tel.value = x.tel; S.cpt.clientTel = x.tel; } cptRendreClient(); cptRecalculer(); cptMajPrix(); cptRendrePanier(); };
+  tel.oninput = () => { S.cpt.clientTel = tel.value; };
+  q.oninput = () => { S.cpt.q = q.value; cptRendreServices(); };
+};
+async function cptEnregistrer(type) {
+  const k = S.cpt;
+  if (!k.clientNom.trim()) { toast('Indiquez le nom du client.', true); $('#cpt-nom') && $('#cpt-nom').focus(); return; }
+  if (!k.lignes.length) return toast('Le panier est vide.', true);
+  const sous = k.lignes.filter(l => l.sousPlancher && !l.prixManuel);
+  if (sous.length && !estAdmin()) return toast('Un prix est sous le plancher : l\'accord de l\'administrateur est nécessaire.', true);
+  if (sous.length && !await confirmer('Un ou plusieurs prix sont sous le prix plancher (coût de revient + marge minimale). Continuer quand même ?', 'Continuer')) return;
+  const b = db.batch(), nom = k.clientNom.trim(), tel = k.clientTel.trim();
+  let cli = cliDe(nom), clientId;
+  if (cli) { clientId = cli.id; if (tel && tel !== cli.tel) b.update(db.collection('clients').doc(clientId), { tel, whatsapp: tel }); }
+  else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, { nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }); }
+  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null }));
+  const st = lignes.reduce((s, l) => s + l.montant, 0), rem = num(k.remise), total = Math.max(0, st - rem);
+  const tech = (k.lignes.find(l => l.technique) || {}).technique || {};
+  const devis = type === 'devis', acompte = devis ? 0 : num(k.acompte);
+  if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
+  const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir',
+    historique: [{ statut: devis ? 'en attente' : 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+  if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
+  ecrire(b.commit()); S.cpt = null; page();
+  toast((devis ? 'Devis ' : 'Commande ') + numero + ' enregistré' + (devis ? '' : 'e'));
+  setTimeout(() => detailCommande(ref.id), 250);
+}
+function cptLigneLibre() {
+  modal({
+    titre: 'Ligne libre', corps: '<form id="f-ll">' + champ('Désignation', input('designation', '', 'required placeholder="Ex. : Conception d\'un logo"')) + '<div class="ligne-champs">' + champ('Quantité', input('qte', '1', 'inputmode="decimal"')) + champ('Prix unitaire (F)', input('pu', '', 'inputmode="numeric"')) + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ll">' + I('plus') + 'Ajouter au panier</button>',
+    ouvert: (el, fermer) => { $('#b-ll', el).onclick = () => { const f = $('#f-ll', el), d = v(f, 'designation'), q = num(v(f, 'qte')) || 1, pu = num(v(f, 'pu')); if (!d) return toast('Indiquez la désignation.', true); S.cpt.lignes.push({ designation: d, qte: q, pu, montant: q * pu, prixManuel: true }); fermer(); cptRendrePanier(); }; }
+  });
+}
+
+/* ============ Calculateur (contrôle des prix) ============ */
+PAGES.calculateur = function () {
+  const T = tarif(), q = num(S.f.calcQ) || 100;
+  const l = S.data.produits.filter(p => aRecette(p)).map(p => ({ p, r: calculer(p, Object.assign(cfgDefaut(p), { qte: q }), null) })).sort((a, b) => (a.r.sousPlancher ? 0 : 1) - (b.r.sousPlancher ? 0 : 1) || a.p.nom.localeCompare(b.p.nom));
+  const etat = r => r.pub <= 0 ? badge('Sans prix public', 'b-gris') : r.pub < r.cout ? badge('Vendu à perte', 'b-rouge') : r.sousPlancher ? badge('Marge trop faible', 'b-orange') : badge('Correct', 'b-vert');
+  return entete('Calculateur de prix', 'Coûts de revient et prix conseillés, à partir de vos prix d\'achat réels', btn('Paramètres de calcul', 'aller', 'btn-clair', 'reglages', ' data-r="parametres"')) +
+    '<div class="carte carte-pad" style="margin-bottom:16px"><div style="display:flex;flex-wrap:wrap;gap:8px 20px" class="muet">' +
+    ['Main-d\'œuvre ' + fcfa(T.tauxHoraire) + ' / h', 'Frais généraux ' + fq(T.fraisPct) + ' %', 'Marge ' + fq(T.margePct) + ' %', 'Gâche ' + fq(T.gachePct) + ' %', 'Arrondi ' + fcfa(T.arrondi), 'Plancher : coût + ' + fq(T.margeMinPct) + ' %'].map(x => '<span>' + x + '</span>').join('') + '</div></div>' +
+    '<div class="barre-outils"><span class="muet">Quantité de référence :</span><div class="puces">' + [1, 10, 100, 500].map(n => '<button class="puce' + (n === q ? ' actif' : '') + '" data-act="calc-q" data-k="' + n + '">' + n + '</button>').join('') + '</div></div>' +
+    (l.length ? '<div class="liste-mobile">' + l.map(({ p, r }) => { const pu = Math.ceil(r.conseille / q / 5) * 5; return '<div class="item" style="cursor:default"><div class="haut"><span class="titre">' + esc(p.nom) + '</span>' + etat(Object.assign({}, r, { sousPlancher: r.pub > 0 && r.pub < r.plancher })) + '</div>' +
+      '<div class="calc-m"><div><span class="muet">Coût</span><b>' + fcfa(r.cout) + '</b></div><div><span class="muet">Conseillé</span><b>' + fcfa(r.conseille) + '</b></div><div><span class="muet">Public</span><b>' + (r.pub ? fcfa(r.pub) : '—') + '</b></div></div>' +
+      '<div class="bas"><span>pour ' + q + ' ' + esc(p.unite || 'unité') + ' · ' + fcfa(r.cout / q) + ' l\'unité</span>' + (estAdmin() && r.conseille ? '<button class="btn btn-clair btn-petit" data-act="calc-appliquer" data-id="' + p.id + '" data-pu="' + pu + '">Appliquer ' + fcfa(pu) + '</button>' : '') + '</div></div>'; }).join('') + '</div>' +
+      '<div class="carte tableau-wrap adaptable"><table class="tab"><thead><tr><th>Service</th><th class="num">Coût de revient</th><th class="num">Prix conseillé</th><th class="num">Prix public</th><th class="num">Marge réelle</th><th>État</th><th></th></tr></thead><tbody>' +
+      l.map(({ p, r }) => '<tr><td><div class="fort">' + esc(p.nom) + '</div><div class="muet">pour ' + q + ' ' + esc(p.unite || 'unité') + ' · ' + fcfa(r.cout / q) + ' l\'unité</div></td><td class="num">' + fcfa(r.cout) + '</td><td class="num fort">' + fcfa(r.conseille) + '</td><td class="num">' + (r.pub ? fcfa(r.pub) : '—') + '</td>' +
+        '<td class="num">' + (r.pub && r.cout ? fq((r.pub - r.cout) / r.cout * 100) + ' %' : '—') + '</td><td>' + etat(Object.assign({}, r, { sousPlancher: r.pub > 0 && r.pub < r.plancher })) + '</td>' +
+        '<td class="num">' + (estAdmin() && r.conseille ? '<button class="btn btn-clair btn-petit" data-act="calc-appliquer" data-id="' + p.id + '" data-pu="' + Math.ceil(r.conseille / q / 5) * 5 + '">Appliquer ' + fcfa(Math.ceil(r.conseille / q / 5) * 5) + '</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="carte">' + vide('catalogue', 'Aucune recette', 'Installez les services DG ou ajoutez une recette à vos services dans le Catalogue.', btn('Aller au catalogue', 'aller', 'btn-orange', 'catalogue', ' data-r="catalogue"')) + '</div>');
+};
+
+/* ============ Atelier (production) ============ */
+PAGES.production = function () {
+  const cols = ETAPES.slice(0, 6), auj = debutJour(new Date()), moi = S.f.prodMoi;
+  const l = S.data.commandes.filter(c => enCours(c) && (!moi || c.responsable === S.profil.nom));
+  const carte = c => {
+    const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, retard = d && d < auj, i = ETAPES.indexOf(c.statut);
+    return '<article class="kb-c' + (retard ? ' retard' : '') + '"><button class="kb-o" data-act="voir-commande" data-id="' + c.id + '"><b>' + esc(c.clientNom) + '</b><span class="muet">' + esc(c.numero) + '</span><span>' + esc(resumeLignes(c)) + '</span>' +
+      '<span class="kb-d">' + (d ? (retard ? 'En retard · ' : 'Livraison ') + dcourt(d) : 'Sans date') + (c.responsable ? ' · ' + esc(c.responsable) : '') + '</span></button>' +
+      '<div class="kb-b">' + (i > 0 ? '<button class="btn-icone" data-act="kb-move" data-id="' + c.id + '" data-s="' + esc(ETAPES[i - 1]) + '" aria-label="Étape précédente">' + I('fleche-g') + '</button>' : '<span></span>') +
+      '<button class="btn btn-clair btn-petit" data-act="kb-move" data-id="' + c.id + '" data-s="' + esc(ETAPES[i + 1]) + '">' + esc(ETAPES[i + 1]) + ' ' + I('fleche') + '</button></div></article>';
+  };
+  return entete('Atelier', l.length + ' travail(aux) en cours · ' + l.filter(c => c.dateLivraison && new Date(c.dateLivraison + 'T00:00') < auj).length + ' en retard',
+    '<div class="puces"><button class="puce' + (!moi ? ' actif' : '') + '" data-act="prod-moi" data-k="">Tous</button><button class="puce' + (moi ? ' actif' : '') + '" data-act="prod-moi" data-k="1">Mes travaux</button></div>') +
+    '<div class="kanban">' + cols.map(s => { const cs = l.filter(c => (c.statut || 'reçue') === s).sort((a, b) => (a.dateLivraison || '9999').localeCompare(b.dateLivraison || '9999'));
+      return '<div class="kb-col"><div class="kb-h">' + badge(s) + '<span class="muet">' + cs.length + '</span></div>' + (cs.map(carte).join('') || '<p class="muet kb-v">Rien ici</p>') + '</div>'; }).join('') + '</div>';
+};
+
+/* ============ Livraisons ============ */
+PAGES.livraisons = function () {
+  const pretes = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'prête');
+  const livrees = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'livrée').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 15);
+  return entete('Livraisons', pretes.length + ' travail(aux) prêt(s) à remettre') +
+    (pretes.length ? '<div class="grille g3" style="margin-bottom:20px">' + pretes.map(c => '<div class="carte carte-pad"><div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(c.clientNom) + '</b><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></div>' + etatPaiement(c) + '</div>' +
+      '<div style="margin:10px 0" class="muet">' + (c.clientTel ? esc(c.clientTel) + ' · ' : '') + (reste(c) ? '<b style="color:var(--rouge)">Reste ' + fcfa(reste(c)) + '</b>' : 'Tout est payé') + '</div>' +
+      '<div class="actions">' + (c.clientTel ? '<button class="btn btn-vert btn-petit" data-act="livr-wa" data-id="' + c.id + '">' + I('message') + 'Prévenir</button>' : '') + '<button class="btn btn-orange btn-petit" data-act="livrer" data-id="' + c.id + '">' + I('ok') + 'Remettre au client</button></div></div>').join('') + '</div>'
+      : '<div class="carte" style="margin-bottom:20px">' + vide('ok', 'Rien à remettre', 'Les commandes passées à « prête » apparaissent ici.') + '</div>') +
+    '<div class="carte carte-pad"><h2>Dernières remises</h2>' + (livrees.length ? livrees.map(c => '<div class="ligne-liste" data-act="voir-commande" data-id="' + c.id + '"><div><b>' + esc(c.clientNom) + '</b> <span class="muet">· ' + esc(c.numero) + '</span><div class="muet">' + dhfmt(toDate(c.livraison && c.livraison.le ? c.livraison.le : c.updatedAt)) + (c.livraison && c.livraison.recuPar ? ' · reçu par ' + esc(c.livraison.recuPar) : '') + '</div></div>' + etatPaiement(c) + '</div>').join('') : '<p class="muet" style="margin:0">Aucune remise récente.</p>') + '</div>';
+};
+function formLivraison(c) {
+  const r = reste(c);
+  modal({
+    titre: 'Remettre · ' + c.numero,
+    corps: (r ? '<div class="erreur">Il reste <b>' + fcfa(r) + '</b> à payer. Encaissez avant de remettre, sauf accord.</div>' : '<div class="info" style="background:var(--vert-pale);color:#176b3b">Commande entièrement payée.</div>') +
+      '<form id="f-livr">' + champ('Remis à (nom de la personne)', input('recuPar', c.clientNom, 'required')) + '<label class="check"><input type="checkbox" name="bon" checked> Imprimer le bon de livraison à signer</label></form>',
+    pied: (r ? '<button class="btn btn-clair" id="b-livr-pay">' + I('argent') + 'Encaisser d\'abord</button>' : '') + '<button class="btn btn-orange" id="b-livr">' + I('ok') + 'Confirmer la remise</button>',
+    ouvert: (el, fermer) => {
+      const bp = $('#b-livr-pay', el); if (bp) bp.onclick = () => { fermer(); formPaiement(c); };
+      $('#b-livr', el).onclick = () => {
+        const f = $('#f-livr', el), recuPar = v(f, 'recuPar'), bon = f.querySelector('[name=bon]').checked;
+        changerStatut(c, 'livrée', { livraison: { le: new Date().toISOString(), par: S.profil.nom, recuPar } });
+        fermer(); toast('Commande remise au client');
+        if (bon) imprimer('livraison', Object.assign({}, c, { livraison: { le: new Date().toISOString(), recuPar } }));
+      };
+    }
+  });
+}
+
+/* ============ Factures et avoirs ============ */
+async function emettreFacture(c) {
+  if (c.factureId) return S.data.factures.find(f => f.id === c.factureId) || null;
+  const numero = await prochainNumero('facture'), ref = db.collection('factures').doc();
+  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)) })),
+    remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, createdAt: now() };
+  const b = db.batch(); b.set(ref, f); b.update(db.collection('commandes').doc(c.id), { factureId: ref.id, factureNumero: numero, updatedAt: now() });
+  ecrire(b.commit(), 'Facture ' + numero + ' émise');
+  return Object.assign({ id: ref.id }, f, { date: new Date() });
+}
+function imprimerFacture(f) {
+  const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
+  imprimer('facture', Object.assign({}, f, { createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero }));
+}
+function formAvoir(f) {
+  const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
+  const deja = S.data.factures.filter(x => x.type === 'avoir' && x.factureId === f.id).reduce((s, x) => s + num(x.montant), 0), max = Math.max(0, num(f.total) - deja);
+  modal({
+    titre: 'Avoir sur la facture ' + f.numero,
+    corps: '<div class="info">Une facture émise ne se modifie pas. L\'avoir corrige le montant dû par le client. Maximum : <b>' + fcfa(max) + '</b>.</div><form id="f-av">' + champ('Montant de l\'avoir (F)', input('montant', '', 'inputmode="numeric" required')) + champ('Motif', input('motif', '', 'required placeholder="Ex. : 20 bulletins mal imprimés, remise accordée…"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-av">' + I('ok') + 'Émettre l\'avoir</button>',
+    ouvert: (el, fermer) => {
+      $('#b-av', el).onclick = async () => {
+        const fm = $('#f-av', el), m = num(v(fm, 'montant')), motif = v(fm, 'motif');
+        if (m <= 0 || m > max) return toast('Montant invalide (maximum ' + fcfa(max) + ').', true);
+        if (!motif) return toast('Indiquez le motif.', true);
+        const numero = await prochainNumero('avoir'), ref = db.collection('factures').doc(), b = db.batch();
+        const a = { type: 'avoir', numero, factureId: f.id, factureNumero: f.numero, commandeId: f.commandeId, commandeNumero: f.commandeNumero, clientId: f.clientId || '', clientNom: f.clientNom, clientTel: f.clientTel || '', montant: m, motif, date: TS.now(), par: S.profil.nom, createdAt: now() };
+        b.set(ref, a); if (c.id) b.update(db.collection('commandes').doc(c.id), { avoirs: FV.increment(m), updatedAt: now() });
+        ecrire(b.commit()); fermer(); toast('Avoir ' + numero + ' émis');
+        if (await confirmer('Imprimer l\'avoir ' + numero + ' ?', 'Imprimer')) imprimer('avoir', Object.assign({ id: ref.id }, a, { createdAt: new Date() }));
+      };
+    }
+  });
+}
+PAGES.facturation = function () {
+  const t = S.f.facT, q = norm(S.f.facQ), m0 = debutMois(new Date());
+  const fac = S.data.factures.filter(x => x.type === 'facture'), av = S.data.factures.filter(x => x.type === 'avoir');
+  const liste = (t === 'avoirs' ? av : fac).filter(x => !q || norm([x.numero, x.clientNom, x.commandeNumero].join(' ')).indexOf(q) >= 0);
+  const facMois = fac.filter(x => toDate(x.date) >= m0).reduce((s, x) => s + num(x.total), 0), avMois = av.filter(x => toDate(x.date) >= m0).reduce((s, x) => s + num(x.montant), 0);
+  const aFacturer = S.data.commandes.filter(c => c.type === 'commande' && !c.factureId && (c.statut === 'livrée' || c.statut === 'prête') && num(c.total) > 0);
+  return entete('Facturation', 'Factures numérotées et avoirs · une facture émise ne se modifie jamais') +
+    '<div class="grille g3" style="margin-bottom:16px">' + stat('Facturé ce mois', fcfa(facMois), fac.filter(x => toDate(x.date) >= m0).length + ' facture(s)', 'commandes', ['#E8F0FC', '#164f96']) + stat('Avoirs ce mois', fcfa(avMois), av.filter(x => toDate(x.date) >= m0).length + ' avoir(s)', 'sortieStock', ['#FDECEC', '#a11f1f']) +
+    stat('Terminées sans facture', aFacturer.length, aFacturer.length ? 'à facturer' : 'tout est facturé', 'alerte', ['#FFF4E0', '#8a4f00']) + '</div>' +
+    (aFacturer.length ? '<div class="carte carte-pad" style="margin-bottom:16px"><h2>À facturer</h2>' + aFacturer.slice(0, 8).map(c => '<div class="ligne-liste"><div><b>' + esc(c.clientNom) + '</b> <span class="muet">· ' + esc(c.numero) + ' · ' + fcfa(c.total) + '</span></div><button class="btn btn-clair btn-petit" data-act="fac-emettre" data-id="' + c.id + '">' + I('commandes') + 'Émettre la facture</button></div>').join('') + '</div>' : '') +
+    '<div class="barre-outils"><div class="puces"><button class="puce' + (t !== 'avoirs' ? ' actif' : '') + '" data-act="fac-t" data-k="factures">Factures (' + fac.length + ')</button><button class="puce' + (t === 'avoirs' ? ' actif' : '') + '" data-act="fac-t" data-k="avoirs">Avoirs (' + av.length + ')</button></div>' +
+    '<label class="recherche">' + I('loupe') + '<input id="q-fac" type="search" placeholder="N°, client, commande…" value="' + esc(S.f.facQ) + '" aria-label="Rechercher"></label></div><div id="liste-fac">' + listeFactures(liste, t) + '</div>';
+};
+function listeFactures(l, t) {
+  if (!l.length) return '<div class="carte">' + vide('commandes', t === 'avoirs' ? 'Aucun avoir' : 'Aucune facture', 'Les factures s\'émettent depuis la fiche d\'une commande.') + '</div>';
+  return '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Commande</th><th class="num">Montant</th><th>' + (t === 'avoirs' ? 'Motif' : 'Paiement') + '</th><th></th></tr></thead><tbody>' +
+    l.map(x => { const c = S.data.commandes.find(y => y.id === x.commandeId); return '<tr><td class="fort">' + esc(x.numero) + '</td><td class="muet">' + dfmt(toDate(x.date)) + '</td><td>' + esc(x.clientNom) + '</td><td class="muet">' + esc(x.commandeNumero || '') + '</td><td class="num fort">' + (t === 'avoirs' ? '−' + fcfa(x.montant) : fcfa(x.total)) + '</td>' +
+      '<td>' + (t === 'avoirs' ? '<span class="muet">' + esc(x.motif) + '</span>' : (c ? etatPaiement(c) : '')) + '</td><td class="num" style="white-space:nowrap"><button class="btn-icone" data-act="fac-print" data-id="' + x.id + '" aria-label="Imprimer">' + I('imprimer') + '</button>' +
+      (t !== 'avoirs' && role() !== 'operateur' ? '<button class="btn btn-clair btn-petit" data-act="fac-avoir" data-id="' + x.id + '">Avoir</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+POST.facturation = c => { const q = $('#q-fac', c); if (q) q.oninput = () => { S.f.facQ = q.value; const t = S.f.facT; const l = S.data.factures.filter(x => (t === 'avoirs' ? x.type === 'avoir' : x.type === 'facture') && (!q.value || norm([x.numero, x.clientNom, x.commandeNumero].join(' ')).indexOf(norm(q.value)) >= 0)); $('#liste-fac').innerHTML = listeFactures(l, t); }; };
+
+/* ============ Catalogue avec recettes ============ */
+const CATS_ART = ['Papier', 'Encre & toner', 'Reliure', 'Plastification', 'Autre'];
+const STOCK_DEPART = [
+  ['pA4', 'Papier A4 80 g', 'Papier', 'feuille', 500, 'rame'], ['pA3', 'Papier A3 80 g', 'Papier', 'feuille', 500, 'rame'], ['cA4', 'Papier couché A4 135 g', 'Papier', 'feuille', 250, 'paquet'], ['cA3', 'Papier couché A3 135 g', 'Papier', 'feuille', 250, 'paquet'],
+  ['bA4', 'Bristol A4 250 g', 'Papier', 'feuille', 100, 'paquet'], ['crA4', 'Carte A4 350 g', 'Papier', 'feuille', 100, 'paquet'], ['phA4', 'Papier photo A4', 'Papier', 'feuille', 50, 'paquet'], ['phA3', 'Papier photo A3', 'Papier', 'feuille', 20, 'paquet'],
+  ['tnb', 'Toner noir (pages A4)', 'Encre & toner', 'page', 20000, 'cartouche'], ['tcoul', 'Toner couleur (pages A4)', 'Encre & toner', 'page', 8000, 'jeu de cartouches'],
+  ['plA4', 'Pochette de plastification A4', 'Plastification', 'pochette', 100, 'boîte'], ['plA3', 'Pochette de plastification A3', 'Plastification', 'pochette', 100, 'boîte'], ['plC', 'Pochette de plastification carte', 'Plastification', 'pochette', 100, 'boîte'],
+  ['sp', 'Spirale plastique', 'Reliure', 'spirale', 100, 'boîte'], ['couv', 'Couverture transparente A4', 'Reliure', 'feuille', 100, 'paquet'], ['dos', 'Carton de reliure', 'Reliure', 'carton', 50, 'paquet']];
+const OPT = { plastA4: { nom: 'Plastification', a: 'plA4', qte: 1, minutes: 1 }, spirale: { nom: 'Reliure spirale', a: 'sp', qte: 1, minutes: 5 }, broche: { nom: 'Dos carré collé', a: 'bA4', qte: 2, minutes: 15 }, cartonne: { nom: 'Reliure cartonnée', a: 'dos', qte: 2, minutes: 30 }, pellic: { nom: 'Pelliculage couverture', a: 'plA4', qte: 1, minutes: 2 } };
+const SERVICES_DEPART = [
+  ['Impression ou photocopie A4', 'Impression et photocopie', 'page', { format: 'A4', papiers: ['pA4', 'cA4', 'bA4'], nb: 1, coul: 1, rv: 1, pagesVar: 1, poses: 1, minutes: 0.1 }],
+  ['Impression ou photocopie A3', 'Impression et photocopie', 'page', { format: 'A3', papiers: ['pA3', 'cA3'], nb: 1, coul: 1, rv: 1, pagesVar: 1, poses: 1, coefFace: 2, minutes: 0.15 }],
+  ['Impression A5', 'Impression et photocopie', 'exemplaire', { format: 'A5', papiers: ['pA4', 'cA4'], nb: 1, coul: 1, rv: 1, poses: 2, minutes: 0.1 }],
+  ['Impression A6', 'Impression et photocopie', 'exemplaire', { format: 'A6', papiers: ['pA4', 'cA4', 'bA4'], nb: 1, coul: 1, rv: 1, poses: 4, minutes: 0.1 }],
+  ['Impression sur papier photo', 'Impression et photocopie', 'feuille', { format: 'A4', papiers: ['phA4', 'phA3'], coul: 1, couleurDef: 1, poses: 1, minutes: 0.3 }],
+  ['Cartes de visite (85 × 55 mm)', 'Cartes', 'carte', { format: '85 × 55 mm', papiers: ['crA4'], coul: 1, nb: 1, couleurDef: 1, rv: 1, poses: 10, minutes: 0.05, minutesFixe: 10, opts: [{ nom: 'Pelliculage', a: 'plA4', qte: 0.1, minutes: 0.1 }] }],
+  ['Cartes professionnelles, badges (format bancaire)', 'Cartes', 'carte', { format: '85,6 × 54 mm', papiers: ['crA4'], coul: 1, couleurDef: 1, rv: 1, poses: 8, minutes: 0.2, minutesFixe: 10, opts: [{ nom: 'Plastification', a: 'plC', qte: 1, minutes: 0.5 }] }],
+  ['Bulletin scolaire A4', 'Documents scolaires', 'bulletin', { format: 'A4', papiers: ['pA4', 'cA4', 'bA4'], nb: 1, coul: 1, couleurDef: 1, rv: 1, poses: 1, minutes: 0.2, opts: [OPT.plastA4] }],
+  ['Bulletin scolaire A5', 'Documents scolaires', 'bulletin', { format: 'A5', papiers: ['pA4', 'cA4', 'bA4'], nb: 1, coul: 1, couleurDef: 1, rv: 1, poses: 2, minutes: 0.2, opts: [{ nom: 'Plastification', a: 'plA4', qte: 0.5, minutes: 0.5 }] }],
+  ['Bulletin en livret A5 (agrafé)', 'Documents scolaires', 'livret', { format: 'Livret A5', papiers: ['pA4', 'cA4'], nb: 1, coul: 1, couleurDef: 1, rv: 1, pagesVar: 1, poses: 2, minutes: 0.5, unites: [['bA4', 0.5]] }],
+  ['Mémoire ou rapport (tirage)', 'Mémoires et rapports', 'exemplaire', { format: 'A4', papiers: ['pA4'], nb: 1, coul: 1, rv: 1, pagesVar: 1, poses: 1, minutes: 2, opts: [OPT.spirale, OPT.broche, OPT.cartonne, OPT.pellic] }],
+  ['Mise en forme de document', 'Traitement de texte', 'page', { minutes: 10 }],
+  ['Saisie de texte', 'Traitement de texte', 'page', { minutes: 15 }],
+  ['Rédaction de mémoire', 'Mémoires et rapports', 'forfait', {}],
+  ['Plastification A4 (document apporté)', 'Finitions seules', 'document', { unites: [['plA4', 1]], minutes: 1 }],
+  ['Plastification A3 (document apporté)', 'Finitions seules', 'document', { unites: [['plA3', 1]], minutes: 1.5 }],
+  ['Reliure spirale (document apporté)', 'Finitions seules', 'document', { unites: [['sp', 1], ['couv', 1]], minutes: 5 }],
+  ['Livre broché 13 × 20 cm', 'Livres et brochures', 'exemplaire', { format: '13 × 20 cm', papiers: ['pA4'], nb: 1, coul: 1, rv: 1, pagesVar: 1, poses: 2, minutes: 3, minutesFixe: 30, unites: [['crA4', 1]], opts: [OPT.pellic] }],
+  ['Livre broché A5', 'Livres et brochures', 'exemplaire', { format: 'A5', papiers: ['pA4'], nb: 1, coul: 1, rv: 1, pagesVar: 1, poses: 2, minutes: 3, minutesFixe: 30, unites: [['crA4', 1]], opts: [OPT.pellic, OPT.cartonne] }],
+  ['Manuel 17 × 24 cm', 'Livres et brochures', 'exemplaire', { format: '17 × 24 cm', papiers: ['pA4', 'cA4'], nb: 1, coul: 1, rv: 1, pagesVar: 1, poses: 1, minutes: 3, minutesFixe: 30, unites: [['crA4', 1]], opts: [OPT.pellic] }],
+  ['Banderole', 'Grand format', 'm²', {}]];
+function calcDepuis(spec, ids) {
+  const id = k => ids[k] || '';
+  return { format: spec.format || '', papiers: (spec.papiers || []).map(id).filter(Boolean), encreNB: spec.nb ? id('tnb') : '', encreCoul: spec.coul ? id('tcoul') : '', couleurDef: !!spec.couleurDef, rv: !!spec.rv, pagesVar: !!spec.pagesVar,
+    poses: spec.poses || 1, coefFace: spec.coefFace || 1, minutes: spec.minutes || 0, minutesFixe: spec.minutesFixe || 0, unites: (spec.unites || []).map(u => ({ articleId: id(u[0]), qte: u[1] })).filter(u => u.articleId),
+    options: (spec.opts || []).map(o => ({ nom: o.nom, articleId: id(o.a), qte: o.qte, minutes: o.minutes })), margePct: '' };
+}
+async function installerDepart() {
+  if (!await confirmer('Installer le stock de départ (' + STOCK_DEPART.length + ' articles) et les ' + SERVICES_DEPART.length + ' services DG avec leurs recettes ? Rien n\'est supprimé : les anciens produits en double sont seulement masqués et leurs prix repris.', 'Installer')) return;
+  const b = db.batch(), ids = {};
+  STOCK_DEPART.forEach(([k, nom, cat, unite, qteLot, lot]) => {
+    const ex = S.data.stock.find(a => norm(a.nom) === norm(nom));
+    if (ex) { ids[k] = ex.id; return; }
+    const r = db.collection('stock').doc(); ids[k] = r.id;
+    b.set(r, { nom, categorie: cat, unite, qteLot, lot, prixUnitaire: 0, prixLot: 0, quantite: 0, seuil: Math.round(qteLot / 2), createdAt: now() });
+  });
+  /* Les anciens produits du premier catalogue qui font doublon sont masqués (jamais supprimés) et leur prix est repris s'il existe */
+  const REMPLACE = { 'Photocopie N&B A4': ['Impression ou photocopie A4', 0], 'Impression couleur A4': ['Impression ou photocopie A4', 0], 'Reliure spirale': ['Reliure spirale (document apporté)', 1], 'Plastification A4': ['Plastification A4 (document apporté)', 1], 'Bulletins scolaires': ['Bulletin scolaire A4', 1], 'Mémoire (impression + reliure)': ['Mémoire ou rapport (tirage)', 1], 'Cartes de visite (boîte de 100)': ['Cartes de visite (85 × 55 mm)', 0.01] };
+  const reprise = {};
+  Object.keys(REMPLACE).forEach(n => { const o = S.data.produits.find(p => norm(p.nom) === norm(n) && p.actif !== false); if (!o) return; const [nv, f] = REMPLACE[n]; if (f && num(o.prix) > 0 && !reprise[nv]) reprise[nv] = Math.round(num(o.prix) * f); b.update(db.collection('produits').doc(o.id), { actif: false, remplacePar: nv, updatedAt: now() }); });
+  SERVICES_DEPART.forEach(([nom, cat, unite, spec]) => {
+    const calc = calcDepuis(spec, ids), ex = S.data.produits.find(p => norm(p.nom) === norm(nom));
+    if (ex) b.update(db.collection('produits').doc(ex.id), { calc, categorie: cat, updatedAt: now() });
+    else b.set(db.collection('produits').doc(), { nom, categorie: cat, unite, prix: reprise[nom] || 0, actif: true, calc, createdAt: now() });
+  });
+  ecrire(b.commit(), 'Stock et services DG installés · saisissez maintenant vos achats pour calculer les coûts');
+}
+PAGES.catalogue = function () {
+  const q = norm(S.f.catQ), cats = {}, admin = estAdmin();
+  S.data.produits.filter(p => !q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0).forEach(p => { (cats[p.categorie || 'Divers'] = cats[p.categorie || 'Divers'] || []).push(p); });
+  const noms = Object.keys(cats).sort(), sansRecette = !S.data.produits.some(aRecette);
+  return entete('Catalogue et tarifs', S.data.produits.length + ' service(s)', (admin ? (sansRecette ? btn('Installer les services DG', 'installer-depart', 'btn-noir', 'telecharger') : '') + btn('Nouveau service', 'nouveau-produit', 'btn-orange', 'plus') : '')) +
+    (admin && sansRecette ? '<div class="info">Les services DG contiennent leurs <b>recettes</b> (papier, encre, finitions, temps de travail). Une fois vos prix d\'achat saisis dans Stock et achats, le coût de revient et le prix conseillé se calculent tout seuls.</div>' : '') +
+    (S.data.produits.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cat" type="search" placeholder="Rechercher un service…" value="' + esc(S.f.catQ) + '" aria-label="Rechercher"></label></div>' +
+      noms.map(n => '<div class="carte" style="margin-bottom:14px"><div class="carte-pad" style="padding-bottom:4px"><h2 style="margin:0">' + esc(n) + '</h2></div><div class="tableau-wrap"><table class="tab tab-pile"><tbody>' +
+        cats[n].sort((a, b) => a.nom.localeCompare(b.nom)).map(p => { const r = admin && aRecette(p) ? calculer(p, Object.assign(cfgDefaut(p), { qte: 100 }), null) : null;
+          return '<tr' + (admin ? ' class="clic" data-act="modifier-produit" data-id="' + p.id + '"' : '') + '><td><div class="fort">' + esc(p.nom) + '</div><div class="muet">par ' + esc(p.unite || 'unité') + (p.calc && p.calc.format ? ' · ' + esc(p.calc.format) : '') + '</div></td>' +
+            '<td>' + (aRecette(p) ? badge('Recette', 'b-bleu') : '') + (r && r.cout && num(p.prix) && num(p.prix) * 100 < r.cout ? ' ' + badge('Sous le coût', 'b-rouge') : '') + '</td>' +
+            (admin ? '<td class="num muet">' + (r && r.cout ? 'coût ' + fcfa(r.cout / 100) : '') + '</td>' : '') +
+            '<td class="num">' + (num(p.prix) ? '<b>' + fcfa(p.prix) + '</b>' + ((p.paliers || []).length ? '<div class="muet">dégressif</div>' : '') : badge(aRecette(p) ? 'Prix calculé' : 'Prix à définir', aRecette(p) ? 'b-gris' : 'b-orange')) + '</td>' + (p.actif === false ? '<td>' + badge('Masqué') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>').join('')
+      : '<div class="carte">' + vide('catalogue', 'Catalogue vide', 'Installez les services DG avec leurs recettes, ou créez vos propres services.', admin ? btn('Installer les services DG', 'installer-depart', 'btn-orange', 'telecharger') : '') + '</div>');
+};
+POST.catalogue = c => { const q = $('#q-cat', c); if (q) q.oninput = () => { S.f.catQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-cat'); n.focus(); n.setSelectionRange(pos, pos); }; };
+function formProduit(p) {
+  p = p || { unite: 'unité', actif: true, calc: {} };
+  const k0 = Object.assign({ papiers: [], unites: [], options: [] }, p.calc || {});
+  const cats = Array.from(new Set(S.data.produits.map(x => x.categorie).filter(Boolean).concat(['Impression et photocopie', 'Cartes', 'Documents scolaires', 'Mémoires et rapports', 'Livres et brochures', 'Grand format', 'Finitions seules', 'Traitement de texte', 'Édition']))).sort();
+  const arts = S.data.stock.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  const optArt = sel => '<option value="">— Aucun —</option>' + arts.map(a => '<option value="' + a.id + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.nom) + ' · ' + fcfa(puArticle(a)) + ' / ' + esc(a.unite || 'u') + '</option>').join('');
+  const pal = (p.paliers || []).concat([{}, {}, {}]).slice(0, 3);
+  const ck = (n, val, lib) => '<label class="check"><input type="checkbox" name="' + n + '"' + (val ? ' checked' : '') + '> ' + lib + '</label>';
+  const rowsU = l => l.map(u => '<div class="rl" data-u><select data-k="articleId">' + optArt(u.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(u.qte == null ? 1 : u.qte) + '" aria-label="Quantité par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
+  const rowsO = l => l.map(o => '<div class="rl ro" data-o><input data-k="nom" value="' + esc(o.nom || '') + '" placeholder="Nom (ex. Plastification)" aria-label="Nom de la finition"><select data-k="articleId">' + optArt(o.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(o.qte == null ? 1 : o.qte) + '" aria-label="Quantité par exemplaire"><input data-k="minutes" inputmode="decimal" value="' + esc(o.minutes || 0) + '" aria-label="Minutes par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
+  const corps = '<form id="f-prod"><datalist id="dl-cat">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
+    champ('Nom du service', input('nom', p.nom, 'required placeholder="Ex. : Bulletin scolaire A4"')) +
+    '<div class="ligne-champs">' + champ('Famille', input('categorie', p.categorie, 'list="dl-cat"')) + champ('Unité de vente', input('unite', p.unite, 'placeholder="page, exemplaire, carte…"')) + '</div>' +
+    '<div class="ligne-champs">' + champ('Prix public par unité (F) · vide = prix calculé', input('prix', p.prix || '', 'inputmode="numeric" placeholder="calculé"')) + champ('Prix couleur par unité (si différent)', input('prixCouleur', p.prixCouleur || '', 'inputmode="numeric" placeholder="calculé"')) + '</div><div class="ligne-champs">' + champ('Visible au comptoir', select('actif', [{ v: '1', l: 'Oui' }, { v: '0', l: 'Non (masqué)' }], p.actif === false ? '0' : '1')) + '</div>' +
+    '<p class="lbl">Tarif dégressif (facultatif)</p><div class="paliers">' + pal.map((x, i) => '<div class="rl"><span class="muet">À partir de</span><input name="pmin' + i + '" inputmode="numeric" value="' + esc(x.min || '') + '" aria-label="Quantité minimum"><span class="muet">unités :</span><input name="ppx' + i + '" inputmode="numeric" value="' + esc(x.prix || '') + '" aria-label="Prix unitaire"><span class="muet">F</span></div>').join('') + '</div>' +
+    '<details class="recette"' + (aRecette(p) || !p.id ? ' open' : '') + '><summary>Recette et calcul du coût de revient</summary>' +
+    '<div class="ligne-champs">' + champ('Format fini', input('format', k0.format, 'placeholder="A4, A5, 85 × 55 mm…"')) + champ('Exemplaires par feuille (poses)', input('poses', k0.poses || 1, 'inputmode="numeric"')) + '</div>' +
+    '<div class="ligne-champs">' + champ('Coefficient page (1 = A4, 2 = A3)', input('coefFace', k0.coefFace || 1, 'inputmode="decimal"')) + champ('Marge spécifique % (vide = marge générale)', input('margePct', k0.margePct == null ? '' : k0.margePct, 'inputmode="decimal"')) + '</div>' +
+    '<div class="checks">' + ck('pagesVar', k0.pagesVar, 'Nombre de pages variable') + ck('rv', k0.rv, 'Recto-verso possible') + ck('couleurDef', k0.couleurDef, 'Couleur par défaut') + '</div>' +
+    '<p class="lbl">Papiers possibles</p><div class="checks">' + (arts.filter(a => (a.categorie || '') === 'Papier' || /papier|bristol|carte|couch/i.test(a.nom)).map(a => '<label class="check"><input type="checkbox" data-pap value="' + a.id + '"' + ((k0.papiers || []).indexOf(a.id) >= 0 ? ' checked' : '') + '> ' + esc(a.nom) + '</label>').join('') || '<span class="muet">Aucun papier en stock : créez-les dans Stock et achats.</span>') + '</div>' +
+    '<div class="ligne-champs">' + champ('Impression noir et blanc (coût par page)', '<select name="encreNB">' + optArt(k0.encreNB) + '</select>') + champ('Impression couleur (coût par page)', '<select name="encreCoul">' + optArt(k0.encreCoul) + '</select>') + '</div>' +
+    '<p class="lbl">Consommables par exemplaire</p><div id="rows-u">' + rowsU(k0.unites || []) + '</div><button type="button" class="btn btn-clair btn-petit" id="add-u">' + I('plus') + 'Ajouter un consommable</button>' +
+    '<p class="lbl" style="margin-top:14px">Finitions proposées au comptoir <span class="muet" style="text-transform:none">(nom · article · quantité · minutes par exemplaire)</span></p><div id="rows-o">' + rowsO(k0.options || []) + '</div><button type="button" class="btn btn-clair btn-petit" id="add-o">' + I('plus') + 'Ajouter une finition</button>' +
+    '<div class="ligne-champs" style="margin-top:14px">' + champ('Temps de travail par exemplaire (min)', input('minutes', k0.minutes || 0, 'inputmode="decimal"')) + champ('Temps fixe par commande (min)', input('minutesFixe', k0.minutesFixe || 0, 'inputmode="decimal"')) + '</div>' +
+    '<div id="prod-apercu"></div></details></form>';
+  modal({
+    titre: p.id ? 'Modifier le service' : 'Nouveau service', large: true, corps,
+    pied: (p.id ? '<button class="btn btn-danger" id="b-del-prod" style="margin-right:auto">' + I('supprimer') + 'Supprimer</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-prod">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-prod', el);
+      const lireU = () => $$('[data-u]', el).map(r => ({ articleId: r.querySelector('[data-k=articleId]').value, qte: num(r.querySelector('[data-k=qte]').value) })).filter(u => u.articleId);
+      const lireO = () => $$('[data-o]', el).map(r => ({ nom: r.querySelector('[data-k=nom]').value.trim(), articleId: r.querySelector('[data-k=articleId]').value, qte: num(r.querySelector('[data-k=qte]').value), minutes: num(r.querySelector('[data-k=minutes]').value) })).filter(o => o.nom);
+      const lire = () => {
+        const chk = n => f.querySelector('[name=' + n + ']').checked;
+        const paliers = [0, 1, 2].map(i => ({ min: num(v(f, 'pmin' + i)), prix: num(v(f, 'ppx' + i)) })).filter(x => x.min > 0 && x.prix > 0);
+        return { nom: v(f, 'nom'), categorie: v(f, 'categorie') || 'Divers', unite: v(f, 'unite') || 'unité', prix: num(v(f, 'prix')), prixCouleur: num(v(f, 'prixCouleur')), actif: v(f, 'actif') === '1', paliers,
+          calc: { format: v(f, 'format'), poses: num(v(f, 'poses')) || 1, coefFace: num(v(f, 'coefFace')) || 1, margePct: v(f, 'margePct'), pagesVar: chk('pagesVar'), rv: chk('rv'), couleurDef: chk('couleurDef'),
+            papiers: $$('[data-pap]', el).filter(x => x.checked).map(x => x.value), encreNB: v(f, 'encreNB'), encreCoul: v(f, 'encreCoul'), unites: lireU(), options: lireO(), minutes: num(v(f, 'minutes')), minutesFixe: num(v(f, 'minutesFixe')) } };
+      };
+      const apercu = () => {
+        const d = lire(), z = $('#prod-apercu', el); if (!aRecette(d)) { z.innerHTML = ''; return; }
+        const r1 = calculer(d, cfgDefaut(d), null), r100 = calculer(d, Object.assign(cfgDefaut(d), { qte: 100 }), null);
+        z.innerHTML = '<div class="apercu"><div><span class="muet">Coût pour 1</span><b>' + fcfa(r1.cout) + '</b></div><div><span class="muet">Coût pour 100</span><b>' + fcfa(r100.cout) + '</b></div><div><span class="muet">Conseillé pour 100</span><b>' + fcfa(r100.conseille) + '</b></div><div><span class="muet">soit l\'unité</span><b>' + fcfa(r100.conseille / 100) + '</b></div></div>' +
+          (arts.some(a => !puArticle(a)) ? '<p class="muet" style="margin:6px 0 0">Les articles sans prix d\'achat comptent pour 0 : saisissez vos achats pour un coût exact.</p>' : '');
+      };
+      el.addEventListener('input', apercu); el.addEventListener('change', apercu); apercu();
+      $('#add-u', el).onclick = () => { const l = lireU(); l.push({ articleId: '', qte: 1 }); $('#rows-u', el).innerHTML = rowsU(l); };
+      $('#add-o', el).onclick = () => { const l = $$('[data-o]', el).map(r => ({ nom: r.querySelector('[data-k=nom]').value, articleId: r.querySelector('[data-k=articleId]').value, qte: r.querySelector('[data-k=qte]').value, minutes: r.querySelector('[data-k=minutes]').value })); l.push({ nom: '', qte: 1, minutes: 0 }); $('#rows-o', el).innerHTML = rowsO(l); };
+      el.addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) { d.parentElement.remove(); apercu(); } });
+      $('#b-prod', el).onclick = () => {
+        const d = lire(); if (!d.nom) return toast('Le nom est obligatoire.', true);
+        d.updatedAt = now();
+        if (p.id) ecrire(db.collection('produits').doc(p.id).update(d)); else ecrire(db.collection('produits').add(Object.assign(d, { createdAt: now() })));
+        fermer(); toast('Service enregistré');
+      };
+      const del = $('#b-del-prod', el);
+      if (del) del.onclick = async () => { if (await confirmer('Supprimer « ' + p.nom + ' » du catalogue ?', 'Supprimer', true)) { ecrire(db.collection('produits').doc(p.id).delete()); fermer(); toast('Service supprimé'); } };
+    }
+  });
+}
+
+/* ============ Stock et achats ============ */
+PAGES.stock = function () {
+  const q = norm(S.f.stockQ), gere = role() !== 'operateur';
+  const l = S.data.stock.filter(a => !q || norm(a.nom + ' ' + (a.categorie || '')).indexOf(q) >= 0).sort((a, b) => (num(a.quantite) <= num(a.seuil) ? 0 : 1) - (num(b.quantite) <= num(b.seuil) ? 0 : 1) || a.nom.localeCompare(b.nom));
+  const alertes = S.data.stock.filter(a => num(a.quantite) <= num(a.seuil)).length;
+  const valeur = S.data.stock.reduce((s, a) => s + Math.max(0, num(a.quantite)) * puArticle(a), 0);
+  const mv = S.data.mouvements.slice(0, 10), ach = S.data.achats.slice(0, 8);
+  return entete('Stock et achats', S.data.stock.length + ' article(s)' + (alertes ? ' · <b style="color:var(--rouge)">' + alertes + ' en alerte</b>' : ''), gere ? btn('Nouvel article', 'nouvel-article', 'btn-clair', 'plus') + btn('Nouvel achat', 'achat', 'btn-orange', 'entree') : '') +
+    (gere && S.data.stock.length ? '<div class="grille g3" style="margin-bottom:16px">' + stat('Articles suivis', S.data.stock.length, 'papier, encre, consommables', 'stock', ['#E8F0FC', '#164f96']) + stat('En alerte', alertes, 'sous le seuil minimum', 'alerte', ['#FDECEC', '#a11f1f']) + stat('Valeur du stock', fcfa(valeur), 'au coût moyen d\'achat', 'argent', ['#E5F5EC', '#176b3b']) + '</div>' : '') +
+    (S.data.stock.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-stock" type="search" placeholder="Rechercher un article…" value="' + esc(S.f.stockQ) + '" aria-label="Rechercher"></label></div>' +
+      '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab tab-pile"><thead><tr><th>Article</th><th class="num">Quantité</th>' + (gere ? '<th class="num">Prix unitaire</th>' : '') + '<th class="num">Seuil</th><th></th></tr></thead><tbody>' +
+      l.map(a => { const bas = num(a.quantite) <= num(a.seuil); return '<tr><td' + (estAdmin() ? ' class="clic" data-act="modifier-article" data-id="' + a.id + '"' : '') + '><div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc(a.categorie || '') + (a.qteLot ? ' · ' + esc(a.lot || 'lot') + ' de ' + fq(a.qteLot) + ' ' + esc(a.unite || '') : '') + '</div></td>' +
+        '<td class="num">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '</td>' + (gere ? '<td class="num">' + (puArticle(a) ? fcfa(puArticle(a)) + '<div class="muet">par ' + esc(a.unite || 'unité') + '</div>' : badge('à saisir', 'b-orange')) + '</td>' : '') + '<td class="num muet">' + fq(num(a.seuil)) + '</td>' +
+        '<td class="num" style="white-space:nowrap">' + (gere ? '<button class="btn btn-clair btn-petit" data-act="achat" data-id="' + a.id + '">' + I('entree') + 'Achat</button> ' : '') + '<button class="btn btn-clair btn-petit" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock">' + I('sortieStock') + 'Sortie</button></td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="grille g2">' + (gere ? '<div class="carte carte-pad"><h2>Derniers achats</h2>' + (ach.length ? ach.map(x => '<div class="ligne-liste"><div><b>' + esc(x.articleNom) + '</b> <span class="muet">· ' + esc(x.fournisseur || '') + '</span><div class="muet">' + dcourt(toDate(x.createdAt)) + ' · ' + fq(x.quantite) + ' ' + esc(x.unite || '') + ' · ' + fcfa(x.prixUnitaire) + ' l\'unité</div></div><b>' + fcfa(x.montant) + '</b></div>').join('') : '<p class="muet" style="margin:0">Aucun achat enregistré.</p>') + '</div>' : '') +
+      '<div class="carte carte-pad"><h2>Derniers mouvements</h2>' + (mv.length ? mv.map(m => '<div class="ligne-liste"><div><b>' + esc(m.articleNom) + '</b> <span class="muet">· ' + esc(m.motif || '') + '</span><div class="muet">' + dhfmt(toDate(m.createdAt)) + ' · ' + esc(m.par || '') + '</div></div>' + badge((m.type === 'entree' ? '+' : '−') + fq(num(m.qte)), m.type === 'entree' ? 'b-vert' : 'b-orange') + '</div>').join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') + '</div></div>'
+      : '<div class="carte">' + vide('stock', 'Aucun article en stock', 'Installez le stock de départ (papiers, toners, pochettes, spirales) ou créez vos articles.', estAdmin() ? btn('Installer le stock et les services DG', 'installer-depart', 'btn-orange', 'telecharger') : btn('Nouvel article', 'nouvel-article', 'btn-orange', 'plus')) + '</div>');
+};
+POST.stock = c => { const q = $('#q-stock', c); if (q) q.oninput = () => { S.f.stockQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-stock'); n.focus(); n.setSelectionRange(pos, pos); }; };
+function formArticle(a) {
+  const nouveau = !a; a = a || { unite: 'feuille', categorie: 'Papier', seuil: 0, quantite: 0, qteLot: 500, lot: 'rame' };
+  modal({
+    titre: nouveau ? 'Nouvel article de stock' : 'Modifier l\'article',
+    corps: '<form id="f-art">' + champ('Nom de l\'article', input('nom', a.nom, 'required placeholder="Ex. : Papier A4 80 g"')) +
+      '<div class="ligne-champs">' + champ('Catégorie', select('categorie', CATS_ART, a.categorie || 'Autre')) + champ('Unité de consommation', input('unite', a.unite, 'placeholder="feuille, page, pochette…"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Acheté par (nom du lot)', input('lot', a.lot || '', 'placeholder="rame, boîte, cartouche…"')) + champ('Unités par lot', input('qteLot', a.qteLot || '', 'inputmode="numeric" placeholder="500"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Prix d\'un lot (F)', input('prixLot', a.prixLot || '', 'inputmode="numeric"')) + champ('Prix unitaire (F) · calculé', input('prixUnitaire', puArticle(a) ? Math.round(puArticle(a) * 100) / 100 : '', 'inputmode="decimal"')) + '</div>' +
+      '<div class="ligne-champs">' + (nouveau ? champ('Quantité en stock (en ' + esc(a.unite) + ')', input('quantite', a.quantite, 'inputmode="decimal"')) : '') + champ('Seuil d\'alerte', input('seuil', a.seuil, 'inputmode="decimal"')) + '</div>' +
+      '<p class="muet" style="margin:0">Pour un toner, l\'unité est la <b>page</b> et les unités par lot sont le <b>rendement</b> annoncé (ex. 20 000 pages) : l\'application calcule le coût d\'une page.</p></form>',
+    pied: (!nouveau && estAdmin() ? '<button class="btn btn-danger" id="b-del-art" style="margin-right:auto">' + I('supprimer') + 'Supprimer</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-art">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-art', el), pu = f.querySelector('[name=prixUnitaire]');
+      const calc = () => { const l = num(v(f, 'prixLot')), q = num(v(f, 'qteLot')); if (l > 0 && q > 0) pu.value = Math.round(l / q * 100) / 100; };
+      f.querySelector('[name=prixLot]').oninput = calc; f.querySelector('[name=qteLot]').oninput = calc;
+      $('#b-art', el).onclick = () => {
+        const d = { nom: v(f, 'nom'), categorie: v(f, 'categorie'), unite: v(f, 'unite'), lot: v(f, 'lot'), qteLot: num(v(f, 'qteLot')), prixLot: num(v(f, 'prixLot')), prixUnitaire: num(v(f, 'prixUnitaire')), seuil: num(v(f, 'seuil')), updatedAt: now() };
+        if (!d.nom) return toast('Le nom est obligatoire.', true);
+        if (!nouveau) ecrire(db.collection('stock').doc(a.id).update(d)); else ecrire(db.collection('stock').add(Object.assign(d, { quantite: num(v(f, 'quantite')), createdAt: now() })));
+        fermer(); toast('Article enregistré');
+      };
+      const del = $('#b-del-art', el);
+      if (del) del.onclick = async () => { if (await confirmer('Supprimer l\'article « ' + a.nom + ' » ?', 'Supprimer', true)) { ecrire(db.collection('stock').doc(a.id).delete()); fermer(); toast('Article supprimé'); } };
+    }
+  });
+}
+function formAchat(a0) {
+  const arts = S.data.stock.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  if (!arts.length) return toast('Créez d\'abord un article de stock.', true);
+  const fourn = Array.from(new Set(S.data.achats.map(x => x.fournisseur).filter(Boolean)));
+  const a = a0 || arts[0];
+  modal({
+    titre: 'Nouvel achat',
+    corps: '<form id="f-ach"><datalist id="dl-fourn">' + fourn.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
+      champ('Article acheté', '<select name="articleId">' + arts.map(x => '<option value="' + x.id + '"' + (x.id === a.id ? ' selected' : '') + '>' + esc(x.nom) + '</option>').join('') + '</select>') +
+      '<div class="ligne-champs">' + champ('Nombre de lots achetés', input('nbLots', '1', 'inputmode="decimal"')) + champ('Prix d\'un lot (F)', input('prixLot', a.prixLot || '', 'inputmode="numeric" required')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Unités par lot', input('qteLot', a.qteLot || '', 'inputmode="numeric"')) + champ('Transport et frais (F)', input('frais', '', 'inputmode="numeric" placeholder="0"')) + '</div>' +
+      champ('Fournisseur', input('fournisseur', '', 'list="dl-fourn" placeholder="Nom du fournisseur"')) +
+      '<div class="apercu" id="ach-res"></div>' +
+      '<label class="check"><input type="checkbox" name="paye" checked> Payé maintenant (enregistrer la dépense en caisse)</label><div class="ligne-champs" style="margin-top:8px">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ach">' + I('ok') + 'Enregistrer l\'achat</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-ach', el), sel = f.querySelector('[name=articleId]');
+      const art = () => article(sel.value);
+      const calc = () => {
+        const x = art(), n = num(v(f, 'nbLots')), pl = num(v(f, 'prixLot')), ql = num(v(f, 'qteLot')), fr = num(v(f, 'frais'));
+        const qte = n * ql, montant = n * pl + fr, pu = qte ? montant / qte : 0, stockQ = Math.max(0, num(x.quantite)), cmup = qte ? (stockQ * puArticle(x) + montant) / (stockQ + qte) : puArticle(x);
+        $('#ach-res', el).innerHTML = '<div><span class="muet">Quantité reçue</span><b>' + fq(qte) + ' ' + esc(x.unite || '') + '</b></div><div><span class="muet">Montant</span><b>' + fcfa(montant) + '</b></div><div><span class="muet">Prix unitaire de l\'achat</span><b>' + fcfa(pu) + '</b></div><div><span class="muet">Nouveau coût moyen</span><b>' + fcfa(cmup) + '</b></div>';
+        return { x, qte, montant, pu, cmup, n, pl, ql, fr };
+      };
+      sel.onchange = () => { const x = art(); f.querySelector('[name=prixLot]').value = x.prixLot || ''; f.querySelector('[name=qteLot]').value = x.qteLot || ''; calc(); };
+      f.addEventListener('input', calc); calc();
+      $('#b-ach', el).onclick = () => {
+        const r = calc(); if (!(r.qte > 0) || !(r.montant > 0)) return toast('Indiquez le nombre de lots, le prix d\'un lot et les unités par lot.', true);
+        const b = db.batch(), ra = db.collection('achats').doc(), fournisseur = v(f, 'fournisseur'), paye = f.querySelector('[name=paye]').checked;
+        b.set(ra, { articleId: r.x.id, articleNom: r.x.nom, unite: r.x.unite || '', fournisseur, nbLots: r.n, prixLot: r.pl, qteLot: r.ql, frais: r.fr, quantite: r.qte, montant: r.montant, prixUnitaire: Math.round(r.pu * 100) / 100, paye, par: S.profil.nom, createdAt: now() });
+        b.update(db.collection('stock').doc(r.x.id), { quantite: FV.increment(r.qte), prixUnitaire: Math.round(r.cmup * 100) / 100, prixLot: r.pl, qteLot: r.ql, fournisseur, updatedAt: now() });
+        b.set(db.collection('mouvements').doc(), { articleId: r.x.id, articleNom: r.x.nom, type: 'entree', qte: r.qte, motif: 'Achat' + (fournisseur ? ' · ' + fournisseur : ''), par: S.profil.nom, createdAt: now() });
+        if (paye) b.set(db.collection('depenses').doc(), { libelle: 'Achat · ' + fq(r.n) + ' × ' + r.x.nom, montant: r.montant, categorie: r.x.categorie === 'Encre & toner' ? 'Encre & toner' : 'Papier & consommables', mode: v(f, 'mode'), date: TS.now(), achatId: ra.id, par: S.profil.nom, createdAt: now() });
+        ecrire(b.commit()); fermer(); toast('Achat enregistré · nouveau prix unitaire ' + fcfa(r.cmup));
+      };
+    }
+  });
+}
+
+/* ============ Paramètres de calcul ============ */
+function formTarif() {
+  const T = tarif(), c = (n, lib, aide) => champ(lib, input(n, T[n], 'inputmode="decimal"') + (aide ? '<span class="muet" style="font-size:12px">' + aide + '</span>' : ''));
+  modal({
+    titre: 'Paramètres de calcul des prix',
+    corps: '<form id="f-tarif"><div class="ligne-champs">' + c('tauxHoraire', 'Coût de la main-d\'œuvre (F par heure)') + c('fraisPct', 'Frais généraux (%)', 'électricité, loyer, entretien, usure') + '</div>' +
+      '<div class="ligne-champs">' + c('margePct', 'Marge générale (%)') + c('margeMinPct', 'Marge minimale, prix plancher (%)') + '</div>' +
+      '<div class="ligne-champs">' + c('gachePct', 'Gâche de papier (%)', 'essais et ratés') + c('urgencePct', 'Majoration urgence (%)') + '</div>' +
+      '<div class="ligne-champs">' + champ('Arrondi des prix', select('arrondi', [{ v: 5, l: 'au 5 F' }, { v: 25, l: 'au 25 F' }, { v: 50, l: 'au 50 F' }, { v: 100, l: 'au 100 F' }], T.arrondi)) + c('acomptePct', 'Acompte conseillé (%)') + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-tarif">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-tarif', el).onclick = () => { const f = $('#f-tarif', el), d = {}; Object.keys(TARIF_DEF).forEach(k => d[k] = num(v(f, k))); ecrire(db.collection('parametres').doc('tarif').set(d, { merge: true })); S.tarif = Object.assign({}, S.tarif, d); fermer(); toast('Paramètres enregistrés'); page(); }; }
+  });
+}
+
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
   if (type === 'atelier') return imprimerAtelier(c);
   if (type === 'cloture') return imprimerCloture(c);
+  if (type === 'livraison') return imprimerLivraison(c);
+  if (type === 'avoir') return imprimerAvoir(c);
   const titre = type === 'devis' ? 'DEVIS' : type === 'recu' ? 'REÇU DE PAIEMENT' : 'FACTURE';
   const tete = '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>' + esc(e.rccm) : '') + '</div></div>';
   const ref = type === 'recu' ? 'Reçu n° R-' + String(p.id || '').slice(0, 6).toUpperCase() : 'N° ' + esc(c.numero);
   const date = type === 'recu' ? dhfmt(toDate(p.date)) : dfmt(toDate(c.createdAt) || new Date());
-  let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + '</div>' +
+  let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + '</div>' +
     '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + '</div></div>';
   if (type === 'recu') {
     corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
       '<div class="doc-sign"><div>Encaissé par : ' + esc(p.par || '') + '</div><div>Signature et cachet</div></div>';
   } else {
-    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
-      '<div class="tot"><div><span>Sous-total</span><span>' + fcfa(totalLignes(c.lignes)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
+    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(l.montant != null ? l.montant : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
+      '<div class="tot"><div><span>Sous-total</span><span>' + fcfa((c.lignes || []).reduce((s, l) => s + (l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu)), 0)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
+      (type === 'facture' && num(c.avoirs) ? '<div><span>Avoirs</span><span>−' + fcfa(c.avoirs) + '</span></div>' : '') +
       (type === 'facture' ? '<div><span>Déjà payé</span><span>' + fcfa(c.paye) + '</span></div><div><b>Reste à payer</b><b>' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' +
       (texteTech(c) ? '<p style="margin-top:18px"><b>Caractéristiques :</b> ' + esc(texteTech(c)) + '</p>' : '') +
       (c.notes ? '<p style="margin-top:' + (texteTech(c) ? '6' : '18') + 'px"><b>Détails :</b> ' + esc(c.notes) + '</p>' : '') +
@@ -909,6 +1472,21 @@ function imprimer(type, c, p) {
       '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(e.nom) + '</div></div>';
   }
   $('#print-root').innerHTML = '<div class="doc">' + tete + corps + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  setTimeout(() => window.print(), 150);
+}
+function imprimerLivraison(c) {
+  const lv = c.livraison || {};
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>BON DE LIVRAISON</h1><div>Commande ' + esc(c.numero) + '</div><div>Remis le ' + dhfmt(toDate(lv.le) || new Date()) + '</div></div>' +
+    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + '</div></div>' +
+    '<table><thead><tr><th>Désignation</th><th class="num">Quantité</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td></tr>').join('') + '</tbody></table>' +
+    '<p>Reste à payer à la remise : <b>' + fcfa(reste(c)) + '</b></p><div class="doc-sign"><div>Reçu par : ' + esc(lv.recuPar || '') + '<br><br>Signature</div><div>Remis par : ' + esc(S.profil.nom) + '</div></div></div>';
+  setTimeout(() => window.print(), 150);
+}
+function imprimerAvoir(x) {
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>AVOIR</h1><div>N° ' + esc(x.numero) + '</div><div>Date : ' + dfmt(toDate(x.date || x.createdAt) || new Date()) + '</div><div>Sur la facture ' + esc(x.factureNumero) + ' · commande ' + esc(x.commandeNumero || '') + '</div></div>' +
+    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(x.clientNom) + '</b></div></div>' +
+    '<table><thead><tr><th>Motif</th><th class="num">Montant</th></tr></thead><tbody><tr><td>' + esc(x.motif) + '</td><td class="num"><b>−' + fcfa(x.montant) + '</b></td></tr></tbody></table>' +
+    '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(ent().nom) + '</div></div><div class="doc-pied">' + esc(ent().pied) + '</div></div>';
   setTimeout(() => window.print(), 150);
 }
 function texteTech(c) { const t = c.technique || {}; return [t.format, t.papier, t.impression, t.finitions].filter(Boolean).join(' · '); }
@@ -983,6 +1561,30 @@ function whatsapp(c, motif) {
 const ACT = {
   deconnexion: async () => { if (await confirmer('Se déconnecter de l\'application ?', 'Se déconnecter')) { fermerTout(); auth.signOut(); } },
   'nouvelle-commande': () => formCommande(null, 'commande'),
+  aller: d => { location.hash = '#/' + d.r; },
+  tarif: () => formTarif(),
+  'installer-depart': () => installerDepart(),
+  achat: d => formAchat(d.id ? article(d.id) : null),
+  'cpt-fam': d => { S.cpt.fam = d.k; cptRendreServices(); },
+  'cpt-svc': d => { const p = S.data.produits.find(x => x.id === d.id); if (!p) return; S.cpt.serviceId = p.id; S.cpt.cfg = cfgDefaut(p); cptRendreServices(); cptRendreConfig(); if (window.innerWidth < 1100) { const z = $('#cpt-config'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+  'cpt-set': d => { S.cpt.cfg[d.k] = d.v === 'true'; cptRendreConfig(); },
+  'cpt-opt': d => { const o = S.cpt.cfg.options || (S.cpt.cfg.options = []), i = o.indexOf(d.k); if (i >= 0) o.splice(i, 1); else o.push(d.k); cptRendreConfig(); },
+  'cpt-ajouter': () => { const p = S.data.produits.find(x => x.id === S.cpt.serviceId); if (!p) return; const l = cptLigneDe(p, S.cpt.cfg); if (!l.montant) l.prixManuel = true; S.cpt.lignes.push(l); S.cpt.serviceId = ''; S.cpt.cfg = null; cptRendreServices(); cptRendreConfig(); cptRendrePanier(); toast('Ajouté au panier'); if (window.innerWidth < 1100) { const z = $('#cpt-panier'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+  'cpt-suppr': d => { S.cpt.lignes.splice(+d.i, 1); cptRendrePanier(); },
+  'cpt-vider': async () => { if (!S.cpt || (!S.cpt.lignes.length && !S.cpt.clientNom) || await confirmer('Effacer le client et le panier en cours ?', 'Tout effacer', true)) { S.cpt = null; page(); } },
+  'cpt-libre': () => cptLigneLibre(),
+  'cpt-devis': () => cptEnregistrer('devis'),
+  'cpt-commande': () => cptEnregistrer('commande'),
+  'calc-q': d => { S.f.calcQ = +d.k; page(); },
+  'calc-appliquer': async d => { const p = S.data.produits.find(x => x.id === d.id); if (p && await confirmer('Fixer le prix public de « ' + p.nom + ' » à ' + fcfa(+d.pu) + ' par ' + (p.unite || 'unité') + ' ?', 'Appliquer')) ecrire(db.collection('produits').doc(p.id).update({ prix: +d.pu, paliers: [], updatedAt: now() }), 'Prix mis à jour'); },
+  'prod-moi': d => { S.f.prodMoi = d.k; page(); },
+  'kb-move': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return; if (d.s === 'livrée' && peut('livraisons')) formLivraison(c); else passerEtape(c, d.s); },
+  livrer: d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) formLivraison(c); },
+  'livr-wa': d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) whatsapp(c, 'prete'); },
+  'fac-t': d => { S.f.facT = d.k; page(); },
+  'fac-emettre': async d => { const c = S.data.commandes.find(x => x.id === d.id); if (c && await confirmer('Émettre la facture définitive de ' + c.numero + ' (' + fcfa(c.total) + ') ?', 'Émettre la facture')) { const f = await emettreFacture(c); if (f) imprimerFacture(f); } },
+  'fac-print': d => { const f = S.data.factures.find(x => x.id === d.id); if (!f) return; if (f.type === 'avoir') imprimer('avoir', f); else imprimerFacture(f); },
+  'fac-avoir': d => { const f = S.data.factures.find(x => x.id === d.id); if (f) formAvoir(f); },
   'nouveau-devis': () => formCommande(null, 'devis'),
   'voir-commande': d => detailCommande(d.id),
   'ouvrir-cmd': d => detailCommande(d.id),
