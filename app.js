@@ -60,6 +60,7 @@ const P = {
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
   fleche: '<path d="m9 18 6-6-6-6"/>',
   'fleche-g': '<path d="m15 18-6-6 6-6"/>',
+  bouclier: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   comptoir: '<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',
   atelier: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   livraison: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
@@ -97,11 +98,11 @@ function marqueSVG() {
 const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
-const ROLES = { admin: 'Administrateur', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier' };
+const ROLES = { pdg: 'PDG', admin: 'Administrateur (gérant)', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier', associe: 'Associé' };
 const ETAPES = ['reçue', 'maquette', 'BAT validé', 'impression', 'finition', 'prête', 'livrée'];
 const BADGE_STATUT = { 'reçue': 'b-gris', maquette: 'b-violet', 'BAT validé': 'b-bleu', impression: 'b-orange', finition: 'b-orange', 'prête': 'b-vert', 'livrée': 'b-noir', 'annulée': 'b-rouge', 'en attente': 'b-gris', 'accepté': 'b-vert', 'refusé': 'b-rouge' };
 const MODES = ['Espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Virement', 'Chèque'];
@@ -118,13 +119,20 @@ const NAV = [
   { id: 'facturation', lib: 'Facturation', ic: 'facture', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'caisse', lib: 'Caisse et dépenses', ic: 'caisse', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'pdg', lib: 'Espace PDG', ic: 'bouclier', g: 'Direction', roles: ['pdg'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
   { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur'] }
 ];
 const role = () => (S.profil && S.profil.role) || 'operateur';
-const estAdmin = () => role() === 'admin';
-const peut = id => { const n = NAV.find(x => x.id === id); return !n || n.roles.indexOf(role()) >= 0; };
+const estAdmin = () => role() === 'admin' || role() === 'pdg';
+const peut = id => {
+  const r = role(), n = NAV.find(x => x.id === id); if (!n) return true;
+  if (id === 'pdg') return r === 'pdg';
+  if (r === 'pdg') return n.roles.indexOf('admin') >= 0;
+  if (r === 'associe') { if (id === 'tableau' || id === 'parametres') return true; const m = MODULES_ASSOC.find(x => x.pages.indexOf(id) >= 0), d = m && S.profil.droits && S.profil.droits[m.k]; return id === 'comptoir' ? d === 'ecrire' : !!d; }
+  return n.roles.indexOf(r) >= 0;
+};
 const ent = () => Object.assign({ nom: 'DG Imprimerie', adresse: 'Abidjan, Côte d\'Ivoire', tel: '', email: '', rccm: '', pied: 'Merci pour votre confiance !' }, S.params);
 
 /* ============ Interface : toasts & fenêtres ============ */
@@ -277,10 +285,22 @@ async function demarrer(u) {
   S.user = u;
   try {
     const d = await db.collection('users').doc(u.uid).get();
-    if (!d.exists || d.data().actif !== true) { S.profil = null; return ecranBloque(); }
-    S.profil = Object.assign({ id: d.id }, d.data());
+    if (d.exists) {
+      if (d.data().actif !== true) { S.profil = null; return ecranBloque(); }
+      S.profil = Object.assign({ id: d.id }, d.data());
+    } else {
+      /* Associé : sa fiche est dans « associes », lisible par lui seul et par le PDG */
+      const x = await db.collection('associes').doc(u.uid).get();
+      const fin = x.exists && toDate(x.data().fin);
+      if (!x.exists || x.data().actif !== true || (fin && fin < new Date())) { S.profil = null; return ecranBloque(); }
+      S.profil = Object.assign({ id: x.id }, x.data(), { role: 'associe' });
+    }
   } catch (e) { return ecranBloque(); }
+  if (await sessionRevoquee(u, S.profil)) { S.profil = null; S.user = null; toast('Session fermée à distance : reconnectez-vous.', true); return auth.signOut(); }
+  S.secret = undefined; S.pdgOk = false;
+  if (role() === 'admin') db.collection('meta').doc('pdg').get().then(m => { S.pdgExiste = m.exists; if (!m.exists && (S.route === 'tableau' || S.route === 'parametres')) page(); }).catch(() => {});
   ecouter();
+  apresConnexion();
   coque();
   allerA(location.hash.replace('#/', '') || 'tableau');
 }
@@ -289,8 +309,10 @@ function ecouter() {
   let attente = null;
   const rafraichir = () => { clearTimeout(attente); attente = setTimeout(() => { if (enSaisie()) { S.aRafraichir = true; return; } page(); }, 60); };
   const opts = { serverTimestamps: 'estimate' };
+  const acces = estAssocie() ? (S.profil.acces || {}) : null;
   COLL.forEach(c => {
     if (c === 'users' && !estAdmin()) return;
+    if (acces && !acces[c]) return;
     let q = db.collection(c);
     if (c === 'clotures' && role() === 'operateur') return;
     if ((c === 'achats' || c === 'factures') && role() === 'operateur') return;
@@ -302,9 +324,24 @@ function ecouter() {
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
-  S.unsub.push(db.collection('users').doc(S.user.uid).onSnapshot(d => {
-    if (!d.exists || d.data().actif !== true) { auth.signOut(); return; }
-    S.profil = Object.assign({ id: d.id }, d.data());
+  const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
+  if (estAdmin()) suivre(db.collection('demandes').orderBy('createdAt', 'desc').limit(200), 'demandes');
+  else if (!estAssocie()) suivre(db.collection('demandes').where('parUid', '==', S.user.uid), 'demandes');
+  if (estPDG()) {
+    suivre(db.collection('associes'), 'associes');
+    suivre(db.collection('journal').orderBy('createdAt', 'desc').limit(300), 'journal');
+    suivre(db.collection('corbeille').orderBy('createdAt', 'desc').limit(200), 'corbeille');
+    S.unsub.push(db.collection('secrets').doc(S.user.uid).onSnapshot(d => { S.secret = d.exists ? d.data() : null; if (S.route === 'pdg' && !enSaisie()) page(); }, () => { S.secret = null; }));
+  }
+  /* Profil suivi en direct : suspension, révocation des sessions, changement de rôle */
+  const colProfil = estAssocie() ? 'associes' : 'users';
+  S.unsub.push(db.collection(colProfil).doc(S.user.uid).onSnapshot(async d => {
+    const x = d.exists ? d.data() : null;
+    if (!x || x.actif !== true) { auth.signOut(); return; }
+    if (await sessionRevoquee(S.user, x)) { toast('Session fermée à distance : reconnectez-vous.', true); auth.signOut(); return; }
+    const ancien = role();
+    S.profil = Object.assign({ id: d.id }, x, estAssocie() ? { role: 'associe' } : {});
+    if (role() !== ancien) { S.unsub.forEach(f => f()); S.unsub = []; S.secret = undefined; ecouter(); coque(); allerA(S.route || 'tableau'); }
   }, () => {}));
 }
 
@@ -340,7 +377,13 @@ function allerA(r) {
   page(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => allerA(location.hash.replace('#/', '') || 'tableau'));
-function page() { const c = $('#contenu'); if (!c || !PAGES[S.route]) return; c.innerHTML = PAGES[S.route](); if (POST[S.route]) POST[S.route](c); }
+function page() {
+  const c = $('#contenu'); if (!c || !PAGES[S.route]) return;
+  const lecture = estAssocie() && niveauPage(S.route) === 'lire';
+  document.body.classList.toggle('lecture', lecture);
+  c.innerHTML = (lecture ? '<div class="bandeau-lecture">' + I('loupe') + 'Consultation seule : ce module vous est ouvert en lecture.</div>' : '') + PAGES[S.route]();
+  if (POST[S.route]) POST[S.route](c);
+}
 const entete = (titre, sous, actions) => '<div class="entete"><div><h1>' + esc(titre) + '</h1>' + (sous ? '<div class="sous">' + sous + '</div>' : '') + '</div><div class="actions">' + (actions || '') + '</div></div>';
 const btn = (lib, act, cls, ic, extra) => '<button class="btn ' + (cls || 'btn-clair') + '" data-act="' + act + '"' + (extra || '') + '>' + (ic ? I(ic) : '') + esc(lib) + '</button>';
 const stat = (lib, val, det, ic, couleur) => '<div class="carte stat"><div class="lib"><i style="background:' + couleur[0] + ';color:' + couleur[1] + '">' + I(ic) + '</i>' + esc(lib) + '</div><div class="val">' + val + '</div><div class="det">' + det + '</div></div>';
@@ -362,6 +405,7 @@ PAGES.tableau = function () {
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
     (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) +
+    cartePromotion() + carteDemandes() +
     '<div class="grille g4" style="margin-bottom:16px">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
       stat('Encaissé ce mois', fcfa(moisT), MOIS[new Date().getMonth()] + ' ' + new Date().getFullYear(), 'caisse', ['#FFF4E0', '#8a4f00']) : '') +
@@ -468,7 +512,14 @@ function formCommande(existant, type, clientPre) {
       dessiner();
       $('#b-save-cmd', el).onclick = async () => {
         const nom = v(f, 'clientNom');
-        const ls = lignes.filter(l => String(l.designation).trim()).map(l => ({ designation: String(l.designation).trim(), qte: num(l.qte) || 1, pu: num(l.pu) }));
+        /* On garde les données du comptoir (consommation de stock, configuration) en les ajustant à la nouvelle quantité */
+        const ls = lignes.filter(l => String(l.designation).trim()).map(l => {
+          const q = num(l.qte) || 1, base = { designation: String(l.designation).trim(), qte: q, pu: num(l.pu), montant: Math.round(q * num(l.pu)) };
+          if (!l.conso) return base;
+          const r = l.config && num(l.config.qte) ? q / num(l.config.qte) : 1, conso = {};
+          Object.keys(l.conso).forEach(k => { conso[k] = Math.round(num(l.conso[k]) * r * 100) / 100; });
+          return Object.assign({}, l, base, { conso, config: Object.assign({}, l.config || {}, { qte: q }) });
+        });
         if (!nom) return toast('Indiquez le nom du client.', true);
         if (!ls.length) return toast('Ajoutez au moins un travail.', true);
         const b = $('#b-save-cmd', el); b.disabled = true;
@@ -479,6 +530,7 @@ function formCommande(existant, type, clientPre) {
         const rem = num(v(f, 'remise')), total = Math.max(0, totalLignes(ls) - rem);
         const donnees = { clientId, clientNom: nom, clientTel: tel, lignes: ls, remise: rem, total, dateLivraison: v(f, 'dateLivraison'), notes: v(f, 'notes'), technique: { format: v(f, 't_format'), papier: v(f, 't_papier'), impression: v(f, 't_impression'), finitions: v(f, 't_finitions') }, responsable: estDevis ? (c.responsable || '') : v(f, 'responsable'), updatedAt: now() };
         if (existant) {
+          if (estAdmin() && existant.accordPlancher) { donnees.accordPlancher = ''; donnees.accordPar = S.profil.nom; }
           batch.update(db.collection('commandes').doc(existant.id), donnees);
           ecrire(batch.commit()); fermer(); toast('Modifications enregistrées'); return;
         }
@@ -531,6 +583,7 @@ function detailCommande(id) {
         const et = e.target.closest('[data-etape]');
         if (et) {
           const s = et.dataset.etape; if (s === c.statut) return;
+          if (c.accordPlancher === 'attente' || c.accordPlancher === 'refuse') return toast('Commande bloquée : accord sur le prix nécessaire.', true);
           if (s === 'livrée' && role() !== 'operateur') { fermer(); formLivraison(c); return; }
           fermer(); setTimeout(() => detailCommande(id), 200); passerEtape(c, s);
           return;
@@ -539,10 +592,7 @@ function detailCommande(id) {
         const sp = e.target.closest('[data-suppr-pay]');
         if (sp) {
           const p = pays.find(x => x.id === sp.dataset.supprPay);
-          if (p && await confirmer('Supprimer le paiement de ' + fcfa(p.montant) + ' ? Le reste à payer sera recalculé.', 'Supprimer', true)) {
-            const b = db.batch(); b.delete(db.collection('paiements').doc(p.id)); b.update(db.collection('commandes').doc(id), { paye: FV.increment(-num(p.montant)) });
-            ecrire(b.commit()); fermer(); toast('Paiement supprimé'); setTimeout(() => detailCommande(id), 250);
-          }
+          if (p) { fermer(); supprimer({ libelle: 'le paiement de ' + fcfa(p.montant) + ' sur ' + c.numero, items: [{ col: 'paiements', id: p.id }], ajust: [{ col: 'commandes', id, champ: 'paye', delta: -num(p.montant) }] }); }
           return;
         }
         const a = e.target.closest('[data-a]'); if (!a) return;
@@ -567,10 +617,7 @@ function detailCommande(id) {
         } else if (act === 'annuler') {
           if (await confirmer('Annuler la commande ' + c.numero + ' ? Elle restera visible dans le filtre « Annulées ».', 'Annuler la commande', true)) { ecrire(db.collection('commandes').doc(id).update({ statut: 'annulée', updatedAt: now() })); fermer(); toast('Commande annulée'); }
         } else if (act === 'supprimer') {
-          if (await confirmer('Supprimer définitivement ' + c.numero + (pays.length ? ' et ses ' + pays.length + ' paiement(s)' : '') + ' ? Cette action est irréversible.', 'Supprimer définitivement', true)) {
-            const b = db.batch(); b.delete(db.collection('commandes').doc(id)); pays.forEach(p => b.delete(db.collection('paiements').doc(p.id)));
-            ecrire(b.commit()); fermer(); toast('Supprimé');
-          }
+          supprimer({ libelle: (devis ? 'le devis ' : 'la commande ') + c.numero + (pays.length ? ' et ses ' + pays.length + ' paiement(s)' : ''), items: [{ col: 'commandes', id }].concat(pays.map(p => ({ col: 'paiements', id: p.id }))) }, fermer);
         }
       });
     }
@@ -635,7 +682,7 @@ function formClient(x) {
       const del = $('#b-del-cli', el);
       if (del) del.onclick = async () => {
         if (S.data.commandes.some(c => c.clientId === x.id)) return toast('Ce client a des commandes : il ne peut pas être supprimé.', true);
-        if (await confirmer('Supprimer ' + x.nom + ' ?', 'Supprimer', true)) { ecrire(db.collection('clients').doc(x.id).delete()); fermer(); toast('Client supprimé'); }
+        supprimer({ libelle: 'le client ' + x.nom, items: [{ col: 'clients', id: x.id }] }, fermer);
       };
     }
   });
@@ -783,28 +830,36 @@ function menuExport() {
 PAGES.equipe = function () {
   const u = S.data.users.slice().sort((a, b) => (b.actif ? 1 : 0) - (a.actif ? 1 : 0) || a.nom.localeCompare(b.nom));
   return entete('Équipe', 'Comptes des employés et droits d\'accès', btn('Ajouter un employé', 'nouvel-employe', 'btn-orange', 'plus')) +
-    '<div class="info"><b>Droits :</b> l\'<b>administrateur</b> voit et gère tout. Le <b>caissier</b> gère commandes, clients, caisse et stock, sans rapports ni équipe. L\'<b>opérateur</b> suit les travaux et le stock, sans voir les montants.</div>' +
+    (estPDG() ? '<div class="info" style="background:#111;color:#fff">Les <b>associés</b> se gèrent dans l\'Espace PDG : ils n\'apparaissent pas ici et les employés ne peuvent pas les voir.</div>' : '') +
+    '<div class="info"><b>Droits :</b> le <b>PDG</b> voit tout et seul il supprime. L\'<b>administrateur</b> (gérant) gère toute l\'exploitation, sans l\'Espace PDG. Le <b>caissier</b> gère commandes, clients, caisse et stock, sans rapports ni équipe. L\'<b>opérateur</b> suit les travaux et le stock, sans voir les montants.</div>' +
     '<div class="carte tableau-wrap"><table class="tab"><thead><tr><th>Employé</th><th>Rôle</th><th>État</th></tr></thead><tbody>' +
     u.map(x => '<tr class="clic" data-act="modifier-employe" data-id="' + x.id + '"><td><div style="display:flex;gap:10px;align-items:center"><div class="avatar">' + esc(initiales(x.nom)) + '</div><div><div class="fort">' + esc(x.nom) + (x.id === S.user.uid ? ' <span class="muet">(vous)</span>' : '') + '</div><div class="muet">' + esc(x.email) + '</div></div></div></td><td>' + esc(ROLES[x.role] || x.role) + '</td><td>' + (x.actif ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge')) + '</td></tr>').join('') + '</tbody></table></div>';
 };
 function formEmploye(x) {
   const nouveau = !x;
   x = x || { role: 'caissier', actif: true };
+  if (x.role === 'pdg') return toast(x.id === S.user.uid ? 'Votre compte PDG se gère dans l\'Espace PDG › Sécurité.' : 'Le compte PDG est verrouillé.', true);
+  if (!nouveau && !estPDG() && x.role === 'admin') return toast('Seul le PDG peut modifier un administrateur.', true);
+  const rolesOk = estPDG() ? ['admin', 'caissier', 'operateur'] : ['caissier', 'operateur'];
   modal({
     titre: nouveau ? 'Ajouter un employé' : 'Modifier ' + x.nom,
     corps: '<form id="f-emp">' + champ('Nom complet', input('nom', x.nom, 'required')) +
       (nouveau ? champ('Adresse e-mail (servira d\'identifiant)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères minimum)', input('mdp', '', 'type="text" required minlength="8" autocomplete="off"')) : '<div class="info" style="background:#F4F2EE;color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
-      '<div class="ligne-champs">' + champ('Rôle', select('role', Object.keys(ROLES).map(k => ({ v: k, l: ROLES[k] })), x.role)) + champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</div></form>' +
+      '<div class="ligne-champs">' + champ('Rôle', select('role', rolesOk.map(k => ({ v: k, l: ROLES[k] })), x.role)) + champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</div></form>' +
       (nouveau ? '<p class="muet" style="margin:0">Donnez l\'e-mail et le mot de passe provisoire à l\'employé. Il pourra le changer avec « Mot de passe oublié ».</p>' : ''),
-    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-emp">' + I('ok') + (nouveau ? 'Créer le compte' : 'Enregistrer') + '</button>',
+    pied: (!nouveau && x.id !== S.user.uid ? '<button class="btn btn-clair" id="b-emp-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-emp">' + I('ok') + (nouveau ? 'Créer le compte' : 'Enregistrer') + '</button>',
     ouvert: (el, fermer) => {
+      const rv = $('#b-emp-rev', el);
+      if (rv) rv.onclick = async () => { if (await confirmer('Déconnecter ' + x.nom + ' de tous ses appareils ?', 'Déconnecter')) { await ecrire(db.collection('users').doc(x.id).update({ revoque: tSec(), updatedAt: now() }), 'Appareils de ' + x.nom + ' déconnectés'); journaliser('droits', x.nom + ' : appareils déconnectés'); } };
       $('#b-emp', el).onclick = async () => {
         const f = $('#f-emp', el), b = $('#b-emp', el);
         const d = { nom: v(f, 'nom'), role: v(f, 'role'), actif: v(f, 'actif') === '1', updatedAt: now() };
         if (!d.nom) return toast('Le nom est obligatoire.', true);
         if (!nouveau) {
-          if (x.id === S.user.uid && (d.role !== 'admin' || !d.actif)) return toast('Vous ne pouvez pas retirer vos propres droits d\'administrateur.', true);
-          ecrire(db.collection('users').doc(x.id).update(d)); fermer(); toast('Employé mis à jour'); return;
+          if (x.id === S.user.uid && (d.role !== x.role || !d.actif)) return toast('Vous ne pouvez pas retirer vos propres droits d\'administrateur.', true);
+          ecrire(db.collection('users').doc(x.id).update(d)); fermer(); toast('Employé mis à jour');
+          if (d.role !== x.role || d.actif !== x.actif) journaliser('droits', d.nom + ' : ' + ROLES[d.role] + (d.actif ? '' : ' · désactivé'));
+          return;
         }
         const email = v(f, 'email'), mdp = v(f, 'mdp');
         if (!email || mdp.length < 8) return toast('E-mail et mot de passe (8 caractères min.) obligatoires.', true);
@@ -814,7 +869,7 @@ function formEmploye(x) {
           const cred = await sec.auth().createUserWithEmailAndPassword(email, mdp);
           await sec.auth().signOut();
           await db.collection('users').doc(cred.user.uid).set(Object.assign(d, { email, createdAt: now() }));
-          fermer(); toast('Compte de ' + d.nom + ' créé');
+          fermer(); toast('Compte de ' + d.nom + ' créé'); journaliser('droits', 'Nouveau compte ' + d.nom + ' : ' + ROLES[d.role]);
         } catch (err) {
           b.disabled = false;
           toast((err.code || '').indexOf('email-already') >= 0 ? 'Cette adresse e-mail a déjà un compte.' : 'Erreur : ' + (err.message || err.code), true);
@@ -827,7 +882,7 @@ function formEmploye(x) {
 /* ----- Paramètres ----- */
 PAGES.parametres = function () {
   const e = ent(), a = estAdmin();
-  return entete('Paramètres', 'Entreprise, compte et application') +
+  return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() +
     '<div class="grille g2"><div class="carte carte-pad"><h2>Informations de l\'imprimerie</h2><p class="muet" style="margin-top:-6px">Elles apparaissent sur les devis, factures et reçus.</p><form id="f-ent">' +
     champ('Nom', input('nom', e.nom, a ? '' : 'disabled')) + champ('Adresse', input('adresse', e.adresse, a ? '' : 'disabled')) +
     '<div class="ligne-champs">' + champ('Téléphone', input('tel', e.tel, (a ? '' : 'disabled ') + 'type="tel"')) + champ('E-mail', input('email', e.email, (a ? '' : 'disabled ') + 'type="email"')) + '</div>' +
@@ -1063,8 +1118,11 @@ async function cptEnregistrer(type) {
   if (!k.clientNom.trim()) { toast('Indiquez le nom du client.', true); $('#cpt-nom') && $('#cpt-nom').focus(); return; }
   if (!k.lignes.length) return toast('Le panier est vide.', true);
   const sous = k.lignes.filter(l => l.sousPlancher && !l.prixManuel);
-  if (sous.length && !estAdmin()) return toast('Un prix est sous le plancher : l\'accord de l\'administrateur est nécessaire.', true);
-  if (sous.length && !await confirmer('Un ou plusieurs prix sont sous le prix plancher (coût de revient + marge minimale). Continuer quand même ?', 'Continuer')) return;
+  const demandeAccord = sous.length > 0 && !estAdmin() && type === 'commande';
+  if (demandeAccord && estAssocie()) return toast('Un prix est sous le plancher : demandez l\'accord du PDG.', true);
+  if (sous.length && estAdmin() && !await confirmer('Un ou plusieurs prix sont sous le prix plancher (coût de revient + marge minimale). Continuer quand même ?', 'Continuer')) return;
+  if (demandeAccord && !await confirmer('Un prix est sous le plancher (coût de revient + marge minimale). La commande sera enregistrée mais bloquée à l\'atelier jusqu\'à l\'accord du PDG ou de l\'administrateur. Continuer ?', 'Enregistrer et demander l\'accord')) return;
+  if (sous.length && !estAdmin() && type === 'devis') toast('Attention : un prix du devis est sous le plancher.', true);
   const b = db.batch(), nom = k.clientNom.trim(), tel = k.clientTel.trim();
   let cli = cliDe(nom), clientId;
   if (cli) { clientId = cli.id; if (tel && tel !== cli.tel) b.update(db.collection('clients').doc(clientId), { tel, whatsapp: tel }); }
@@ -1075,8 +1133,9 @@ async function cptEnregistrer(type) {
   const devis = type === 'devis', acompte = devis ? 0 : num(k.acompte);
   if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
   const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
-  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir',
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', accordPlancher: demandeAccord ? 'attente' : '',
     historique: [{ statut: devis ? 'en attente' : 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+  if (demandeAccord) envoyerDemande('plancher', 'Prix sous le plancher : ' + numero + ' · ' + nom + ' · ' + fcfa(total), { commandeId: ref.id, numero, total }, b);
   if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
   ecrire(b.commit()); S.cpt = null; page();
   toast((devis ? 'Devis ' : 'Commande ') + numero + ' enregistré' + (devis ? '' : 'e'));
@@ -1116,7 +1175,7 @@ PAGES.production = function () {
   const carte = c => {
     const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, retard = d && d < auj, i = ETAPES.indexOf(c.statut);
     return '<article class="kb-c' + (retard ? ' retard' : '') + '"><button class="kb-o" data-act="voir-commande" data-id="' + c.id + '"><b>' + esc(c.clientNom) + '</b><span class="muet">' + esc(c.numero) + '</span><span>' + esc(resumeLignes(c)) + '</span>' +
-      '<span class="kb-d">' + (d ? (retard ? 'En retard · ' : 'Livraison ') + dcourt(d) : 'Sans date') + (c.responsable ? ' · ' + esc(c.responsable) : '') + '</span></button>' +
+      '<span class="kb-d">' + (d ? (retard ? 'En retard · ' : 'Livraison ') + dcourt(d) : 'Sans date') + (c.responsable ? ' · ' + esc(c.responsable) : '') + '</span>' + (c.accordPlancher === 'attente' ? badge('Accord en attente', 'b-orange') : c.accordPlancher === 'refuse' ? badge('Prix refusé', 'b-rouge') : '') + '</button>' +
       '<div class="kb-b">' + (i > 0 ? '<button class="btn-icone" data-act="kb-move" data-id="' + c.id + '" data-s="' + esc(ETAPES[i - 1]) + '" aria-label="Étape précédente">' + I('fleche-g') + '</button>' : '<span></span>') +
       '<button class="btn btn-clair btn-petit" data-act="kb-move" data-id="' + c.id + '" data-s="' + esc(ETAPES[i + 1]) + '">' + esc(ETAPES[i + 1]) + ' ' + I('fleche') + '</button></div></article>';
   };
@@ -1164,6 +1223,7 @@ async function emettreFacture(c) {
     remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, createdAt: now() };
   const b = db.batch(); b.set(ref, f); b.update(db.collection('commandes').doc(c.id), { factureId: ref.id, factureNumero: numero, updatedAt: now() });
   ecrire(b.commit(), 'Facture ' + numero + ' émise');
+  journaliser('facture', 'Facture ' + numero + ' · ' + c.clientNom + ' · ' + fcfa(c.total));
   return Object.assign({ id: ref.id }, f, { date: new Date() });
 }
 function imprimerFacture(f) {
@@ -1171,25 +1231,34 @@ function imprimerFacture(f) {
   imprimer('facture', Object.assign({}, f, { createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero }));
 }
 function formAvoir(f) {
-  const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
   const deja = S.data.factures.filter(x => x.type === 'avoir' && x.factureId === f.id).reduce((s, x) => s + num(x.montant), 0), max = Math.max(0, num(f.total) - deja);
+  const direct = estAdmin();
   modal({
     titre: 'Avoir sur la facture ' + f.numero,
-    corps: '<div class="info">Une facture émise ne se modifie pas. L\'avoir corrige le montant dû par le client. Maximum : <b>' + fcfa(max) + '</b>.</div><form id="f-av">' + champ('Montant de l\'avoir (F)', input('montant', '', 'inputmode="numeric" required')) + champ('Motif', input('motif', '', 'required placeholder="Ex. : 20 bulletins mal imprimés, remise accordée…"')) + '</form>',
-    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-av">' + I('ok') + 'Émettre l\'avoir</button>',
+    corps: '<div class="info">Une facture émise ne se modifie pas. L\'avoir corrige le montant dû par le client. Maximum : <b>' + fcfa(max) + '</b>.' + (direct ? '' : '<br>Votre demande sera validée par le PDG ou l\'administrateur.') + '</div><form id="f-av">' + champ('Montant de l\'avoir (F)', input('montant', '', 'inputmode="numeric" required')) + champ('Motif', input('motif', '', 'required placeholder="Ex. : erreur de quantité, geste commercial…"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-av">' + I('ok') + (direct ? 'Émettre l\'avoir' : 'Demander l\'avoir') + '</button>',
     ouvert: (el, fermer) => {
       $('#b-av', el).onclick = async () => {
         const fm = $('#f-av', el), m = num(v(fm, 'montant')), motif = v(fm, 'motif');
         if (m <= 0 || m > max) return toast('Montant invalide (maximum ' + fcfa(max) + ').', true);
         if (!motif) return toast('Indiquez le motif.', true);
-        const numero = await prochainNumero('avoir'), ref = db.collection('factures').doc(), b = db.batch();
-        const a = { type: 'avoir', numero, factureId: f.id, factureNumero: f.numero, commandeId: f.commandeId, commandeNumero: f.commandeNumero, clientId: f.clientId || '', clientNom: f.clientNom, clientTel: f.clientTel || '', montant: m, motif, date: TS.now(), par: S.profil.nom, createdAt: now() };
-        b.set(ref, a); if (c.id) b.update(db.collection('commandes').doc(c.id), { avoirs: FV.increment(m), updatedAt: now() });
-        ecrire(b.commit()); fermer(); toast('Avoir ' + numero + ' émis');
-        if (await confirmer('Imprimer l\'avoir ' + numero + ' ?', 'Imprimer')) imprimer('avoir', Object.assign({ id: ref.id }, a, { createdAt: new Date() }));
+        fermer();
+        if (!direct) return envoyerDemande('avoir', 'Avoir de ' + fcfa(m) + ' sur ' + f.numero + ' (' + f.clientNom + ') · ' + motif, { factureId: f.id, montant: m, motif });
+        creerAvoir(f, m, motif);
       };
     }
   });
+}
+async function creerAvoir(f, m, motif, surDemande) {
+  const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
+  const deja = S.data.factures.filter(x => x.type === 'avoir' && x.factureId === f.id).reduce((s, x) => s + num(x.montant), 0);
+  if (m > num(f.total) - deja) return toast('Montant supérieur au maximum restant sur la facture.', true);
+  const numero = await prochainNumero('avoir'), ref = db.collection('factures').doc(), b = db.batch();
+  const a = { type: 'avoir', numero, factureId: f.id, factureNumero: f.numero, commandeId: f.commandeId, commandeNumero: f.commandeNumero, clientId: f.clientId || '', clientNom: f.clientNom, clientTel: f.clientTel || '', montant: m, motif, date: TS.now(), par: S.profil.nom, createdAt: now() };
+  b.set(ref, a); if (c.id) b.update(db.collection('commandes').doc(c.id), { avoirs: FV.increment(m), updatedAt: now() });
+  await ecrire(b.commit()); toast('Avoir ' + numero + ' émis');
+  journaliser('avoir', 'Avoir ' + numero + ' · ' + fcfa(m) + ' sur ' + f.numero + ' · ' + motif + (surDemande ? ' (sur demande)' : ''));
+  if (!surDemande && await confirmer('Imprimer l\'avoir ' + numero + ' ?', 'Imprimer')) imprimer('avoir', Object.assign({ id: ref.id }, a, { createdAt: new Date() }));
 }
 PAGES.facturation = function () {
   const t = S.f.facT, q = norm(S.f.facQ), m0 = debutMois(new Date());
@@ -1338,11 +1407,12 @@ function formProduit(p) {
       $('#b-prod', el).onclick = () => {
         const d = lire(); if (!d.nom) return toast('Le nom est obligatoire.', true);
         d.updatedAt = now();
+        if (p.id && (num(d.prix) !== num(p.prix) || num(d.prixCouleur) !== num(p.prixCouleur))) journaliser('prix', '« ' + d.nom + ' » : ' + fcfa(p.prix) + ' → ' + fcfa(d.prix) + (num(d.prixCouleur) !== num(p.prixCouleur) ? ' · couleur ' + fcfa(p.prixCouleur) + ' → ' + fcfa(d.prixCouleur) : ''));
         if (p.id) ecrire(db.collection('produits').doc(p.id).update(d)); else ecrire(db.collection('produits').add(Object.assign(d, { createdAt: now() })));
         fermer(); toast('Service enregistré');
       };
       const del = $('#b-del-prod', el);
-      if (del) del.onclick = async () => { if (await confirmer('Supprimer « ' + p.nom + ' » du catalogue ?', 'Supprimer', true)) { ecrire(db.collection('produits').doc(p.id).delete()); fermer(); toast('Service supprimé'); } };
+      if (del) del.onclick = () => supprimer({ libelle: 'le service « ' + p.nom + ' »', items: [{ col: 'produits', id: p.id }] }, fermer);
     }
   });
 }
@@ -1388,7 +1458,7 @@ function formArticle(a) {
         fermer(); toast('Article enregistré');
       };
       const del = $('#b-del-art', el);
-      if (del) del.onclick = async () => { if (await confirmer('Supprimer l\'article « ' + a.nom + ' » ?', 'Supprimer', true)) { ecrire(db.collection('stock').doc(a.id).delete()); fermer(); toast('Article supprimé'); } };
+      if (del) del.onclick = () => supprimer({ libelle: 'l\'article « ' + a.nom + ' »', items: [{ col: 'stock', id: a.id }] }, fermer);
     }
   });
 }
@@ -1441,8 +1511,350 @@ function formTarif() {
       '<div class="ligne-champs">' + c('gachePct', 'Gâche de papier (%)', 'essais et ratés') + c('urgencePct', 'Majoration urgence (%)') + '</div>' +
       '<div class="ligne-champs">' + champ('Arrondi des prix', select('arrondi', [{ v: 5, l: 'au 5 F' }, { v: 25, l: 'au 25 F' }, { v: 50, l: 'au 50 F' }, { v: 100, l: 'au 100 F' }], T.arrondi)) + c('acomptePct', 'Acompte conseillé (%)') + '</div></form>',
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-tarif">' + I('ok') + 'Enregistrer</button>',
-    ouvert: (el, fermer) => { $('#b-tarif', el).onclick = () => { const f = $('#f-tarif', el), d = {}; Object.keys(TARIF_DEF).forEach(k => d[k] = num(v(f, k))); ecrire(db.collection('parametres').doc('tarif').set(d, { merge: true })); S.tarif = Object.assign({}, S.tarif, d); fermer(); toast('Paramètres enregistrés'); page(); }; }
+    ouvert: (el, fermer) => { $('#b-tarif', el).onclick = () => { const f = $('#f-tarif', el), d = {}; Object.keys(TARIF_DEF).forEach(k => d[k] = num(v(f, k))); const avant = tarif(), ch = Object.keys(d).filter(k => num(avant[k]) !== d[k]);
+      if (ch.length) journaliser('prix', 'Paramètres de calcul : ' + ch.map(k => k + ' ' + fq(avant[k]) + ' → ' + fq(d[k])).join(', '));
+      ecrire(db.collection('parametres').doc('tarif').set(d, { merge: true })); S.tarif = Object.assign({}, S.tarif, d); fermer(); toast('Paramètres enregistrés'); page(); }; }
   });
+}
+
+/* ============ LOT 2 · Rôles, Espace PDG, associés, journal, demandes, corbeille, sécurité ============ */
+const estPDG = () => role() === 'pdg';
+const estAssocie = () => role() === 'associe';
+/* Modules ouverts aux associés : chaque module donne accès à des pages et, dans les règles de sécurité, à des collections */
+const MODULES_ASSOC = [
+  { k: 'commandes', lib: 'Commandes, comptoir, atelier et livraisons', pages: ['comptoir', 'production', 'livraisons', 'commandes'], ecrit: ['commandes', 'paiements', 'clients', 'compteurs', 'stock', 'mouvements'], lit: ['produits'] },
+  { k: 'clients', lib: 'Clients', pages: ['clients'], ecrit: ['clients'], lit: ['commandes'] },
+  { k: 'catalogue', lib: 'Catalogue, tarifs et calculateur', pages: ['catalogue', 'calculateur'], ecrit: ['produits'], lit: ['stock'] },
+  { k: 'stock', lib: 'Stock et achats', pages: ['stock'], ecrit: ['stock', 'mouvements', 'achats', 'depenses'], lit: [] },
+  { k: 'facturation', lib: 'Facturation et avoirs', pages: ['facturation'], ecrit: ['factures', 'commandes', 'compteurs'], lit: ['paiements', 'clients'] },
+  { k: 'finances', lib: 'Finances : caisse, dépenses et rapports', pages: ['caisse', 'rapports'], ecrit: ['paiements', 'depenses', 'clotures', 'commandes'], lit: ['clients', 'factures', 'achats', 'stock'] }
+];
+const POLES = ['DG Imprimerie', 'DG Éditions', 'DG SCHOOLS', 'Cellule scientifique', 'Éducation et formation'];
+const droitA = k => (S.profil && S.profil.droits && S.profil.droits[k]) || '';
+const niveauPage = r => { if (!estAssocie()) return 'ecrire'; const m = MODULES_ASSOC.find(x => x.pages.indexOf(r) >= 0); return m ? droitA(m.k) : 'lire'; };
+/* Accès par collection, calculé à partir des droits par module (c'est ce que lisent les règles Firestore) */
+function accesDepuisDroits(droits) {
+  const a = {}, rang = { '': 0, lire: 1, ecrire: 2 }, maxi = (c, n) => { if (rang[n] > rang[a[c] || '']) a[c] = n; };
+  MODULES_ASSOC.forEach(m => { const n = droits[m.k]; if (!n) return; m.ecrit.forEach(c => maxi(c, n)); m.lit.forEach(c => maxi(c, 'lire')); });
+  return a;
+}
+
+/* ----- Appareil et journal d'activité (lignes ajoutées, jamais modifiées ni effacées) ----- */
+function appareilId() {
+  try { let id = localStorage.getItem('dg-appareil'); if (!id) { id = 'A' + Math.random().toString(36).slice(2, 10).toUpperCase(); localStorage.setItem('dg-appareil', id); } return id; } catch (e) { return 'inconnu'; }
+}
+function appareilNom() {
+  const u = navigator.userAgent;
+  const sys = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Téléphone Android' : 'Tablette Android') : /Windows/.test(u) ? 'PC Windows' : /Macintosh/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Appareil';
+  const nav = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navigateur';
+  return sys + ' · ' + nav;
+}
+function journaliser(type, texte, extra) {
+  if (!S.user || !S.profil) return Promise.resolve();
+  return db.collection('journal').add(Object.assign({ type, texte, uid: S.user.uid, par: S.profil.nom || '', role: role(), appareil: appareilId(), createdAt: now() }, extra || {})).catch(e => console.warn('journal', e));
+}
+const TYPES_J = { connexion: ['Connexion', 'b-gris'], prix: ['Prix', 'b-orange'], facture: ['Facture', 'b-bleu'], avoir: ['Avoir', 'b-bleu'], suppression: ['Suppression', 'b-rouge'], restauration: ['Restauration', 'b-vert'], droits: ['Droits', 'b-violet'], demande: ['Demande', 'b-orange'], securite: ['Sécurité', 'b-noir'] };
+
+/* ----- Connexion : contrôle de révocation, journal, appareils du PDG ----- */
+const tSec = () => Math.floor(Date.now() / 1000);
+async function sessionRevoquee(u, p) {
+  if (!p || !num(p.revoque)) return false;
+  try { const t = await u.getIdTokenResult(); return Math.floor(Date.parse(t.authTime) / 1000) <= num(p.revoque); } catch (e) { return false; }
+}
+async function apresConnexion() {
+  const cle = 'dg-cnx-' + S.user.uid;
+  let dejaNote = false; try { dejaNote = sessionStorage.getItem(cle) === '1'; sessionStorage.setItem(cle, '1'); } catch (e) {}
+  if (!dejaNote) journaliser('connexion', 'Connexion · ' + appareilNom(), { nav: appareilNom() });
+  if (!estPDG()) return;
+  try {
+    const ref = db.collection('secrets').doc(S.user.uid), d = await ref.get(), x = d.exists ? d.data() : {};
+    const ap = (x.appareils || []).slice(), id = appareilId(), i = ap.findIndex(a => a.id === id), le = new Date().toISOString();
+    if (i >= 0) ap[i] = Object.assign({}, ap[i], { dernier: le, nom: appareilNom() });
+    else { ap.push({ id, nom: appareilNom(), premier: le, dernier: le, nouveau: ap.length > 0 }); if (ap.length > 1) journaliser('securite', 'Nouvel appareil sur le compte PDG · ' + appareilNom()); }
+    await ref.set({ appareils: ap.slice(-20) }, { merge: true });
+  } catch (e) { console.warn('appareils', e); }
+}
+
+/* ----- Corbeille : rien n'est effacé sans trace ; seul le PDG supprime et peut restaurer ----- */
+async function lireDoc(col, id) {
+  const l = S.data[col]; const x = l && l.find(y => y.id === id);
+  if (x) { const c = Object.assign({}, x); delete c.id; return c; }
+  try { const d = await db.collection(col).doc(id).get(); return d.exists ? d.data() : null; } catch (e) { return null; }
+}
+/* o = { libelle, items: [{ col, id }], ajust: [{ col, id, champ, delta }] } */
+async function supprimer(o, apres) {
+  if (estPDG()) {
+    if (!await confirmer('Supprimer ' + o.libelle + ' ? L\'élément part dans la corbeille de l\'Espace PDG : vous pourrez le restaurer.', 'Supprimer', true)) return false;
+    await executerSuppression(o); if (apres) apres(); return true;
+  }
+  if (!await confirmer('Seul le PDG peut supprimer. Envoyer une demande de suppression pour ' + o.libelle + ' ?', 'Envoyer la demande')) return false;
+  await envoyerDemande('suppression', 'Supprimer ' + o.libelle, { items: o.items, ajust: o.ajust || [], libelle: o.libelle });
+  return false;
+}
+async function executerSuppression(o) {
+  const items = [];
+  for (const it of o.items) { const data = await lireDoc(it.col, it.id); if (data) items.push({ col: it.col, id: it.id, data }); }
+  if (!items.length) { toast('Élément introuvable (déjà supprimé ?).', true); return; }
+  const b = db.batch();
+  b.set(db.collection('corbeille').doc(), { libelle: o.libelle, items, ajust: o.ajust || [], par: S.profil.nom, uid: S.user.uid, createdAt: now() });
+  items.forEach(it => b.delete(db.collection(it.col).doc(it.id)));
+  (o.ajust || []).forEach(a => b.update(db.collection(a.col).doc(a.id), { [a.champ]: FV.increment(num(a.delta)) }));
+  await ecrire(b.commit(), 'Supprimé · restaurable depuis la corbeille');
+  journaliser('suppression', 'Suppression : ' + o.libelle, { cols: items.map(i => i.col) });
+}
+async function restaurer(k) {
+  if (!await confirmer('Restaurer ' + k.libelle + ' ?', 'Restaurer')) return;
+  const b = db.batch();
+  (k.items || []).forEach(it => b.set(db.collection(it.col).doc(it.id), it.data));
+  (k.ajust || []).forEach(a => b.update(db.collection(a.col).doc(a.id), { [a.champ]: FV.increment(-num(a.delta)) }));
+  b.delete(db.collection('corbeille').doc(k.id));
+  await ecrire(b.commit(), 'Restauré');
+  journaliser('restauration', 'Restauration : ' + k.libelle);
+}
+
+/* ----- Demandes d'accord : suppression (PDG), prix sous le plancher et avoir (PDG ou administrateur) ----- */
+const TYPES_D = { suppression: 'Suppression', plancher: 'Prix sous le plancher', avoir: 'Avoir' };
+function envoyerDemande(type, texte, donnees, batch) {
+  const d = { type, texte, donnees: donnees || {}, statut: 'attente', parUid: S.user.uid, par: S.profil.nom, createdAt: now() };
+  if (batch) { batch.set(db.collection('demandes').doc(), d); return null; }
+  journaliser('demande', 'Demande : ' + texte);
+  return ecrire(db.collection('demandes').add(d), 'Demande envoyée au PDG / à l\'administrateur');
+}
+const peutDecider = d => estPDG() || (estAdmin() && d.type !== 'suppression');
+async function deciderDemande(d, accepte) {
+  if (!peutDecider(d)) return toast('Seul le PDG peut décider de cette demande.', true);
+  if (d.statut !== 'attente') return;
+  if (!await confirmer((accepte ? 'Accepter' : 'Refuser') + ' : « ' + d.texte + ' » (demandé par ' + d.par + ') ?', accepte ? 'Accepter' : 'Refuser', !accepte)) return;
+  const x = d.donnees || {};
+  if (accepte) {
+    if (d.type === 'suppression') await executerSuppression({ libelle: x.libelle || d.texte, items: x.items || [], ajust: x.ajust || [] });
+    if (d.type === 'plancher' && x.commandeId) await ecrire(db.collection('commandes').doc(x.commandeId).update({ accordPlancher: 'ok', accordPar: S.profil.nom, updatedAt: now() }));
+    if (d.type === 'avoir') { const f = S.data.factures.find(y => y.id === x.factureId); if (!f) return toast('Facture introuvable.', true); await creerAvoir(f, num(x.montant), x.motif, true); }
+  } else if (d.type === 'plancher' && x.commandeId) await ecrire(db.collection('commandes').doc(x.commandeId).update({ accordPlancher: 'refuse', accordPar: S.profil.nom, updatedAt: now() }));
+  await ecrire(db.collection('demandes').doc(d.id).update({ statut: accepte ? 'acceptee' : 'refusee', decidePar: S.profil.nom, decideLe: now() }), accepte ? 'Demande acceptée' : 'Demande refusée');
+  journaliser('demande', (accepte ? 'Accord : ' : 'Refus : ') + d.texte + ' (demandé par ' + d.par + ')');
+}
+function blocDemandes(liste, vide_) {
+  if (!liste.length) return '<p class="muet" style="margin:0">' + (vide_ || 'Aucune demande en attente.') + '</p>';
+  return liste.map(d => '<div class="ligne-liste" style="cursor:default"><div style="min-width:0"><div>' + badge(TYPES_D[d.type] || d.type, d.type === 'suppression' ? 'b-rouge' : 'b-orange') + ' <b>' + esc(d.texte) + '</b></div><div class="muet">' + esc(d.par) + ' · ' + dhfmt(toDate(d.createdAt)) +
+    (d.statut !== 'attente' ? ' · ' + (d.statut === 'acceptee' ? 'acceptée' : 'refusée') + ' par ' + esc(d.decidePar || '') : '') + '</div></div>' +
+    (d.statut === 'attente' && peutDecider(d) ? '<div class="actions" style="flex-wrap:nowrap"><button class="btn btn-clair btn-petit" data-act="dem-non" data-id="' + d.id + '">Refuser</button><button class="btn btn-orange btn-petit" data-act="dem-oui" data-id="' + d.id + '">' + I('ok') + 'Accepter</button></div>'
+      : badge(d.statut === 'attente' ? 'En attente' : d.statut === 'acceptee' ? 'Acceptée' : 'Refusée', d.statut === 'attente' ? 'b-orange' : d.statut === 'acceptee' ? 'b-vert' : 'b-rouge')) + '</div>').join('');
+}
+/* Carte de l'accueil : demandes à décider (PDG, administrateur) ou mes demandes (autres rôles) */
+function carteDemandes() {
+  const l = S.data.demandes || [];
+  if (estAdmin()) { const a = l.filter(d => d.statut === 'attente' && peutDecider(d)); return a.length ? '<div class="carte carte-pad" style="margin-bottom:16px;border-color:var(--orange)"><h2>Demandes d\'accord (' + a.length + ')</h2>' + blocDemandes(a) + '</div>' : ''; }
+  const m = l.filter(d => d.parUid === S.user.uid).slice(0, 5);
+  return m.length ? '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Mes demandes</h2>' + blocDemandes(m) + '</div>' : '';
+}
+
+/* ----- PIN de l'Espace PDG (haché, jamais stocké en clair) ----- */
+async function hacherPin(pin, sel) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(sel), iterations: 150000, hash: 'SHA-256' }, k, 256);
+  return Array.from(new Uint8Array(bits)).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const PDG_DELAI = 10 * 60 * 1000;
+const pdgOuvert = () => S.pdgOk && Date.now() - (S.pdgActif || 0) < PDG_DELAI;
+['pointerdown', 'keydown', 'scroll'].forEach(ev => document.addEventListener(ev, () => { if (S.route === 'pdg' && pdgOuvert()) S.pdgActif = Date.now(); }, { passive: true }));
+setInterval(() => { if (S.route === 'pdg' && S.pdgOk && !pdgOuvert()) { S.pdgOk = false; fermerTout(); page(); toast('Espace PDG verrouillé après 10 minutes d\'inactivité'); } }, 20000);
+
+/* ============ Page Espace PDG ============ */
+const ONGLETS_PDG = [['vue', 'Vue d\'ensemble'], ['associes', 'Associés'], ['demandes', 'Demandes'], ['journal', 'Journal'], ['corbeille', 'Corbeille'], ['securite', 'Sécurité']];
+PAGES.pdg = function () {
+  if (!estPDG()) return '';
+  const sec = S.secret;
+  if (sec === undefined) return entete('Espace PDG', 'Chargement…');
+  if (!sec || !sec.pinHash) return entete('Espace PDG', 'Première ouverture') + '<div class="carte carte-pad pin-carte"><h2>' + I('bouclier') + 'Créez votre code PIN</h2><p class="muet">Ce code (4 à 6 chiffres) sera demandé à chaque ouverture de l\'Espace PDG, qui se verrouille après 10 minutes sans activité. Ne le communiquez à personne.</p>' +
+    '<form id="f-pin-new">' + champ('Nouveau code PIN', '<input name="p1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>') + champ('Confirmez le code', '<input name="p2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>') +
+    '<button class="btn btn-orange btn-bloc" type="submit">' + I('ok') + 'Enregistrer mon PIN</button></form></div>';
+  if (!pdgOuvert()) {
+    const bloque = S.pinBloque && Date.now() < S.pinBloque;
+    return entete('Espace PDG', 'Accès protégé') + '<div class="carte carte-pad pin-carte"><h2>' + I('bouclier') + 'Code PIN</h2><p class="muet">Saisissez votre code pour ouvrir l\'Espace PDG.</p>' +
+      (bloque ? '<div class="erreur">Trop d\'essais. Réessayez dans quelques minutes.</div>' : '<form id="f-pin">' + champ('Code PIN', '<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>') + '<button class="btn btn-orange btn-bloc" type="submit">Ouvrir</button></form>') + '</div>';
+  }
+  const t = S.f.pdgT || 'vue', nAtt = (S.data.demandes || []).filter(d => d.statut === 'attente').length, nouveaux = ((sec && sec.appareils) || []).filter(a => a.nouveau).length;
+  return entete('Espace PDG', 'Visible de vous seul · se verrouille après 10 minutes sans activité', btn('Verrouiller', 'pdg-lock', 'btn-clair', 'bouclier')) +
+    (nouveaux ? '<div class="erreur" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Alerte :</b> ' + nouveaux + ' nouvel(s) appareil(s) connecté(s) à votre compte. Vérifiez dans Sécurité.</span><button class="btn btn-clair btn-petit" data-act="pdg-t" data-k="securite">Vérifier</button></div>' : '') +
+    '<div class="puces onglets" style="margin-bottom:16px">' + ONGLETS_PDG.map(([k, l]) => '<button class="puce' + (t === k ? ' actif' : '') + '" data-act="pdg-t" data-k="' + k + '">' + l + (k === 'demandes' && nAtt ? ' (' + nAtt + ')' : '') + '</button>').join('') + '</div>' +
+    ({ vue: pdgVue, associes: pdgAssocies, demandes: pdgDemandes, journal: pdgJournal, corbeille: pdgCorbeille, securite: pdgSecurite }[t] || pdgVue)();
+};
+POST.pdg = c => {
+  const qj = $('#q-j', c); if (qj) qj.oninput = () => { S.f.jQ = qj.value; const pos = qj.selectionStart; page(); const n = $('#q-j'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+  const fn = $('#f-pin-new', c);
+  if (fn) fn.onsubmit = async e => {
+    e.preventDefault(); const p1 = v(fn, 'p1'), p2 = v(fn, 'p2');
+    if (!/^\d{4,6}$/.test(p1)) return toast('Le PIN doit contenir 4 à 6 chiffres.', true);
+    if (/^(\d)\1+$/.test(p1) || '0123456789'.indexOf(p1) >= 0 || '9876543210'.indexOf(p1) >= 0) return toast('PIN trop simple (évitez 1234, 0000…).', true);
+    if (p1 !== p2) return toast('Les deux codes ne sont pas identiques.', true);
+    const sel = crypto.getRandomValues(new Uint32Array(4)).join('-'), h = await hacherPin(p1, sel);
+    await ecrire(db.collection('secrets').doc(S.user.uid).set({ pinHash: h, pinSel: sel, pinLe: now() }, { merge: true }));
+    S.secret = Object.assign({}, S.secret || {}, { pinHash: h, pinSel: sel }); S.pdgOk = true; S.pdgActif = Date.now();
+    journaliser('securite', 'Code PIN de l\'Espace PDG défini'); toast('PIN enregistré'); page();
+  };
+  const fp = $('#f-pin', c);
+  if (fp) { const inp = fp.querySelector('input'); if (inp && window.innerWidth > 900) inp.focus();
+    fp.onsubmit = async e => {
+      e.preventDefault(); const h = await hacherPin(v(fp, 'pin'), S.secret.pinSel);
+      if (h === S.secret.pinHash) { S.pdgOk = true; S.pdgActif = Date.now(); S.pinEssais = 0; page(); return; }
+      S.pinEssais = (S.pinEssais || 0) + 1;
+      if (S.pinEssais >= 5) { S.pinBloque = Date.now() + 5 * 60 * 1000; S.pinEssais = 0; journaliser('securite', '5 codes PIN erronés · Espace PDG bloqué 5 minutes'); page(); }
+      toast('Code incorrect (' + (5 - (S.pinEssais || 5)) + ' essai(s) restant(s))', true); fp.reset();
+    };
+  }
+  const fm = $('#f-mdp', c);
+  if (fm) fm.onsubmit = async e => {
+    e.preventDefault(); const a = v(fm, 'ancien'), n1 = v(fm, 'n1'), n2 = v(fm, 'n2');
+    if (n1.length < 12) return toast('Le nouveau mot de passe doit faire au moins 12 caractères.', true);
+    if (!/[a-zA-Z]/.test(n1) || !/\d/.test(n1)) return toast('Mélangez lettres et chiffres.', true);
+    if (n1 !== n2) return toast('Les deux nouveaux mots de passe sont différents.', true);
+    try {
+      await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, a));
+      await auth.currentUser.updatePassword(n1);
+      await db.collection('secrets').doc(S.user.uid).set({ mdpFortLe: now() }, { merge: true });
+      S.secret = Object.assign({}, S.secret, { mdpFortLe: new Date() });
+      journaliser('securite', 'Mot de passe du PDG changé (12 caractères ou plus)'); fm.reset(); toast('Mot de passe changé'); page();
+    } catch (err) { toast((err.code || '').match(/wrong-password|invalid-credential/) ? 'Mot de passe actuel incorrect.' : 'Erreur : ' + (err.message || err.code), true); }
+  };
+  const fc = $('#f-pin-chg', c);
+  if (fc) fc.onsubmit = async e => {
+    e.preventDefault(); const a = v(fc, 'a'), p1 = v(fc, 'p1');
+    if (await hacherPin(a, S.secret.pinSel) !== S.secret.pinHash) return toast('PIN actuel incorrect.', true);
+    if (!/^\d{4,6}$/.test(p1) || /^(\d)\1+$/.test(p1) || '0123456789'.indexOf(p1) >= 0) return toast('Nouveau PIN : 4 à 6 chiffres, pas trop simple.', true);
+    const sel = crypto.getRandomValues(new Uint32Array(4)).join('-'), h = await hacherPin(p1, sel);
+    await ecrire(db.collection('secrets').doc(S.user.uid).set({ pinHash: h, pinSel: sel, pinLe: now() }, { merge: true }));
+    S.secret = Object.assign({}, S.secret, { pinHash: h, pinSel: sel }); journaliser('securite', 'Code PIN changé'); fc.reset(); toast('PIN changé');
+  };
+};
+
+function pdgVue() {
+  const auj = debutJour(new Date()), m0 = debutMois(new Date()), m1 = new Date(m0.getFullYear(), m0.getMonth() - 1, 1);
+  const pay = S.data.paiements, dep = S.data.depenses, cmds = S.data.commandes.filter(c => c.type === 'commande' && c.statut !== 'annulée');
+  const somme = (l, f) => l.reduce((s, x) => s + num(f(x)), 0), entre = (d, a, b) => d && d >= a && (!b || d < b);
+  const encM = somme(pay.filter(p => entre(toDate(p.date), m0)), p => p.montant), encP = somme(pay.filter(p => entre(toDate(p.date), m1, m0)), p => p.montant);
+  const depM = somme(dep.filter(x => entre(toDate(x.date || x.createdAt), m0)), x => x.montant);
+  const caM = somme(cmds.filter(c => entre(toDate(c.createdAt), m0)), c => du(c));
+  const evol = encP ? Math.round((encM - encP) / encP * 100) : null;
+  /* Trésorerie par compte (depuis le début) : encaissements − dépenses */
+  const treso = MODES.map(m => ({ m, e: somme(pay.filter(p => (p.mode || 'Espèces') === m), p => p.montant), s: somme(dep.filter(x => (x.mode || 'Espèces') === m), x => x.montant) })).filter(x => x.e || x.s);
+  /* Créances par ancienneté */
+  const ages = [[0, 30, '0 à 30 jours'], [31, 60, '31 à 60 jours'], [61, 1e9, 'Plus de 60 jours']].map(([a, b, l]) => { const cs = cmds.filter(c => reste(c) > 0 && (() => { const j = Math.floor((auj - debutJour(toDate(c.createdAt) || new Date())) / 864e5); return j >= a && j <= b; })()); return { l, n: cs.length, t: somme(cs, reste) }; });
+  const debiteurs = {}; cmds.filter(c => reste(c) > 0).forEach(c => { debiteurs[c.clientNom] = (debiteurs[c.clientNom] || 0) + reste(c); });
+  const an = new Date(auj.getFullYear() - 1, auj.getMonth(), auj.getDate()), meilleurs = {};
+  cmds.filter(c => toDate(c.createdAt) >= an).forEach(c => { meilleurs[c.clientNom] = (meilleurs[c.clientNom] || 0) + du(c); });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const retards = S.data.commandes.filter(c => enCours(c) && c.dateLivraison && new Date(c.dateLivraison + 'T00:00') < auj).length;
+  const sousSeuil = S.data.stock.filter(a => num(a.quantite) <= num(a.seuil)).length, nAtt = (S.data.demandes || []).filter(d => d.statut === 'attente').length;
+  const ligne = (a, b, c) => '<div class="ligne-liste" style="cursor:default"><span>' + a + '</span><span class="num">' + b + (c ? '<div class="muet">' + c + '</div>' : '') + '</span></div>';
+  return '<div class="grille g4" style="margin-bottom:16px">' +
+    stat('Encaissé ce mois', fcfa(encM), evol == null ? 'mois précédent : ' + fcfa(encP) : (evol >= 0 ? '+' : '') + evol + ' % sur le mois précédent', 'argent', ['#E5F5EC', '#176b3b']) +
+    stat('Commandé ce mois', fcfa(caM), 'chiffre d\'affaires engagé', 'commandes', ['#E8F0FC', '#164f96']) +
+    stat('Dépenses du mois', fcfa(depM), 'résultat de caisse : ' + fcfa(encM - depM), 'caisse', ['#FFF4E0', '#8a4f00']) +
+    stat('Créances clients', fcfa(somme(ages, x => x.t)), ages.reduce((s, x) => s + x.n, 0) + ' commande(s) non soldée(s)', 'alerte', ['#FDECEC', '#a11f1f']) + '</div>' +
+    '<div class="grille g2" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Chiffre d\'affaires par pôle (ce mois)</h2>' +
+    POLES.map((p, i) => ligne(esc(p), i === 0 ? '<b>' + fcfa(caM) + '</b>' : '<span class="muet">lot ' + (i < 2 ? 4 : i < 3 ? 3 : 5) + '</span>')).join('') + '</div>' +
+    '<div class="carte carte-pad"><h2>Trésorerie par compte</h2>' + (treso.length ? treso.map(x => ligne(esc(x.m), '<b style="color:' + (x.e - x.s < 0 ? 'var(--rouge)' : 'inherit') + '">' + fcfa(x.e - x.s) + '</b>', 'entrées ' + fcfa(x.e) + ' · sorties ' + fcfa(x.s))).join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') +
+    '<p class="muet" style="margin:10px 0 0">Solde théorique depuis le début (sans les apports ni les transferts, prévus au lot 6).</p></div></div>' +
+    '<div class="grille g3" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Créances par ancienneté</h2>' + ages.map(x => ligne(x.l, '<b>' + fcfa(x.t) + '</b>', x.n + ' commande(s)')).join('') + '</div>' +
+    '<div class="carte carte-pad"><h2>Plus gros débiteurs</h2>' + (top(debiteurs).map(([n, t]) => ligne(esc(n), '<b style="color:var(--rouge)">' + fcfa(t) + '</b>')).join('') || '<p class="muet" style="margin:0">Aucune créance.</p>') + '</div>' +
+    '<div class="carte carte-pad"><h2>Meilleurs clients (12 mois)</h2>' + (top(meilleurs).map(([n, t]) => ligne(esc(n), '<b>' + fcfa(t) + '</b>')).join('') || '<p class="muet" style="margin:0">Pas encore de commandes.</p>') + '</div></div>' +
+    '<div class="carte carte-pad"><h2>Alertes</h2>' + ligne('Commandes en retard', retards ? badge(retards, 'b-rouge') : badge('0', 'b-vert')) + ligne('Articles sous le seuil', sousSeuil ? badge(sousSeuil, 'b-orange') : badge('0', 'b-vert')) +
+    ligne('Demandes d\'accord en attente', nAtt ? '<button class="btn btn-clair btn-petit" data-act="pdg-t" data-k="demandes">' + nAtt + ' à traiter</button>' : badge('0', 'b-vert')) + '</div>';
+}
+function pdgAssocies() {
+  const l = (S.data.associes || []).slice().sort((a, b) => (a.nom || '').localeCompare(b.nom || ''));
+  const etat = a => !a.actif ? badge('Suspendu', 'b-rouge') : a.fin && toDate(a.fin) < new Date() ? badge('Accès expiré', 'b-gris') : badge('Actif', 'b-vert');
+  return '<div class="barre-outils" style="justify-content:space-between"><p class="muet" style="margin:0;max-width:640px">Chaque associé ne voit que son propre profil et les modules que vous lui ouvrez. Il ne sait pas qui sont les autres associés : les règles de sécurité de la base l\'interdisent.</p>' + btn('Nouvel associé', 'assoc-nouveau', 'btn-orange', 'plus') + '</div>' +
+    (l.length ? '<div class="grille g2">' + l.map(a => '<div class="carte carte-pad clic" data-act="assoc-voir" data-id="' + a.id + '" style="cursor:pointer"><div style="display:flex;gap:12px;align-items:center;justify-content:space-between"><div style="display:flex;gap:12px;align-items:center;min-width:0"><div class="avatar">' + esc(initiales(a.nom)) + '</div><div style="min-width:0"><div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc(a.email || '') + (a.tel ? ' · ' + esc(a.tel) : '') + '</div></div></div>' + etat(a) + '</div>' +
+      '<div class="puces" style="margin-top:12px">' + MODULES_ASSOC.filter(m => (a.droits || {})[m.k]).map(m => badge(m.lib.split(/[,:]/)[0] + ' · ' + ((a.droits || {})[m.k] === 'ecrire' ? 'écriture' : 'lecture'), (a.droits || {})[m.k] === 'ecrire' ? 'b-bleu' : 'b-gris')).join('') + ((a.poles || []).length ? '' : '') + '</div>' +
+      ((a.poles || []).length || a.part ? '<p class="muet" style="margin:10px 0 0">' + esc((a.poles || []).join(', ')) + (a.part ? ' · ' + esc(a.part) : '') + (a.fin ? ' · jusqu\'au ' + dfmt(toDate(a.fin)) : '') + '</p>' : '') + '</div>').join('') + '</div>'
+      : '<div class="carte">' + vide('equipe', 'Aucun associé', 'Ajoutez vos associés et ouvrez-leur seulement les modules qui les concernent.') + '</div>');
+}
+function pdgDemandes() {
+  const l = S.data.demandes || [], att = l.filter(d => d.statut === 'attente'), faites = l.filter(d => d.statut !== 'attente').slice(0, 30);
+  return '<div class="carte carte-pad" style="margin-bottom:16px"><h2>En attente</h2>' + blocDemandes(att) + '</div><div class="carte carte-pad"><h2>Décisions récentes</h2>' + blocDemandes(faites, 'Aucune décision pour le moment.') + '</div>';
+}
+function pdgJournal() {
+  const t = S.f.jT || '', q = norm(S.f.jQ || ''), l = (S.data.journal || []).filter(j => (!t || j.type === t) && (!q || norm(j.texte + ' ' + j.par).indexOf(q) >= 0));
+  return '<div class="barre-outils"><div class="puces"><button class="puce' + (!t ? ' actif' : '') + '" data-act="j-t" data-k="">Tout</button>' + Object.keys(TYPES_J).map(k => '<button class="puce' + (t === k ? ' actif' : '') + '" data-act="j-t" data-k="' + k + '">' + TYPES_J[k][0] + '</button>').join('') + '</div>' +
+    '<label class="recherche">' + I('loupe') + '<input id="q-j" type="search" placeholder="Rechercher dans le journal…" value="' + esc(S.f.jQ || '') + '" aria-label="Rechercher"></label></div>' +
+    '<div class="carte carte-pad"><p class="muet" style="margin:0 0 8px">Journal non modifiable : on peut y ajouter des lignes, jamais en modifier ni en effacer. 300 dernières lignes.</p>' +
+    (l.length ? l.slice(0, 300).map(j => '<div class="ligne-liste" style="cursor:default"><div style="min-width:0">' + badge((TYPES_J[j.type] || [j.type])[0], (TYPES_J[j.type] || [])[1]) + ' ' + esc(j.texte) + '<div class="muet">' + esc(j.par) + ' · ' + esc(ROLES[j.role] || j.role || '') + ' · appareil ' + esc(j.appareil || '') + '</div></div><span class="muet num">' + dhfmt(toDate(j.createdAt)) + '</span></div>').join('') : '<p class="muet" style="margin:0">Aucune ligne.</p>') + '</div>';
+}
+function pdgCorbeille() {
+  const l = S.data.corbeille || [];
+  return '<div class="carte carte-pad"><p class="muet" style="margin:0 0 8px">Tout ce qui est supprimé arrive ici avec son contenu complet. Restaurer remet l\'élément exactement comme avant.</p>' +
+    (l.length ? l.map(k => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(k.libelle) + '</b><div class="muet">' + esc(k.par) + ' · ' + dhfmt(toDate(k.createdAt)) + ' · ' + (k.items || []).length + ' élément(s)</div></div><button class="btn btn-clair btn-petit" data-act="corb-restaurer" data-id="' + k.id + '">Restaurer</button></div>').join('') : '<p class="muet" style="margin:0">La corbeille est vide.</p>') + '</div>';
+}
+function pdgSecurite() {
+  const s = S.secret || {}, ap = (s.appareils || []).slice().sort((a, b) => (b.dernier || '').localeCompare(a.dernier || ''));
+  const ok = (b, l, d) => '<div class="ligne-liste" style="cursor:default"><div><b>' + l + '</b><div class="muet">' + d + '</div></div>' + (b ? badge('En place', 'b-vert') : badge('À faire', 'b-orange')) + '</div>';
+  return '<div class="grille g2"><div class="carte carte-pad"><h2>Protection du compte PDG</h2>' +
+    ok(true, 'Rôle PDG verrouillé', 'Personne ne peut créer un autre PDG, ni modifier ou retirer vos droits.') +
+    ok(!!s.pinHash, 'Code PIN de l\'Espace PDG', 'Demandé à chaque ouverture, verrouillage après 10 minutes.') +
+    ok(!!s.mdpFortLe, 'Mot de passe de 12 caractères ou plus', s.mdpFortLe ? 'Changé le ' + dfmt(toDate(s.mdpFortLe)) : 'Changez-le ci-dessous.') +
+    ok(!!s.gmail2, 'Validation en deux étapes de Google', 'Gratuite. Protège la boîte e-mail qui permet de réinitialiser le mot de passe.') +
+    '<div class="actions" style="margin-top:12px"><a class="btn btn-clair btn-petit" href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener">Activer sur Google</a>' + (s.gmail2 ? '' : btn('J\'ai activé la validation Google', 'pdg-gmail2', 'btn-clair btn-petit')) + '</div></div>' +
+    '<div class="carte carte-pad"><h2>Appareils connectés à votre compte</h2>' + (ap.length ? ap.map(a => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(a.nom) + '</b>' + (a.id === appareilId() ? ' <span class="muet">(cet appareil)</span>' : '') + '<div class="muet">Première fois ' + dhfmt(new Date(a.premier)) + ' · dernière ' + dhfmt(new Date(a.dernier)) + '</div></div>' + (a.nouveau ? '<button class="btn btn-clair btn-petit" data-act="pdg-app-ok" data-id="' + a.id + '">C\'est moi</button>' : badge('Connu', 'b-gris')) + '</div>').join('') : '<p class="muet">Aucun appareil enregistré.</p>') +
+    '<p class="muet" style="margin:12px 0 8px">Un appareil inconnu ? Déconnectez tous les appareils, puis changez votre mot de passe.</p>' + btn('Déconnecter tous mes appareils', 'pdg-revoquer', 'btn-danger', 'sortie') + '</div>' +
+    '<div class="carte carte-pad"><h2>Changer mon mot de passe</h2><form id="f-mdp">' + champ('Mot de passe actuel', '<input name="ancien" type="password" autocomplete="current-password" required>') + champ('Nouveau (12 caractères minimum, lettres et chiffres)', '<input name="n1" type="password" minlength="12" autocomplete="new-password" required>') + champ('Confirmez le nouveau', '<input name="n2" type="password" minlength="12" autocomplete="new-password" required>') + '<button class="btn btn-orange" type="submit">' + I('ok') + 'Changer le mot de passe</button></form></div>' +
+    '<div class="carte carte-pad"><h2>Changer mon code PIN</h2><form id="f-pin-chg">' + champ('PIN actuel', '<input name="a" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>') + champ('Nouveau PIN (4 à 6 chiffres)', '<input name="p1" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>') + '<button class="btn btn-orange" type="submit">' + I('ok') + 'Changer le PIN</button></form></div></div>';
+}
+
+/* ----- Fiche associé ----- */
+function formAssocie(x) {
+  const nouveau = !x;
+  x = x || { actif: true, droits: {}, poles: ['DG Imprimerie'] };
+  const fin = x.fin && toDate(x.fin) && toDate(x.fin).getFullYear() < 2099 ? isoJour(toDate(x.fin)) : '';
+  const niv = k => (x.droits || {})[k] || '';
+  modal({
+    titre: nouveau ? 'Nouvel associé' : x.nom, large: true,
+    corps: '<form id="f-assoc"><div class="ligne-champs">' + champ('Nom complet', input('nom', x.nom, 'required')) + champ('Téléphone', input('tel', x.tel, 'type="tel"')) + '</div>' +
+      (nouveau ? '<div class="ligne-champs">' + champ('E-mail (identifiant de connexion)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères min.)', input('mdp', '', 'type="text" minlength="8" autocomplete="off" required')) + '</div>' : '<div class="info" style="background:#F4F2EE;color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
+      '<p class="lbl">Pôles concernés</p><div class="checks">' + POLES.map(p => '<label class="check"><input type="checkbox" name="pole" value="' + esc(p) + '"' + ((x.poles || []).indexOf(p) >= 0 ? ' checked' : '') + '>' + esc(p) + '</label>').join('') + '</div>' +
+      '<div class="ligne-champs">' + champ('Apport ou part (facultatif)', input('part', x.part, 'placeholder="Ex. : 20 % · 2 000 000 F"')) + champ('Fin d\'accès (facultatif)', input('fin', fin, 'type="date"')) + '</div>' +
+      '<p class="lbl">Droits par module</p><div class="droits">' + MODULES_ASSOC.map(m => '<div class="droit"><span>' + esc(m.lib) + '</span><div class="seg">' + [['', 'Aucun'], ['lire', 'Lecture'], ['ecrire', 'Écriture']].map(([k, l]) => '<label><input type="radio" name="d_' + m.k + '" value="' + k + '"' + (niv(m.k) === k ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</div></div>').join('') + '</div>' +
+      champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Suspendu (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</form>',
+    pied: (!nouveau ? '<button class="btn btn-clair" id="b-assoc-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-assoc">' + I('ok') + (nouveau ? 'Créer l\'accès' : 'Enregistrer') + '</button>',
+    ouvert: (el, fermer) => {
+      const rev = $('#b-assoc-rev', el);
+      if (rev) rev.onclick = async () => { if (await confirmer('Déconnecter ' + x.nom + ' de tous ses appareils ? Il devra se reconnecter.', 'Déconnecter')) { await ecrire(db.collection('associes').doc(x.id).update({ revoque: tSec(), updatedAt: now() }), 'Appareils de ' + x.nom + ' déconnectés'); journaliser('droits', 'Associé ' + x.nom + ' : appareils déconnectés'); } };
+      $('#b-assoc', el).onclick = async () => {
+        const f = $('#f-assoc', el), droits = {};
+        MODULES_ASSOC.forEach(m => { const r = f.querySelector('[name="d_' + m.k + '"]:checked'); if (r && r.value) droits[m.k] = r.value; });
+        const finV = v(f, 'fin');
+        const d = { nom: v(f, 'nom'), tel: v(f, 'tel'), part: v(f, 'part'), poles: $$('[name=pole]:checked', f).map(c => c.value), droits, acces: accesDepuisDroits(droits), actif: v(f, 'actif') === '1',
+          fin: TS.fromDate(finV ? new Date(finV + 'T23:59:59') : new Date('2100-01-01T00:00:00')), role: 'associe', updatedAt: now() };
+        if (!d.nom) return toast('Le nom est obligatoire.', true);
+        const resume = Object.keys(droits).map(k => k + ' ' + droits[k]).join(', ') || 'aucun module';
+        if (!nouveau) { await ecrire(db.collection('associes').doc(x.id).update(d)); journaliser('droits', 'Associé ' + d.nom + ' : ' + resume + (d.actif ? '' : ' · suspendu')); fermer(); toast('Associé mis à jour'); return; }
+        const email = v(f, 'email'), mdp = v(f, 'mdp');
+        if (!email || mdp.length < 8) return toast('E-mail et mot de passe provisoire (8 caractères min.) obligatoires.', true);
+        const b = $('#b-assoc', el); b.disabled = true;
+        try {
+          const sec = firebase.apps.find(a => a.name === 'secondaire') || firebase.initializeApp(window.FIREBASE_CONFIG, 'secondaire');
+          const cred = await sec.auth().createUserWithEmailAndPassword(email, mdp); await sec.auth().signOut();
+          await db.collection('associes').doc(cred.user.uid).set(Object.assign(d, { email, createdAt: now() }));
+          journaliser('droits', 'Nouvel associé ' + d.nom + ' : ' + resume); fermer(); toast('Accès de ' + d.nom + ' créé');
+        } catch (err) { b.disabled = false; toast((err.code || '').indexOf('email-already') >= 0 ? 'Cette adresse e-mail a déjà un compte.' : 'Erreur : ' + (err.message || err.code), true); }
+      };
+    }
+  });
+}
+
+/* ----- Devenir le PDG : une seule fois, pour l'administrateur fondateur ----- */
+function cartePromotion() {
+  if (role() !== 'admin' || S.pdgExiste !== false) return '';
+  return '<div class="carte carte-pad" style="margin-bottom:16px;border-color:var(--orange)"><h2>' + I('bouclier') + 'Activer le compte PDG</h2><p class="muet" style="margin-top:-4px;line-height:1.5">Le compte PDG est unique et verrouillé : personne ne pourra le modifier ni vous retirer vos droits. Il ouvre l\'Espace PDG (associés, journal, corbeille, sécurité). Seul le premier qui l\'active le devient : faites-le vous-même, maintenant.</p>' + btn('Devenir le PDG', 'devenir-pdg', 'btn-orange', 'bouclier') + '</div>';
+}
+async function devenirPDG() {
+  if (!await confirmer('Faire de votre compte (' + S.profil.nom + ') le compte PDG unique de DG Imprimerie ? C\'est définitif.', 'Devenir le PDG')) return;
+  const b = db.batch();
+  b.update(db.collection('users').doc(S.user.uid), { role: 'pdg', updatedAt: now() });
+  b.set(db.collection('meta').doc('pdg'), { uid: S.user.uid, nom: S.profil.nom, le: now() });
+  try { await b.commit(); S.pdgExiste = true; toast('Vous êtes maintenant le PDG'); journaliser('droits', 'Activation du compte PDG'); }
+  catch (e) { toast('Impossible : le compte PDG existe peut-être déjà.', true); }
 }
 
 /* ============ Documents imprimables ============ */
@@ -1562,6 +1974,23 @@ const ACT = {
   deconnexion: async () => { if (await confirmer('Se déconnecter de l\'application ?', 'Se déconnecter')) { fermerTout(); auth.signOut(); } },
   'nouvelle-commande': () => formCommande(null, 'commande'),
   aller: d => { location.hash = '#/' + d.r; },
+  'pdg-t': d => { S.f.pdgT = d.k; page(); },
+  'pdg-lock': () => { S.pdgOk = false; page(); },
+  'assoc-nouveau': () => formAssocie(),
+  'assoc-voir': d => formAssocie((S.data.associes || []).find(x => x.id === d.id)),
+  'dem-oui': d => { const x = (S.data.demandes || []).find(y => y.id === d.id); if (x) deciderDemande(x, true); },
+  'dem-non': d => { const x = (S.data.demandes || []).find(y => y.id === d.id); if (x) deciderDemande(x, false); },
+  'j-t': d => { S.f.jT = d.k; page(); },
+  'corb-restaurer': d => { const k = (S.data.corbeille || []).find(x => x.id === d.id); if (k) restaurer(k); },
+  'pdg-gmail2': async () => { await ecrire(db.collection('secrets').doc(S.user.uid).set({ gmail2: true }, { merge: true })); journaliser('securite', 'Validation en deux étapes Google déclarée activée'); },
+  'pdg-app-ok': async d => { const ap = ((S.secret || {}).appareils || []).map(a => a.id === d.id ? Object.assign({}, a, { nouveau: false }) : a); await ecrire(db.collection('secrets').doc(S.user.uid).set({ appareils: ap }, { merge: true })); },
+  'pdg-revoquer': async () => {
+    if (!await confirmer('Déconnecter tous les appareils connectés à votre compte, y compris celui-ci ? Vous devrez vous reconnecter.', 'Tout déconnecter', true)) return;
+    await journaliser('securite', 'Déconnexion de tous les appareils du PDG');
+    await ecrire(db.collection('users').doc(S.user.uid).update({ revoque: tSec(), updatedAt: now() }));
+    fermerTout(); auth.signOut();
+  },
+  'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
   'installer-depart': () => installerDepart(),
   achat: d => formAchat(d.id ? article(d.id) : null),
@@ -1576,9 +2005,10 @@ const ACT = {
   'cpt-devis': () => cptEnregistrer('devis'),
   'cpt-commande': () => cptEnregistrer('commande'),
   'calc-q': d => { S.f.calcQ = +d.k; page(); },
-  'calc-appliquer': async d => { const p = S.data.produits.find(x => x.id === d.id); if (p && await confirmer('Fixer le prix public de « ' + p.nom + ' » à ' + fcfa(+d.pu) + ' par ' + (p.unite || 'unité') + ' ?', 'Appliquer')) ecrire(db.collection('produits').doc(p.id).update({ prix: +d.pu, paliers: [], updatedAt: now() }), 'Prix mis à jour'); },
+  'calc-appliquer': async d => { const p = S.data.produits.find(x => x.id === d.id); if (p && await confirmer('Fixer le prix public de « ' + p.nom + ' » à ' + fcfa(+d.pu) + ' par ' + (p.unite || 'unité') + ' ?', 'Appliquer')) { ecrire(db.collection('produits').doc(p.id).update({ prix: +d.pu, paliers: [], updatedAt: now() }), 'Prix mis à jour'); journaliser('prix', '« ' + p.nom + ' » : ' + fcfa(p.prix) + ' → ' + fcfa(+d.pu) + ' (calculateur)'); } },
   'prod-moi': d => { S.f.prodMoi = d.k; page(); },
-  'kb-move': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return; if (d.s === 'livrée' && peut('livraisons')) formLivraison(c); else passerEtape(c, d.s); },
+  'kb-move': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return;
+    if (c.accordPlancher === 'attente' || c.accordPlancher === 'refuse') return toast(c.accordPlancher === 'attente' ? 'En attente de l\'accord du PDG ou de l\'administrateur (prix sous le plancher).' : 'Prix refusé : l\'administrateur doit corriger la commande.', true); if (d.s === 'livrée' && peut('livraisons')) formLivraison(c); else passerEtape(c, d.s); },
   livrer: d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) formLivraison(c); },
   'livr-wa': d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) whatsapp(c, 'prete'); },
   'fac-t': d => { S.f.facT = d.k; page(); },
@@ -1604,7 +2034,7 @@ const ACT = {
   'nouvelle-depense': () => formDepense(),
   cloture: () => formCloture(),
   'imprimer-cloture': d => { const k = S.data.clotures.find(x => x.id === d.id); if (k) imprimer('cloture', k); },
-  'suppr-depense': async d => { const x = S.data.depenses.find(y => y.id === d.id); if (x && await confirmer('Supprimer la dépense « ' + x.libelle + ' » (' + fcfa(x.montant) + ') ?', 'Supprimer', true)) ecrire(db.collection('depenses').doc(x.id).delete(), 'Dépense supprimée'); },
+  'suppr-depense': d => { const x = S.data.depenses.find(y => y.id === d.id); if (x) supprimer({ libelle: 'la dépense « ' + x.libelle + ' » (' + fcfa(x.montant) + ')', items: [{ col: 'depenses', id: x.id }] }); },
   'caisse-p': d => { S.f.caisseP = d.k; page(); },
   'caisse-t': d => { S.f.caisseT = d.k; page(); },
   'export-menu': () => menuExport(),

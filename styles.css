@@ -312,6 +312,27 @@ details.recette>summary{cursor:pointer;font-weight:700;padding:10px 0}
   .tab-pile td:empty{display:none}
 }
 
+/* ---------- Espace PDG, associés, lecture seule ---------- */
+.pin-carte{max-width:420px;margin:20px auto}
+.pin-carte h2{display:flex;align-items:center;gap:10px}
+.pin-carte h2 svg{width:24px;height:24px;color:var(--orange-fonce)}
+.pin-carte input{font-size:22px;letter-spacing:.4em;text-align:center}
+.onglets{overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+.onglets .puce{flex-shrink:0}
+.droits{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.droit{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--bord);border-radius:11px;flex-wrap:wrap}
+.droit>span{font-weight:600;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--bord);border-radius:10px;overflow:hidden}
+.seg label{cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;padding:8px 12px;font-size:13px;font-weight:600;color:var(--gris);min-height:36px}
+.seg input:checked+span{background:var(--noir);color:#fff}
+.seg input:focus-visible+span{outline:2px solid var(--orange)}
+.bandeau-lecture{display:flex;align-items:center;gap:8px;background:var(--bleu-pale);color:#164f96;border-radius:11px;padding:10px 14px;margin-bottom:14px;font-size:14px;font-weight:600}
+.bandeau-lecture svg{width:18px;height:18px}
+body.lecture .entete .actions,body.lecture .kb-b,body.lecture .cpt-actions,body.lecture .modal-pied .btn-orange,body.lecture .modal-pied .btn-danger,body.lecture [data-act=calc-appliquer],body.lecture [data-act=achat],body.lecture [data-act=fac-avoir],body.lecture [data-act=fac-emettre],body.lecture [data-act=livrer]{display:none!important}
+.carte.clic:hover{border-color:var(--orange)}
+
 /* ---------- Tablettes et iPad ---------- */
 @media (min-width:901px) and (max-width:1200px){
   .sidebar{width:212px}
