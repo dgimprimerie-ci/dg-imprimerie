@@ -63,36 +63,35 @@ const P = {
 const I = n => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';
 
 /* ============ Logo ============ */
-const ETOILE = '0,-10 2.6,-3.6 9.5,-3.1 4.2,1.4 5.9,8.1 0,4.4 -5.9,8.1 -4.2,1.4 -9.5,-3.1 -2.6,-3.6';
-const RAYONS = '<g>' +
-  '<polygon fill="#E0821A" points="252,250 268,250 288,162 260,122 232,162" transform="rotate(-70 260 262)"/>' +
-  '<polygon fill="#E0821A" points="252,250 268,250 288,162 260,122 232,162" transform="rotate(70 260 262)"/>' +
-  '<polygon fill="#EE9620" points="252,250 268,250 290,140 260,92 230,140" transform="rotate(-48 260 262)"/>' +
-  '<polygon fill="#EE9620" points="252,250 268,250 290,140 260,92 230,140" transform="rotate(48 260 262)"/>' +
-  '<polygon fill="#F5A623" points="252,250 268,250 292,120 260,62 228,120" transform="rotate(-24 260 262)"/>' +
-  '<polygon fill="#F5A623" points="252,250 268,250 292,120 260,62 228,120" transform="rotate(24 260 262)"/>' +
-  '<polygon fill="#FFB627" points="252,250 268,250 292,120 260,62 228,120"/></g>';
+const LAMES = '<path transform="rotate(-56 627 820)" fill="url(#__G__)" d="M612,615 Q597,540 539,372 L627,260 L715,372 Q657,540 642,615 Z"/><path transform="rotate(56 627 820)" fill="url(#__G__)" d="M612,615 Q597,540 539,372 L627,260 L715,372 Q657,540 642,615 Z"/><path transform="rotate(-28 627 820)" fill="url(#__G__)" d="M612,615 Q597,470 539,302 L627,190 L715,302 Q657,470 642,615 Z"/><path transform="rotate(28 627 820)" fill="url(#__G__)" d="M612,615 Q597,470 539,302 L627,190 L715,302 Q657,470 642,615 Z"/><path transform="rotate(0 627 820)" fill="url(#__G__)" d="M612,615 Q597,395 539,227 L627,115 L715,227 Q657,395 642,615 Z"/>';
+const ETOILE = '166.0,842.0 173.4,861.8 194.5,862.7 178.0,875.9 183.6,896.3 166.0,884.6 148.4,896.3 154.0,875.9 137.5,862.7 158.6,861.8';
+let nGrad = 0;
+function eventail() {
+  const id = 'dgl' + (++nGrad);
+  return { defs: '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD60A"/><stop offset=".62" stop-color="#FF9A0A"/><stop offset="1" stop-color="#FF7A00"/></linearGradient></defs>', g: LAMES.replace(/__G__/g, id) };
+}
+const DG_TXT = '<text x="627" y="868" text-anchor="middle" font-family="Archivo Black, sans-serif" font-size="196" fill="#F7A21B" letter-spacing="-4">DG</text>';
 function logoSVG(fondNoir) {
-  const c = fondNoir ? '#FFFFFF' : '#111111', ab = fondNoir ? '#F5A623' : '#A35F00';
-  return '<svg viewBox="28 52 464 404" role="img" aria-label="DG Imprimerie Abidjan">' + RAYONS +
-    '<text x="260" y="318" text-anchor="middle" font-family="Archivo Black, sans-serif" font-size="104" fill="#F5A623" stroke="' + c + '" stroke-width="4" paint-order="stroke" letter-spacing="-2">DG</text>' +
-    '<text x="262" y="394" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="58" fill="' + c + '" letter-spacing="4">IMPRIMERIE</text>' +
-    '<rect x="62" y="437" width="52" height="2" fill="#F5A623"/><polygon points="' + ETOILE + '" fill="#F5A623" transform="translate(130 438)"/>' +
-    '<text x="268" y="446" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="500" font-size="20" fill="' + ab + '" letter-spacing="16">ABIDJAN</text>' +
-    '<polygon points="' + ETOILE + '" fill="#F5A623" transform="translate(390 438)"/><rect x="406" y="437" width="52" height="2" fill="#F5A623"/></svg>';
+  const t = fondNoir ? '#FFFFFF' : '#111111', ab = fondNoir ? '#F5A623' : '#A35F00', e = eventail();
+  return '<svg viewBox="100 100 1054 1104" role="img" aria-label="DG Imprimerie Abidjan">' + e.defs + e.g + DG_TXT +
+    '<polygon fill="#F5A623" points="' + ETOILE + '"/>' +
+    '<text x="627" y="1018" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="152" fill="' + t + '" textLength="972" lengthAdjust="spacingAndGlyphs">IMPRIMERIE</text>' +
+    '<rect x="136" y="1074" width="168" height="8" rx="4" fill="#F5A623"/><rect x="950" y="1074" width="168" height="8" rx="4" fill="#F5A623"/>' +
+    '<text x="627" y="1100" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="62" fill="' + ab + '" textLength="580" lengthAdjust="spacing">ABIDJAN</text>' +
+    '<g transform="translate(627 1150)"><path d="M-170,0 h76 l-10,20 h-76z" fill="#1EA0E6"/><path d="M-82,0 h76 l-10,20 h-76z" fill="#E5007E"/><path d="M6,0 h76 l-10,20 h-76z" fill="#FFD400"/><path d="M94,0 h76 l-10,20 h-76z" fill="' + t + '"/></g></svg>';
 }
 function marqueSVG() {
-  return '<svg class="marque" viewBox="0 0 720 150" role="img" aria-label="DG Imprimerie">' +
-    '<g transform="translate(-12 -28) scale(.5)">' + RAYONS +
-    '<text x="260" y="318" text-anchor="middle" font-family="Archivo Black, sans-serif" font-size="104" fill="#F5A623" stroke="#fff" stroke-width="4" paint-order="stroke" letter-spacing="-2">DG</text></g>' +
-    '<text x="248" y="108" font-family="Archivo, sans-serif" font-weight="800" font-size="62" fill="#fff" letter-spacing="3">IMPRIMERIE</text></svg>';
+  const e = eventail();
+  return '<svg class="marque" viewBox="0 0 720 150" role="img" aria-label="DG Imprimerie">' + e.defs +
+    '<g transform="translate(-20 -15) scale(.18)">' + e.g + DG_TXT + '</g>' +
+    '<text x="198" y="108" font-family="Archivo, sans-serif" font-weight="800" font-size="62" fill="#fff" letter-spacing="3">IMPRIMERIE</text></svg>';
 }
 
 /* ============ État ============ */
-const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'users'];
+const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], users: [] },
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], users: [] },
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7) },
   installPrompt: null
 };
@@ -281,7 +280,8 @@ function ecouter() {
   COLL.forEach(c => {
     if (c === 'users' && !estAdmin()) return;
     let q = db.collection(c);
-    if (['commandes', 'paiements', 'mouvements', 'depenses'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
+    if (c === 'clotures' && role() === 'operateur') return;
+    if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
     S.unsub.push(q.onSnapshot(snap => {
       S.data[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts)));
       rafraichir();
@@ -396,6 +396,7 @@ POST.commandes = c => { const q = $('#q-cmd', c); q.oninput = () => { S.f.cmdQ =
 function formCommande(existant, type, clientPre) {
   const c = existant || { type: type || 'commande', lignes: [{ designation: '', qte: 1, pu: 0 }], remise: 0, dateLivraison: '', notes: '', responsable: '' };
   const estDevis = c.type === 'devis';
+  const tech = c.technique || {};
   const cli = clientPre || (c.clientId && client(c.clientId)) || null;
   const respOpts = [{ v: '', l: '— Non attribué —' }].concat((S.data.users.length ? S.data.users.filter(u => u.actif) : [S.profil]).map(u => ({ v: u.nom, l: u.nom })));
   const corps = '<form id="f-cmd">' +
@@ -409,7 +410,13 @@ function formCommande(existant, type, clientPre) {
     '<div class="totaux" id="totaux"></div>' +
     (!existant && !estDevis ? '<div class="ligne-champs">' + champ('Acompte versé maintenant (F CFA)', input('acompte', '', 'inputmode="numeric" placeholder="0"')) + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div>' : '') +
     '<div class="ligne-champs">' + (estDevis ? '' : champ('Responsable du travail', select('responsable', respOpts, c.responsable || ''))) + '</div>' +
-    champ('Notes (format, papier, couleurs, finitions…)', '<textarea name="notes" placeholder="Ex. : A5 recto-verso, couché 135 g, pelliculage mat">' + esc(c.notes || '') + '</textarea>') + '</form>';
+    '<div class="champ" style="margin-bottom:6px"><label>Fiche technique (pour l\'atelier)</label></div>' +
+    '<div class="ligne-champs">' + champ('Format', input('t_format', tech.format, 'list="dl-format" placeholder="Ex. : A5, 9 x 5,5 cm"')) + champ('Papier / support', input('t_papier', tech.papier, 'list="dl-papier" placeholder="Ex. : couché 135 g"')) + '</div>' +
+    '<div class="ligne-champs">' + champ('Impression', select('t_impression', ['', 'Recto couleur', 'Recto-verso couleur', 'Recto noir & blanc', 'Recto-verso noir & blanc', 'Couleur + noir'], tech.impression || '')) + champ('Finitions', input('t_finitions', tech.finitions, 'list="dl-fin" placeholder="Ex. : pelliculage mat, coupe, agrafage"')) + '</div>' +
+    '<datalist id="dl-format"><option value="A3"><option value="A4"><option value="A5"><option value="A6"><option value="9 x 5,5 cm"><option value="Format sur mesure"></datalist>' +
+    '<datalist id="dl-papier"><option value="Papier 80 g"><option value="Couché 135 g"><option value="Couché 250 g"><option value="Carte 350 g"><option value="Bâche / vinyle"><option value="Autocollant"></datalist>' +
+    '<datalist id="dl-fin"><option value="Pelliculage mat"><option value="Pelliculage brillant"><option value="Coupe"><option value="Agrafage"><option value="Reliure spirale"><option value="Plastification"><option value="Œillets"></datalist>' +
+    champ('Notes (détails, couleurs, remarques du client…)', '<textarea name="notes" placeholder="Ex. : logo fourni par le client, couleurs du drapeau">' + esc(c.notes || '') + '</textarea>') + '</form>';
   modal({
     titre: existant ? 'Modifier ' + (c.numero || '') : estDevis ? 'Nouveau devis' : 'Nouvelle commande', large: true, corps,
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-save-cmd">' + I('ok') + 'Enregistrer</button>',
@@ -449,7 +456,7 @@ function formCommande(existant, type, clientPre) {
         if (cliObj) { clientId = cliObj.id; if (tel && tel !== cliObj.tel) batch.update(db.collection('clients').doc(clientId), { tel }); }
         else { const r = db.collection('clients').doc(); clientId = r.id; batch.set(r, { nom, tel, whatsapp: tel, entreprise: '', adresse: '', createdAt: now() }); }
         const rem = num(v(f, 'remise')), total = Math.max(0, totalLignes(ls) - rem);
-        const donnees = { clientId, clientNom: nom, clientTel: tel, lignes: ls, remise: rem, total, dateLivraison: v(f, 'dateLivraison'), notes: v(f, 'notes'), responsable: estDevis ? (c.responsable || '') : v(f, 'responsable'), updatedAt: now() };
+        const donnees = { clientId, clientNom: nom, clientTel: tel, lignes: ls, remise: rem, total, dateLivraison: v(f, 'dateLivraison'), notes: v(f, 'notes'), technique: { format: v(f, 't_format'), papier: v(f, 't_papier'), impression: v(f, 't_impression'), finitions: v(f, 't_finitions') }, responsable: estDevis ? (c.responsable || '') : v(f, 'responsable'), updatedAt: now() };
         if (existant) {
           batch.update(db.collection('commandes').doc(existant.id), donnees);
           ecrire(batch.commit()); fermer(); toast('Modifications enregistrées'); return;
@@ -482,10 +489,12 @@ function detailCommande(id) {
     (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td>' + (argent ? '<td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
     (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' +
       (!devis ? '<div>Payé : <b style="color:var(--vert)">' + fcfa(c.paye) + '</b> · Reste : <b style="color:' + (reste(c) ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' : '') +
+    (texteTech(c) ? '<div class="info" style="background:#F4F2EE;color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
     (c.notes ? '<div class="info" style="background:#F4F2EE;color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + '</div></div><div style="display:flex;gap:4px"><button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' + (estAdmin() ? '<button class="btn-icone" data-suppr-pay="' + p.id + '" aria-label="Supprimer ce paiement" title="Supprimer">' + I('supprimer') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') : '');
   const pied = [];
   if (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée')) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
+  if (!devis && c.statut !== 'annulée') pied.push('<button class="btn btn-clair btn-petit" data-a="atelier">' + I('commandes') + 'Fiche atelier</button>');
   if (argent) pied.push('<button class="btn btn-clair btn-petit" data-a="imprimer">' + I('imprimer') + (devis ? 'Imprimer le devis' : 'Facture') + '</button>');
   if (c.clientTel) pied.push('<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'WhatsApp</button>');
   if (devis && argent && c.statut !== 'refusé') pied.push('<button class="btn btn-clair btn-petit" data-a="refuser">Refusé</button><button class="btn btn-orange btn-petit" data-a="convertir">' + I('ok') + 'Accepté → Commande</button>');
@@ -518,6 +527,7 @@ function detailCommande(id) {
         const act = a.dataset.a;
         if (act === 'modifier') { fermer(); formCommande(c); }
         else if (act === 'imprimer') imprimer(devis ? 'devis' : 'facture', c);
+        else if (act === 'atelier') imprimer('atelier', c);
         else if (act === 'wa') whatsapp(c);
         else if (act === 'encaisser') { fermer(); formPaiement(c); }
         else if (act === 'refuser') { ecrire(db.collection('commandes').doc(id).update({ statut: 'refusé', updatedAt: now() })); fermer(); toast('Devis marqué refusé'); }
@@ -728,11 +738,13 @@ PAGES.caisse = function () {
   const parMode = {}; pay.forEach(p => { parMode[p.mode] = (parMode[p.mode] || 0) + num(p.montant); });
   const tab = S.f.caisseT;
   const liste = tab === 'entrees' ? pay : dep;
-  return entete('Caisse & dépenses', 'Encaissements et sorties d\'argent', btn('Nouvelle dépense', 'nouvelle-depense', 'btn-orange', 'plus')) +
+  const clo = S.data.clotures.slice(0, 7);
+  return entete('Caisse & dépenses', 'Encaissements et sorties d\'argent', btn('Clôture du jour', 'cloture', 'btn-noir', 'ok') + btn('Nouvelle dépense', 'nouvelle-depense', 'btn-orange', 'plus')) +
     '<div class="puces" style="margin-bottom:14px">' + [['jour', 'Aujourd\'hui'], ['semaine', '7 derniers jours'], ['mois', 'Ce mois'], ['tout', 'Tout']].map(x => '<button class="puce' + (S.f.caisseP === x[0] ? ' actif' : '') + '" data-act="caisse-p" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
     '<div class="grille g3" style="margin-bottom:16px">' + stat('Entrées', fcfa(ent), pay.length + ' paiement(s)', 'entree', ['#E5F5EC', '#176b3b']) + stat('Sorties (dépenses)', fcfa(sor), dep.length + ' dépense(s)', 'sortieStock', ['#FDECEC', '#a11f1f']) +
     stat('Solde', '<span style="color:' + (ent - sor >= 0 ? 'var(--vert)' : 'var(--rouge)') + '">' + fcfa(ent - sor) + '</span>', 'entrées − sorties', 'caisse', ['#FFF4E0', '#8a4f00']) + '</div>' +
     (Object.keys(parMode).length ? '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Par mode de paiement</h2><div class="puces">' + Object.keys(parMode).sort((a, b) => parMode[b] - parMode[a]).map(m => '<span class="badge b-gris" style="font-size:13px;padding:7px 12px">' + esc(m) + ' : ' + fcfa(parMode[m]) + '</span>').join('') + '</div></div>' : '') +
+    (clo.length ? '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Dernières clôtures de caisse</h2>' + clo.map(k => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + dfmt(new Date(k.jour + 'T00:00')) + '</b> <span class="muet">· par ' + esc(k.par) + '</span><div class="muet">Encaissé ' + fcfa(k.totalEntrees) + ' · dépensé ' + fcfa(k.totalDepenses) + (k.note ? ' · ' + esc(k.note) : '') + '</div></div><div style="display:flex;gap:6px;align-items:center">' + badge(k.ecart === 0 ? 'Juste' : 'Écart ' + (k.ecart > 0 ? '+' : '') + fcfa(k.ecart), k.ecart === 0 ? 'b-vert' : 'b-rouge') + '<button class="btn-icone" data-act="imprimer-cloture" data-id="' + k.id + '" aria-label="Imprimer la clôture">' + I('imprimer') + '</button></div></div>').join('') + '</div>' : '') +
     '<div class="puces" style="margin-bottom:12px"><button class="puce' + (tab === 'entrees' ? ' actif' : '') + '" data-act="caisse-t" data-k="entrees">Encaissements</button><button class="puce' + (tab === 'sorties' ? ' actif' : '') + '" data-act="caisse-t" data-k="sorties">Dépenses</button></div>' +
     (liste.length ? '<div class="carte tableau-wrap"><table class="tab"><thead><tr><th>Date</th><th>' + (tab === 'entrees' ? 'Client / commande' : 'Libellé') + '</th><th>' + (tab === 'entrees' ? 'Mode' : 'Catégorie') + '</th><th class="num">Montant</th><th></th></tr></thead><tbody>' +
       liste.map(p => '<tr><td class="muet" style="white-space:nowrap">' + dhfmt(toDate(p.date)) + '</td><td>' + (tab === 'entrees' ? '<b>' + esc(p.clientNom) + '</b><div class="muet">' + esc(p.numero) + ' · ' + esc(p.note || '') + '</div>' : '<b>' + esc(p.libelle) + '</b><div class="muet">' + esc(p.par || '') + '</div>') + '</td><td>' + esc(tab === 'entrees' ? p.mode : p.categorie) + '</td><td class="num fort" style="color:' + (tab === 'entrees' ? 'var(--vert)' : 'var(--rouge)') + '">' + (tab === 'entrees' ? '+' : '−') + fcfa(p.montant) + '</td>' +
@@ -876,6 +888,8 @@ PAGES.plus = function () {
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
+  if (type === 'atelier') return imprimerAtelier(c);
+  if (type === 'cloture') return imprimerCloture(c);
   const titre = type === 'devis' ? 'DEVIS' : type === 'recu' ? 'REÇU DE PAIEMENT' : 'FACTURE';
   const tete = '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>' + esc(e.rccm) : '') + '</div></div>';
   const ref = type === 'recu' ? 'Reçu n° R-' + String(p.id || '').slice(0, 6).toUpperCase() : 'N° ' + esc(c.numero);
@@ -889,12 +903,73 @@ function imprimer(type, c, p) {
     corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
       '<div class="tot"><div><span>Sous-total</span><span>' + fcfa(totalLignes(c.lignes)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
       (type === 'facture' ? '<div><span>Déjà payé</span><span>' + fcfa(c.paye) + '</span></div><div><b>Reste à payer</b><b>' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' +
-      (c.notes ? '<p style="margin-top:18px"><b>Détails :</b> ' + esc(c.notes) + '</p>' : '') +
+      (texteTech(c) ? '<p style="margin-top:18px"><b>Caractéristiques :</b> ' + esc(texteTech(c)) + '</p>' : '') +
+      (c.notes ? '<p style="margin-top:' + (texteTech(c) ? '6' : '18') + 'px"><b>Détails :</b> ' + esc(c.notes) + '</p>' : '') +
       (type === 'devis' ? '<p style="margin-top:18px">' + (c.dateLivraison ? 'Devis valable jusqu\'au ' + dfmt(new Date(c.dateLivraison + 'T00:00')) + '. ' : 'Devis valable 30 jours. ') + 'Bon pour accord (date, signature et mention « lu et approuvé ») :</p>' : '') +
       '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(e.nom) + '</div></div>';
   }
   $('#print-root').innerHTML = '<div class="doc">' + tete + corps + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   setTimeout(() => window.print(), 150);
+}
+function texteTech(c) { const t = c.technique || {}; return [t.format, t.papier, t.impression, t.finitions].filter(Boolean).join(' · '); }
+const enteteDoc = () => { const e = ent(); return '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + '</div></div>'; };
+function imprimerAtelier(c) {
+  const t = c.technique || {}, case_ = '<span style="display:inline-block;width:13px;height:13px;border:1.5px solid #111;border-radius:3px;vertical-align:-2px;margin-right:6px"></span>';
+  const ligneT = (l, v) => '<tr><td style="width:34%;color:#555">' + l + '</td><td><b>' + (v ? esc(v) : '') + '</b></td></tr>';
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() +
+    '<div class="doc-titre"><div><h1>FICHE DE TRAVAIL</h1><div style="font-size:15pt;font-weight:800">' + esc(c.numero) + '</div><div>Reçue le ' + dfmt(toDate(c.createdAt) || new Date()) + '</div></div>' +
+    '<div style="text-align:right;border:2px solid #F5A623;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">À LIVRER LE</div><b style="font-size:16pt">' + (c.dateLivraison ? dfmt(new Date(c.dateLivraison + 'T00:00')) : '—') + '</b><div style="margin-top:4px">Responsable : <b>' + esc(c.responsable || '—') + '</b></div></div></div>' +
+    '<p style="margin:0 0 4px">Client : <b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? ' · ' + esc(c.clientTel) : '') + '</p>' +
+    '<table><thead><tr><th>Travail à réaliser</th><th class="num">Quantité</th><th class="num">Fait</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td style="font-size:13pt">' + esc(l.designation) + '</td><td class="num" style="font-size:14pt;font-weight:800">' + num(l.qte) + '</td><td class="num">' + case_ + '</td></tr>').join('') + '</tbody></table>' +
+    '<h3 style="margin:18px 0 6px">Caractéristiques techniques</h3><table><tbody>' + ligneT('Format', t.format) + ligneT('Papier / support', t.papier) + ligneT('Impression', t.impression) + ligneT('Finitions', t.finitions) + '</tbody></table>' +
+    '<h3 style="margin:18px 0 6px">Consignes</h3><div style="border:1px solid #ccc;border-radius:8px;min-height:70px;padding:10px">' + esc(c.notes || '') + '</div>' +
+    '<h3 style="margin:18px 0 8px">Suivi</h3><div style="display:flex;flex-wrap:wrap;gap:10px 22px">' + ETAPES.slice(1).map(x => '<span>' + case_ + esc(x) + '</span>').join('') + '</div>' +
+    '<div class="doc-sign"><div>BAT validé par le client :<br><br>Date et signature</div><div>Contrôle qualité :<br><br>Visa</div></div></div>';
+  setTimeout(() => window.print(), 150);
+}
+function imprimerCloture(k) {
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>CLÔTURE DE CAISSE</h1><div>Journée du ' + dfmt(new Date(k.jour + 'T00:00')) + '</div><div>Clôturée par ' + esc(k.par) + '</div></div></div>' +
+    '<table><thead><tr><th>Mode de paiement</th><th class="num">Encaissé</th><th class="num">Dépensé</th></tr></thead><tbody>' + Object.keys(k.modes || {}).map(m => '<tr><td>' + esc(m) + '</td><td class="num">' + fcfa(k.modes[m].e) + '</td><td class="num">' + fcfa(k.modes[m].s) + '</td></tr>').join('') +
+    '<tr><td><b>Total</b></td><td class="num"><b>' + fcfa(k.totalEntrees) + '</b></td><td class="num"><b>' + fcfa(k.totalDepenses) + '</b></td></tr></tbody></table>' +
+    '<div class="tot"><div><span>Fond de caisse (matin)</span><span>' + fcfa(k.fond) + '</span></div><div><span>Espèces attendues</span><span>' + fcfa(k.attendu) + '</span></div><div><span>Espèces comptées</span><span>' + fcfa(k.compte) + '</span></div><div class="g"><span>ÉCART</span><span>' + (k.ecart > 0 ? '+' : '') + fcfa(k.ecart) + '</span></div></div>' +
+    (k.note ? '<p style="margin-top:16px"><b>Observation :</b> ' + esc(k.note) + '</p>' : '') + '<div class="doc-sign"><div>Le caissier</div><div>Le gérant</div></div></div>';
+  setTimeout(() => window.print(), 150);
+}
+function formCloture() {
+  const jour = isoJour(new Date()), d0 = debutJour(new Date());
+  const pay = S.data.paiements.filter(p => toDate(p.date) >= d0), dep = S.data.depenses.filter(p => toDate(p.date) >= d0);
+  const modes = {};
+  pay.forEach(p => { const m = p.mode || 'Espèces'; modes[m] = modes[m] || { e: 0, s: 0 }; modes[m].e += num(p.montant); });
+  dep.forEach(p => { const m = p.mode || 'Espèces'; modes[m] = modes[m] || { e: 0, s: 0 }; modes[m].s += num(p.montant); });
+  const tE = pay.reduce((s, p) => s + num(p.montant), 0), tS = dep.reduce((s, p) => s + num(p.montant), 0);
+  const esp = modes['Espèces'] || { e: 0, s: 0 };
+  const deja = S.data.clotures.find(x => x.id === jour);
+  const precedente = S.data.clotures.find(x => x.id < jour);
+  modal({
+    titre: 'Clôture de caisse · ' + dfmt(d0),
+    corps: (deja ? '<div class="info">La caisse de ce jour a déjà été clôturée par ' + esc(deja.par) + '. Une nouvelle clôture remplacera la précédente.</div>' : '') +
+      '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px;margin-bottom:14px"><table class="tab"><thead><tr><th>Mode</th><th class="num">Encaissé</th><th class="num">Dépensé</th></tr></thead><tbody>' +
+      (Object.keys(modes).length ? Object.keys(modes).map(m => '<tr><td>' + esc(m) + '</td><td class="num">' + fcfa(modes[m].e) + '</td><td class="num">' + fcfa(modes[m].s) + '</td></tr>').join('') : '<tr><td colspan="3" class="muet">Aucun mouvement aujourd\'hui.</td></tr>') +
+      '<tr><td class="fort">Total</td><td class="num fort">' + fcfa(tE) + '</td><td class="num fort">' + fcfa(tS) + '</td></tr></tbody></table></div><form id="f-clo">' +
+      '<div class="ligne-champs">' + champ('Fond de caisse du matin (espèces)', input('fond', deja ? deja.fond : (precedente ? precedente.compte : 0), 'inputmode="numeric"')) + champ('Espèces comptées dans la caisse', input('compte', deja ? deja.compte : '', 'inputmode="numeric" required placeholder="Comptez les billets et pièces"')) + '</div>' +
+      '<div class="totaux" id="clo-res"></div>' + champ('Observation (facultatif)', input('note', deja ? deja.note : '', 'placeholder="Ex. : écart expliqué par…"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-clo">' + I('ok') + 'Clôturer la caisse</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-clo', el);
+      const calc = () => { const fond = num(v(f, 'fond')), att = fond + esp.e - esp.s, cpt = v(f, 'compte'), ec = num(cpt) - att;
+        $('#clo-res', el).innerHTML = '<div>Espèces attendues : <b>' + fcfa(att) + '</b> <span class="muet">(fond + espèces encaissées − dépenses en espèces)</span></div>' + (cpt !== '' ? '<div class="grand" style="color:' + (ec === 0 ? 'var(--vert)' : 'var(--rouge)') + '">Écart : ' + (ec > 0 ? '+' : '') + fcfa(ec) + (ec === 0 ? ' ✓' : ec > 0 ? ' (excédent)' : ' (manquant)') + '</div>' : '');
+        return { fond, att, cpt: num(cpt), ec }; };
+      f.addEventListener('input', calc); calc();
+      $('#b-clo', el).onclick = async () => {
+        if (v(f, 'compte') === '') return toast('Indiquez les espèces comptées.', true);
+        const r = calc();
+        if (r.ec !== 0 && !v(f, 'note') && !await confirmer('Il y a un écart de ' + fcfa(r.ec) + '. Clôturer quand même sans observation ?', 'Clôturer')) return;
+        const k = { jour, modes, totalEntrees: tE, totalDepenses: tS, fond: r.fond, attendu: r.att, compte: r.cpt, ecart: r.ec, note: v(f, 'note'), par: S.profil.nom, createdAt: now() };
+        ecrire(db.collection('clotures').doc(jour).set(k)); fermer(); toast('Caisse clôturée');
+        if (await confirmer('Imprimer le rapport de clôture ?', 'Imprimer')) imprimer('cloture', k);
+      };
+    }
+  });
 }
 function whatsapp(c, motif) {
   const tel = telWa(c.clientTel); if (!tel) return toast('Pas de numéro pour ce client.', true);
@@ -925,6 +1000,8 @@ const ACT = {
   'modifier-article': d => formArticle(S.data.stock.find(a => a.id === d.id)),
   mvt: d => { const a = S.data.stock.find(x => x.id === d.id); if (a) formMouvement(a, d.t); },
   'nouvelle-depense': () => formDepense(),
+  cloture: () => formCloture(),
+  'imprimer-cloture': d => { const k = S.data.clotures.find(x => x.id === d.id); if (k) imprimer('cloture', k); },
   'suppr-depense': async d => { const x = S.data.depenses.find(y => y.id === d.id); if (x && await confirmer('Supprimer la dépense « ' + x.libelle + ' » (' + fcfa(x.montant) + ') ?', 'Supprimer', true)) ecrire(db.collection('depenses').doc(x.id).delete(), 'Dépense supprimée'); },
   'caisse-p': d => { S.f.caisseP = d.k; page(); },
   'caisse-t': d => { S.f.caisseT = d.k; page(); },
