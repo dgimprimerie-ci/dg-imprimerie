@@ -439,3 +439,14 @@ body.lecture .entete .actions,body.lecture .kb-b,body.lecture .cpt-actions,body.
 .doc .tot .g{font-size:14pt;font-weight:800;border-top:2px solid #111;padding-top:8px}
 .doc-pied{margin-top:36px;font-size:9.5pt;color:#555;border-top:1px solid #ddd;padding-top:10px;text-align:center}
 .doc-sign{display:flex;justify-content:space-between;margin-top:40px;font-size:10.5pt}
+/* Aide contextuelle « ? » */
+.aide-q{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;padding:0;border-radius:50%;border:1.5px solid var(--orange-fonce);background:#fff;color:var(--orange-fonce);font:700 11px/1 inherit;font-family:inherit;cursor:pointer;vertical-align:1px;flex:none;text-transform:none;letter-spacing:0;position:relative}
+.aide-q::after{content:"";position:absolute;inset:-9px}
+.aide-q:hover,.aide-q:focus-visible{background:var(--orange-fonce);color:#fff;outline:none}
+h1 .aide-q{width:22px;height:22px;font-size:13px;vertical-align:4px}
+th .aide-q{width:16px;height:16px;font-size:10px;margin-left:4px}
+.modal-aide{line-height:1.6;font-size:15px}
+.modal-aide p{margin:0 0 10px}.modal-aide ul,.modal-aide ol{margin:0 0 10px;padding-left:20px}.modal-aide li{margin-bottom:4px}
+.modal-aide .ex{background:#FFF4E0;border-left:3px solid var(--orange-fonce);padding:8px 12px;border-radius:6px}
+body.lecture .aide-q{pointer-events:auto}
+@media print{.aide-q{display:none!important}}

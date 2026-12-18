@@ -904,7 +904,8 @@ PAGES.parametres = function () {
     champ('RCCM / N° contribuable', input('rccm', e.rccm, a ? '' : 'disabled')) + champ('Message en bas des documents', input('pied', e.pied, a ? '' : 'disabled')) +
     (a ? '<button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button>' : '') + '</form></div>' +
     '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Mon compte</h2><div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="avatar" style="width:46px;height:46px;font-size:17px">' + esc(initiales(S.profil.nom)) + '</div><div><div class="fort">' + esc(S.profil.nom) + '</div><div class="muet">' + esc(S.profil.email || S.user.email) + ' · ' + esc(ROLES[S.profil.role]) + '</div></div></div>' +
-    '<div class="actions">' + btn('Changer mon mot de passe', 'reset-mdp', 'btn-clair') + btn('Se déconnecter', 'deconnexion', 'btn-noir', 'sortie') + '</div></div>' +
+    '<div class="actions">' + btn('Changer mon mot de passe', 'reset-mdp', 'btn-clair') + btn('Se déconnecter', 'deconnexion', 'btn-noir', 'sortie') + '</div>' +
+    '<label class="check" style="margin-top:14px"><input type="checkbox" data-aide-bascule' + (aideActive() ? ' checked' : '') + '> Afficher les points d\'aide « ? » à côté des mentions</label></div>' +
     '<div class="carte carte-pad"><h2>Installer l\'application</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Sur PC (Chrome ou Edge) : icône d\'installation dans la barre d\'adresse. Sur Android : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ».</p>' +
     (S.installPrompt ? btn('Installer maintenant', 'installer', 'btn-orange', 'installer') : '') + '</div>' +
     (a ? '<div class="carte carte-pad"><h2>Calcul des prix</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Main-d\'œuvre ' + fcfa(tarif().tauxHoraire) + ' / h · frais généraux ' + fq(tarif().fraisPct) + ' % · marge ' + fq(tarif().margePct) + ' % · gâche ' + fq(tarif().gachePct) + ' % · arrondi ' + fcfa(tarif().arrondi) + '</p>' + btn('Modifier les paramètres de calcul', 'tarif', 'btn-clair', 'calcul') + '</div>' : '') +
@@ -3127,6 +3128,286 @@ function dossierComptable(d0, d1, lib) {
   journaliser('facture', 'Export du dossier comptable ' + lib);
 }
 
+/* ============ Aide contextuelle « ? » ============ */
+/* Chaque entrée : [libellés (début du texte affiché), titre, explication HTML, contexte facultatif (expression sur le titre de la fenêtre ou la page)] */
+const AIDE = [
+  /* ---------- Paramètres de calcul des prix ---------- */
+  [['Coût de la main-d\'œuvre'], 'Coût de la main-d\'œuvre', '<p>C\'est ce que vous coûte <b>une heure de travail</b> d\'un employé à l\'atelier (salaire et charges divisés par les heures travaillées).</p><p>L\'application le multiplie par le temps passé sur chaque travail (temps par exemplaire, temps fixe, finitions).</p><p class="ex">Exemple : un employé payé 120 000 F par mois pour environ 180 heures coûte à peu près 700 F de l\'heure. Si vous voulez compter aussi votre propre travail, mettez 1 500 F.</p>'],
+  [['Frais généraux'], 'Frais généraux (%)', '<p>Ce sont les dépenses qu\'on ne peut pas attribuer à un travail précis : <b>électricité, loyer, entretien et usure des machines, internet</b>.</p><p>Ce pourcentage est ajouté au coût des matières et de la main-d\'œuvre pour obtenir le vrai <b>coût de revient</b>.</p><p class="ex">Exemple : 10 % signifie qu\'un travail qui consomme 1 000 F de papier, d\'encre et de temps coûte en réalité 1 100 F.</p><p>Conseil : 10 à 15 % pour une petite imprimerie.</p>'],
+  [['Marge générale'], 'Marge générale (%)', '<p>C\'est votre <b>bénéfice</b>, ajouté au coût de revient pour obtenir le <b>prix conseillé</b>.</p><p class="ex">Exemple : coût de revient 1 000 F, marge 35 % → prix conseillé 1 350 F (arrondi).</p><p>Elle s\'applique à tous les services, sauf ceux qui ont leur propre « marge spécifique » dans leur recette.</p><p>Conseil : 30 à 50 % pour l\'impression courante. Une marge trop basse ne couvre pas les imprévus (panne, papier gâché, impayés).</p>'],
+  [['Marge minimale', 'Prix plancher'], 'Marge minimale (prix plancher)', '<p>C\'est la <b>limite en dessous de laquelle personne ne peut vendre</b> sans votre accord.</p><p>Prix plancher = coût de revient + cette marge minimale.</p><p>Si un caissier accorde une remise qui fait passer le prix sous ce plancher, l\'application le signale et envoie une <b>demande d\'accord</b> dans votre Espace PDG. La commande attend votre décision.</p><p class="ex">Exemple : coût 1 000 F, marge minimale 10 % → personne ne peut vendre à moins de 1 100 F sans votre accord.</p>'],
+  [['Gâche de papier'], 'Gâche de papier (%)', '<p>La <b>gâche</b>, ce sont les feuilles perdues : essais de réglage, bourrages, impressions ratées.</p><p>L\'application ajoute ce pourcentage de feuilles au calcul du papier et de l\'encre, pour que ces pertes soient payées par le client et non par vous.</p><p class="ex">Exemple : 3 % sur 500 feuilles → 515 feuilles comptées. Pour une seule photocopie, rien n\'est ajouté.</p>'],
+  [['Majoration urgence'], 'Majoration urgence (%)', '<p>Supplément appliqué quand le client coche <b>« Urgent »</b> au comptoir (travail à livrer le jour même ou à faire passer avant les autres).</p><p class="ex">Exemple : 25 % → un travail de 10 000 F devient 12 500 F en urgence.</p>'],
+  [['Arrondi des prix'], 'Arrondi des prix', '<p>Les prix calculés tombent rarement juste (ex. 1 337 F). L\'application les <b>arrondit vers le haut</b> pour faciliter la monnaie.</p><p>Pour les petits montants (une photocopie, une page), elle arrondit plus finement (au 5 F ou au 25 F) pour ne pas gonfler les petits prix.</p><p class="ex">Exemple : arrondi au 50 F → 1 337 F devient 1 350 F.</p>'],
+  [['Acompte conseillé'], 'Acompte conseillé (%)', '<p>La part du prix que vous demandez au client <b>avant de commencer</b> le travail. L\'application la propose automatiquement au comptoir.</p><p class="ex">Exemple : 50 % sur une commande de 40 000 F → l\'application suggère un acompte de 20 000 F.</p><p>Conseil : exigez toujours un acompte pour les gros travaux et les travaux personnalisés (le client ne peut pas les refuser après impression).</p>'],
+
+  /* ---------- Fiche d'un service (recette) ---------- */
+  [['Nom du service'], 'Nom du service', '<p>Le nom tel que le caissier le verra au comptoir et tel qu\'il apparaîtra sur le devis et la facture.</p><p class="ex">Exemple : « Bulletin scolaire A4 », « Carte de visite », « Reliure spirale ».</p>'],
+  [['Famille'], 'Famille', '<p>Le rayon où le service est rangé au comptoir et dans le catalogue. Il sert aussi aux statistiques (quelles familles rapportent le plus).</p><p class="ex">Exemple : Cartes, Documents scolaires, Mémoires et rapports.</p>', /service|catalogue/],
+  [['Unité de vente'], 'Unité de vente', '<p>Ce que le client achète et ce que vous comptez sur la facture.</p><p class="ex">Exemple : « page » pour la photocopie, « exemplaire » pour un mémoire, « carte » pour une carte de visite, « boîte de 100 ».</p><p>Si l\'unité est « page » et que le nombre de pages est variable, le prix public est compté par page.</p>'],
+  [['Prix public par unité'], 'Prix public par unité', '<p>Le prix que <b>vous</b> décidez d\'afficher au client, par unité.</p><p><b>Laissez vide</b> pour que l\'application utilise le <b>prix conseillé</b> calculé à partir de la recette (coût + marge). C\'est recommandé tant que vous n\'avez pas de prix habituel.</p><p>Si vous le remplissez, le comptoir utilisera ce prix, et le calculateur vous montrera si votre marge reste bonne.</p><p class="ex">Exemple : vous vendez la photocopie 25 F partout en ville → mettez 25.</p>'],
+  [['Prix couleur par unité'], 'Prix couleur par unité', '<p>Le prix public quand le client choisit la <b>couleur</b>, si ce service existe en noir et blanc et en couleur.</p><p>Laissez vide pour que l\'application calcule le prix couleur à partir du coût de l\'encre couleur.</p><p class="ex">Exemple : photocopie 25 F en noir et blanc, 150 F en couleur.</p>'],
+  [['Visible au comptoir'], 'Visible au comptoir', '<p><b>Oui</b> : le service apparaît au comptoir et peut être vendu.</p><p><b>Non</b> : il est masqué mais pas supprimé (son historique de ventes est conservé). Utile pour un service que vous ne proposez plus, ou un ancien produit remplacé.</p>'],
+  [['Tarif dégressif'], 'Tarif dégressif', '<p>Un prix plus bas quand le client commande en <b>grande quantité</b>. Facultatif.</p><p class="ex">Exemple : 25 F la page jusqu\'à 99 ; à partir de 100 pages : 20 F ; à partir de 1 000 : 15 F.</p><p>Remplissez la quantité minimum à gauche et le prix unitaire à droite. Le comptoir choisit tout seul le bon palier.</p>'],
+  [['Recette et calcul du coût de revient'], 'La recette d\'un service', '<p>La <b>recette</b> décrit ce qu\'il faut pour fabriquer <b>un exemplaire</b> : quel papier, quelle encre, quels consommables (pochette, spirale…), combien de minutes de travail.</p><p>Grâce à elle, l\'application :</p><ul><li>calcule le <b>coût de revient</b> exact et le <b>prix conseillé</b> ;</li><li><b>retire automatiquement du stock</b> ce qui est consommé à chaque commande ;</li><li>vous prévient si un prix est vendu à perte.</li></ul><p>Les services DG installés ont déjà leur recette. Vous ne les modifiez que si votre façon de travailler est différente.</p>'],
+  [['Format fini'], 'Format fini', '<p>Le format du document une fois terminé (après coupe). Il s\'affiche sur la fiche technique pour l\'atelier.</p><p class="ex">Exemple : A4, A5, 85 × 55 mm pour une carte de visite.</p>'],
+  [['Exemplaires par feuille'], 'Exemplaires par feuille (poses)', '<p>Combien d\'exemplaires on imprime <b>sur une seule feuille</b> avant de couper.</p><p class="ex">Exemple : 10 cartes de visite tiennent sur une feuille A4 → mettez 10. Une feuille donne alors 10 cartes : le papier et l\'encre sont divisés par 10.</p><p>Pour un document A4 imprimé sur du A4 : 1.</p>'],
+  [['Coefficient page'], 'Coefficient page', '<p>Sert à compter l\'encre quand on imprime sur un format plus grand que l\'A4.</p><p><b>1</b> = une page A4. <b>2</b> = une page A3 (deux fois plus grande, donc deux fois plus d\'encre).</p><p>Laissez 1 dans presque tous les cas.</p>'],
+  [['Marge spécifique'], 'Marge spécifique', '<p>Une marge propre à ce service, si elle doit être différente de la marge générale.</p><p><b>Vide</b> = la marge générale s\'applique.</p><p class="ex">Exemple : vous acceptez une petite marge sur la photocopie (15 %) mais une grosse sur les cartes de visite personnalisées (60 %).</p>'],
+  [['Nombre de pages variable'], 'Nombre de pages variable', '<p>Cochez si le client indique un <b>nombre de pages</b> à chaque commande (mémoire, rapport, livre, photocopie d\'un document).</p><p>Le comptoir demandera alors « combien de pages ? » en plus de la quantité.</p>'],
+  [['Recto-verso possible'], 'Recto-verso possible', '<p>Cochez si ce service peut être imprimé des deux côtés de la feuille. Le comptoir proposera l\'option, et le calcul utilisera deux fois moins de papier (mais autant d\'encre).</p>'],
+  [['Couleur par défaut'], 'Couleur par défaut', '<p>Cochez si ce service est presque toujours imprimé en couleur (cartes, affiches). Le comptoir proposera la couleur d\'office ; le caissier peut toujours changer.</p>'],
+  [['Papiers possibles'], 'Papiers possibles', '<p>Les papiers que le client peut choisir pour ce service. Le premier coché est proposé par défaut.</p><p>Chaque papier vient de <b>Stock et achats</b> avec son prix à la feuille : c\'est ce prix qui entre dans le coût de revient.</p><p class="ex">Exemple : pour une carte de visite, cochez « Bristol 250 g » et « Papier couché 300 g ».</p>'],
+  [['Impression noir et blanc'], 'Impression noir et blanc', '<p>L\'article de stock qui représente <b>l\'encre ou le toner noir</b>, compté à la page.</p><p>Son prix par page vient de vos achats (prix de la cartouche ÷ nombre de pages qu\'elle imprime).</p>'],
+  [['Impression couleur'], 'Impression couleur', '<p>L\'article de stock qui représente <b>l\'encre ou les toners couleur</b>, compté à la page.</p><p>Laissez « Aucun » si ce service n\'est jamais en couleur.</p>'],
+  [['Consommables par exemplaire'], 'Consommables par exemplaire', '<p>Tout ce qui est utilisé pour <b>un exemplaire</b>, en dehors du papier et de l\'encre.</p><p class="ex">Exemple pour un mémoire relié : 1 spirale, 2 couvertures transparentes, 1 dos cartonné.</p><p>Ces quantités sont retirées du stock à chaque commande.</p>'],
+  [['Finitions proposées au comptoir'], 'Finitions proposées', '<p>Les options que le client peut ajouter : plastification, reliure, coupe, pelliculage…</p><p>Pour chaque finition : son nom, l\'article de stock consommé (s\'il y en a), la quantité et les minutes de travail <b>par exemplaire</b>.</p><p>Le comptoir affiche une case à cocher pour chacune, et le prix s\'ajuste tout seul.</p>'],
+  [['Temps de travail par exemplaire'], 'Temps de travail par exemplaire', '<p>Les minutes nécessaires pour fabriquer <b>un</b> exemplaire (impression, assemblage, découpe…).</p><p>Multiplié par la quantité puis par le coût de l\'heure de main-d\'œuvre.</p><p class="ex">Exemple : relier un mémoire prend 5 minutes → mettez 5.</p>'],
+  [['Temps fixe par commande'], 'Temps fixe par commande', '<p>Le temps passé <b>une seule fois</b> par commande, quelle que soit la quantité : réglage de la machine, mise en page, préparation du fichier.</p><p class="ex">Exemple : 15 minutes de mise en page pour des cartes de visite, qu\'on en imprime 100 ou 1 000.</p>'],
+  [['Détail du coût de revient'], 'Détail du coût de revient', '<p>Le calcul ligne par ligne : papier, encre, consommables, main-d\'œuvre, puis frais généraux. La somme donne le <b>coût de revient</b>, c\'est-à-dire ce que le travail vous coûte réellement.</p>'],
+
+  /* ---------- Stock et achats ---------- */
+  [['Nom de l\'article'], 'Nom de l\'article', '<p>Le nom du consommable tel que vous l\'achetez. Soyez précis pour ne pas confondre.</p><p class="ex">Exemple : « Papier A4 80 g », « Toner noir HP 26A », « Spirale 10 mm ».</p>'],
+  [['Catégorie'], 'Catégorie', '<p>Le type d\'article. Il sert à classer le stock et à ranger la dépense dans la bonne catégorie quand vous payez un achat.</p>', /article/],
+  [['Catégorie'], 'Catégorie de dépense', '<p>Le type de dépense. Il permet de voir où part l\'argent (rapports, finances, dossier comptable).</p><p class="ex">Exemple : Électricité, Loyer, Salaires, Transport.</p><p>Choisissez « Droits d\'auteur » pour les sommes versées aux auteurs.</p>', /depense/],
+  [['Unité de consommation'], 'Unité de consommation', '<p>L\'unité dans laquelle l\'article est <b>utilisé</b> (pas acheté).</p><p class="ex">Exemples : le papier s\'achète en rame mais s\'utilise à la <b>feuille</b>. Le toner s\'achète en cartouche mais s\'utilise à la <b>page</b>. Les spirales s\'utilisent à la <b>pièce</b>.</p>'],
+  [['Acheté par'], 'Acheté par (nom du lot)', '<p>Comment vous achetez cet article chez le fournisseur.</p><p class="ex">Exemple : rame, boîte, cartouche, paquet, carton.</p>'],
+  [['Unités par lot'], 'Unités par lot', '<p>Combien d\'unités de consommation il y a dans un lot.</p><p class="ex">Exemples : une rame = 500 feuilles. Une boîte de spirales = 100. Une cartouche de toner = le <b>rendement</b> écrit sur la boîte, par exemple 3 100 pages.</p><p>C\'est ce chiffre qui permet de connaître le prix d\'une seule feuille ou d\'une seule page.</p>'],
+  [['Prix d\'un lot'], 'Prix d\'un lot', '<p>Ce que vous payez pour <b>un</b> lot (une rame, une cartouche…), sans le transport.</p><p class="ex">Exemple : la rame de papier A4 à 3 500 F.</p>'],
+  [['Nombre de lots achetés'], 'Nombre de lots achetés', '<p>Combien de lots vous avez achetés cette fois-ci.</p><p class="ex">Exemple : 5 rames → mettez 5. Le stock augmentera de 5 × 500 = 2 500 feuilles.</p>'],
+  [['Transport et frais'], 'Transport et frais', '<p>Le transport, la livraison ou d\'autres frais payés pour cet achat. Ils sont répartis sur chaque unité, pour que le coût de revient soit juste.</p>'],
+  [['Fournisseur'], 'Fournisseur', '<p>Le magasin ou la personne qui vous a vendu l\'article. Utile pour retrouver où vous achetez le moins cher et pour suivre vos dettes fournisseurs.</p>'],
+  [['Payé maintenant'], 'Payé maintenant', '<p><b>Coché</b> : l\'achat est payé tout de suite. L\'application enregistre aussi la dépense dans la caisse (ou le compte choisi).</p><p><b>Décoché</b> : vous achetez à crédit. L\'achat apparaîtra dans les <b>dettes fournisseurs</b> (Finances du groupe).</p>'],
+  [['Quantité en stock'], 'Quantité en stock', '<p>Ce que vous avez <b>aujourd\'hui</b> dans le magasin, compté dans l\'unité de consommation.</p><p class="ex">Exemple : 3 rames entamées + 200 feuilles = 1 700 feuilles.</p><p>Ensuite, ne la modifiez plus à la main : elle augmente avec les achats et diminue toute seule avec les commandes.</p>'],
+  [['Seuil d\'alerte'], 'Seuil d\'alerte', '<p>La quantité en dessous de laquelle l\'application vous <b>prévient</b> qu\'il faut racheter (alerte rouge à l\'accueil et dans le stock).</p><p class="ex">Exemple : 1 000 feuilles pour le papier A4, soit deux rames.</p><p>Conseil : prévoyez de quoi tenir le temps d\'aller chez le fournisseur.</p>'],
+  [['Valeur du stock'], 'Valeur du stock', '<p>Ce que vaut tout ce qui est dans votre magasin, au prix où vous l\'avez acheté. C\'est de l\'argent « immobilisé » sur les étagères.</p>'],
+  [['Nouveau coût moyen'], 'Coût moyen (CMUP)', '<p>Quand vous rachetez un article à un prix différent, l\'application calcule un <b>prix moyen</b> entre ce qui reste en stock et ce qui arrive. C\'est ce prix moyen qui sert aux calculs.</p><p class="ex">Exemple : il vous reste 500 feuilles à 7 F et vous en achetez 500 à 8 F → le nouveau coût moyen est 7,50 F la feuille.</p>'],
+
+  /* ---------- Clients ---------- */
+  [['Nom complet ou raison sociale'], 'Nom du client', '<p>Le nom de la personne, ou le nom officiel de l\'entreprise ou de l\'école. C\'est ce qui sera écrit sur les factures.</p>'],
+  [['Téléphone / WhatsApp'], 'Téléphone / WhatsApp', '<p>Le numéro du client. Il sert à lui envoyer un message WhatsApp en un clic (travail prêt, relance de paiement, envoi du devis).</p>'],
+  [['Type de client'], 'Type de client', '<p>Sert à classer vos clients et à suivre ce que rapporte chaque type.</p><p>Choisissez <b>Établissement scolaire</b> pour les écoles : elles pourront avoir un contrat DG SCHOOLS. Choisissez <b>Auteur</b> pour les auteurs de DG Éditions.</p>'],
+  [['Remise permanente', 'Remise sur les impressions'], 'Remise permanente (tarif conventionné)', '<p>Un pourcentage de réduction appliqué <b>automatiquement</b> à chaque commande de ce client.</p><p class="ex">Exemple : une école partenaire a 10 % de remise sur toutes ses impressions.</p><p>Seul le PDG ou l\'administrateur peut la modifier. Elle reste soumise au prix plancher.</p>'],
+
+  /* ---------- Comptoir et commandes ---------- */
+  [['Remise globale'], 'Remise globale', '<p>Une réduction en francs sur <b>tout le panier</b>.</p><p>Si elle fait descendre le prix sous le <b>prix plancher</b>, la commande est mise en attente et une demande d\'accord est envoyée au PDG.</p>'],
+  [['Livraison promise'], 'Livraison promise', '<p>La date à laquelle vous promettez au client que son travail sera prêt. L\'atelier voit cette date, et l\'application signale les travaux en retard.</p>'],
+  [['Acompte versé'], 'Acompte versé', '<p>L\'argent que le client paie <b>maintenant</b>, avant la fin du travail. Il est enregistré dans la caisse et déduit du reste à payer.</p><p>Il ne peut pas dépasser le total de la commande.</p>'],
+  [['Mode de paiement'], 'Mode de paiement', '<p>Comment le client a payé : espèces, Wave, Orange Money, MTN MoMo, Moov Money, virement ou chèque.</p><p>Important : l\'application range l\'argent dans le bon <b>compte</b> (caisse espèces, Wave, banque…). Choisissez bien, sinon la caisse du soir ne tombera pas juste.</p>'],
+  [['Responsable du travail'], 'Responsable du travail', '<p>L\'employé chargé de réaliser cette commande à l\'atelier. Il la verra dans « Mes travaux ».</p>'],
+  [['Fiche technique'], 'Fiche technique', '<p>Les informations dont l\'atelier a besoin pour fabriquer le travail sans se tromper : format, papier, impression, finitions. Elles sont imprimées sur le bon de travail.</p>'],
+  [['Consignes pour l\'atelier', 'Notes (détails'], 'Consignes pour l\'atelier', '<p>Tout ce que l\'atelier doit savoir : couleurs voulues, texte à corriger, fichier sur clé USB, détails demandés par le client.</p>'],
+  [['Avancement (appuyez'], 'Avancement', '<p>Les étapes du travail : reçue → maquette → BAT validé → impression → finition → prête → livrée.</p><p>Appuyez sur une étape pour faire avancer la commande. Le <b>BAT</b> (« bon à tirer ») est l\'accord du client sur la maquette avant l\'impression : ne lancez jamais une grosse impression sans BAT validé.</p>'],
+  [['Imprimer le bon de livraison'], 'Bon de livraison', '<p>Un document que le client signe en recevant son travail. Il vous protège en cas de contestation (« je n\'ai jamais reçu »).</p>'],
+  [['Remis à'], 'Remis à', '<p>Le nom de la personne qui a récupéré le travail (le client lui-même, son chauffeur, un enseignant…). Il est écrit sur le bon de livraison.</p>'],
+
+  /* ---------- Calculateur ---------- */
+  [['Coût de revient'], 'Coût de revient', '<p>Ce que le travail vous <b>coûte réellement</b> : papier + encre + consommables + main-d\'œuvre + frais généraux.</p><p>Si vous vendez en dessous, vous perdez de l\'argent.</p>'],
+  [['Prix conseillé'], 'Prix conseillé', '<p>Le prix proposé par l\'application : coût de revient + votre marge (+ urgence s\'il y a lieu), arrondi.</p><p>C\'est le prix utilisé quand le « prix public » du service est laissé vide.</p>'],
+  [['Prix public'], 'Prix public', '<p>Le prix que vous avez décidé d\'afficher pour ce service (s\'il est rempli). S\'il est vide, c\'est le prix conseillé qui s\'applique.</p>', /calculateur|catalogue/],
+  [['Marge réelle'], 'Marge réelle', '<p>Ce que vous gagnez vraiment sur ce service au prix pratiqué, en pourcentage du coût.</p><p><b>En rouge</b> : vous êtes sous le plancher, voire à perte. Augmentez le prix public ou vérifiez la recette.</p>'],
+
+  /* ---------- Caisse ---------- */
+  [['Fond de caisse'], 'Fond de caisse', '<p>Les espèces laissées dans la caisse <b>le matin</b>, avant la première vente, pour rendre la monnaie.</p><p class="ex">Exemple : 20 000 F en petites coupures.</p>'],
+  [['Espèces comptées'], 'Espèces comptées', '<p>Le soir, comptez <b>tous les billets et pièces</b> présents dans la caisse et inscrivez le total.</p><p>L\'application le compare à ce qui devrait y être (fond de caisse + encaissements en espèces − dépenses en espèces). La différence est l\'<b>écart</b>.</p>'],
+  [['Écart'], 'Écart de caisse', '<p>La différence entre l\'argent compté et l\'argent attendu.</p><p><b>0</b> : parfait. <b>Négatif</b> : il manque de l\'argent (erreur de monnaie, oubli d\'enregistrement, vol). <b>Positif</b> : une vente n\'a pas été enregistrée.</p><p>Conseil : un écart répété doit toujours être expliqué.</p>', /cloture|#caisse/],
+  [['Écart'], 'Écart', '<p>La différence entre ce qui était <b>prévu</b> et ce qui s\'est <b>réellement</b> passé. Un gros écart demande une explication : dépense imprévue, vente en baisse, budget mal estimé.</p>', /#finances|#chantier|#cellule/],
+  [['Justificatif'], 'Justificatif', '<p>Un lien vers la photo du reçu ou de la facture (par exemple dans Google Drive). Utile pour le comptable et en cas de contrôle.</p>'],
+
+  /* ---------- Factures et avoirs ---------- */
+  [['Montant de l\'avoir'], 'Avoir', '<p>Une facture ne peut jamais être modifiée ni supprimée (c\'est la loi et c\'est une protection contre la fraude).</p><p>Pour corriger une erreur ou rembourser un client, on fait un <b>avoir</b> : un document qui annule tout ou partie d\'une facture.</p><p>Si ce n\'est pas le PDG, l\'avoir part en demande d\'accord.</p>'],
+  [['Contrôle de la numérotation'], 'Contrôle de la numérotation', '<p>Les factures doivent se suivre <b>sans trou</b> (F-2026-0001, 0002, 0003…). Un numéro manquant peut faire croire à une facture cachée.</p><p>Cet encadré vérifie la suite et vous signale tout trou ou doublon.</p>'],
+
+  /* ---------- Paramètres ---------- */
+  [['Message en bas des documents'], 'Message en bas des documents', '<p>Une phrase imprimée en bas de tous vos devis, factures et reçus.</p><p class="ex">Exemple : « Merci pour votre confiance ! Groupe DG : imprimerie, édition, éducation ».</p>'],
+  [['RCCM / N° contribuable', 'RCCM'], 'RCCM', '<p>Le numéro du <b>Registre du commerce et du crédit mobilier</b>, donné quand l\'entreprise est légalisée (CEPICI). Il prouve que l\'entreprise existe officiellement.</p><p class="ex">Forme : CI-ABJ-2026-B-12345.</p><p>Laissez vide tant que l\'entreprise n\'est pas légalisée.</p>'],
+  [['N° de compte contribuable'], 'Numéro de compte contribuable (NCC)', '<p>Le numéro donné par les <b>impôts</b> (DGI). Les administrations et beaucoup d\'écoles l\'exigent sur les factures pour pouvoir payer.</p><p>Laissez vide tant que vous ne l\'avez pas.</p>'],
+  [['Régime fiscal'], 'Régime fiscal', '<p>La façon dont l\'entreprise paie ses impôts. Il dépend surtout du chiffre d\'affaires annuel :</p><ul><li><b>TEE</b> : taxe d\'État de l\'entreprenant, pour les très petites activités ;</li><li><b>RME</b> : régime des micro-entreprises ;</li><li><b>RSI</b> : régime simplifié d\'imposition ;</li><li><b>RNI</b> : régime du réel normal, pour les grandes entreprises.</li></ul><p>C\'est l\'administration fiscale qui vous l\'attribue : demandez à votre comptable.</p>'],
+  [['Banque et RIB'], 'Banque et RIB', '<p>Le nom de votre banque et votre <b>RIB</b> (relevé d\'identité bancaire). Imprimés sur les factures pour que les écoles et les institutions puissent payer par virement.</p>'],
+  [['Mention fiscale'], 'Mention fiscale', '<p>Une phrase obligatoire selon votre situation fiscale, imprimée sur chaque facture.</p><p class="ex">Exemple : « TVA non applicable » si vous n\'êtes pas assujetti à la TVA.</p><p>Demandez la bonne mention à votre comptable : une mention fausse peut poser problème lors d\'un contrôle.</p>'],
+  [['Mentions légales des documents'], 'Mentions légales', '<p>Les informations officielles de l\'entreprise (RCCM, NCC, régime fiscal, banque) imprimées sur tous les documents. Elles s\'ajoutent toutes seules dès que vous les remplissez.</p>'],
+
+  /* ---------- Établissements DG SCHOOLS ---------- */
+  [['Mode de facturation'], 'Mode de facturation', '<p>Comment l\'école paie l\'abonnement DG SCHOOLS :</p><ul><li><b>Par élève et par mois</b> : effectif × prix × mois scolaires. Le plus juste : l\'école paie selon sa taille.</li><li><b>Par élève et par an</b> : effectif × prix annuel, payé en une ou plusieurs fois.</li><li><b>Forfait mensuel</b> : même montant chaque mois, quel que soit l\'effectif.</li><li><b>Forfait annuel</b> : un montant fixe pour l\'année.</li></ul><p>L\'application crée tout l\'échéancier à partir de ce choix.</p>'],
+  [['Prix (F CFA)'], 'Prix', '<p>Le prix selon le mode choisi : <b>par élève</b> (par mois ou par an) ou le <b>montant du forfait</b>.</p><p class="ex">Exemple : 300 F par élève et par mois pour une école de 400 élèves → 120 000 F par mois.</p>', /contrat/],
+  [['Effectif déclaré'], 'Effectif déclaré', '<p>Le nombre d\'élèves annoncé par l\'école à la signature. Il sert à calculer les factures « par élève ».</p><p>Chaque trimestre, vous pourrez le corriger avec la <b>régularisation d\'effectif</b> si l\'école a plus d\'élèves que prévu.</p>'],
+  [['Effectif réel constaté'], 'Effectif réel constaté', '<p>Le vrai nombre d\'élèves, vérifié dans DG SCHOOLS. S\'il est supérieur à l\'effectif déclaré, l\'application facture la différence sur les mois déjà passés et applique le nouvel effectif aux prochaines factures.</p>'],
+  [['Premier mois de l\'année scolaire'], 'Premier mois de l\'année scolaire', '<p>Le mois de la rentrée, à partir duquel l\'abonnement est facturé. En Côte d\'Ivoire, généralement <b>septembre</b> ou <b>octobre</b>.</p>'],
+  [['Mois scolaires facturés'], 'Mois scolaires facturés', '<p>Combien de mois sont facturés dans l\'année. Souvent 9 mois (octobre à juin), sans les vacances.</p>'],
+  [['Paiement annuel en'], 'Paiement annuel en…', '<p>Pour les contrats <b>annuels</b> : en combien de fois l\'école paie.</p><p class="ex">Exemple : 3 fois = une facture par trimestre.</p>'],
+  [['Jour d\'échéance'], 'Jour d\'échéance', '<p>Le jour du mois où chaque facture doit être payée. Après cette date, l\'application considère la facture en retard et propose une relance.</p>'],
+  [['Date de fin'], 'Date de fin', '<p>Laissez vide si le contrat se renouvelle chaque année. Remplissez seulement si l\'abonnement doit s\'arrêter à une date précise.</p>', /contrat/],
+  [['Renouvellement automatique'], 'Renouvellement automatique', '<p>Coché : à chaque nouvelle année scolaire, l\'échéancier recommence sans que vous ayez à refaire le contrat.</p>'],
+  [['Frais d\'installation'], 'Frais d\'installation et de formation', '<p>Une somme payée <b>une seule fois</b> au début : installation de DG SCHOOLS, saisie des élèves, formation du personnel de l\'école.</p>'],
+  [['Minimum facturé'], 'Minimum facturé', '<p>Le montant le plus bas d\'une facture, même si l\'école a peu d\'élèves. Il protège contre les abonnements qui ne couvrent pas vos frais.</p><p class="ex">Exemple : minimum 25 000 F par mois.</p>'],
+  [['Garantie de paiement'], 'Garantie de paiement', '<p>Une sécurité si l\'école ne paie pas.</p><p><b>Avance</b> : l\'école paie une somme d\'avance, à déduire plus tard (souvent sur la dernière échéance).</p><p><b>Caution</b> : une somme que vous gardez et rendez en fin de contrat si tout est payé.</p><p>L\'application l\'inscrit sur le contrat pour mémoire ; elle ne la déduit pas toute seule des factures.</p>'],
+  [['Montant de la garantie'], 'Montant de la garantie', '<p>Le montant de l\'avance ou de la caution. Conseil : l\'équivalent d\'un mois d\'abonnement.</p>'],
+  [['Identifiant de l\'école'], 'Identifiant DG SCHOOLS', '<p>Le code de l\'école dans l\'application DG SCHOOLS, pour relier les deux et retrouver facilement l\'école.</p><p class="ex">Exemple : IFAIB-001.</p>'],
+  [['Fondateur ou directeur'], 'Fondateur ou directeur', '<p>La personne qui décide et signe pour l\'école. C\'est à elle que s\'adressent les lettres de relance.</p>'],
+  [['Autre contact'], 'Autre contact', '<p>La personne qui s\'occupe des paiements au quotidien (comptable, secrétaire). Souvent la plus efficace à contacter pour une relance.</p>'],
+
+  /* ---------- DG Éditions ---------- */
+  [['Type de contrat'], 'Type de contrat d\'édition', '<ul><li><b>À compte d\'éditeur</b> : DG Éditions paie la fabrication ; l\'auteur reçoit un pourcentage du prix public de chaque livre vendu (souvent 8 à 10 %).</li><li><b>À compte d\'auteur</b> : l\'auteur paie la fabrication ; il reçoit la plus grande part des recettes.</li><li><b>Coédition</b> : les frais et les recettes sont partagés.</li></ul>'],
+  [['Droits d\'auteur (% du prix public)'], 'Droits d\'auteur', '<p>Le pourcentage du <b>prix public</b> versé à l\'auteur pour chaque exemplaire vendu.</p><p class="ex">Exemple : 10 % d\'un livre à 3 000 F = 300 F par livre vendu.</p>'],
+  [['Part de l\'auteur', 'Part du coéditeur'], 'Part sur les recettes nettes', '<p>Le pourcentage des <b>recettes nettes</b> (ce qui reste après la commission des dépositaires) versé à l\'auteur ou au coéditeur.</p>'],
+  [['Relevés de droits'], 'Relevés de droits', '<p>Tous les combien vous faites les comptes avec l\'auteur et lui versez ses droits : chaque trimestre, semestre ou année. L\'application calcule le relevé en un clic.</p>'],
+  [['Avance sur droits'], 'Avance sur droits', '<p>Une somme versée à l\'auteur <b>avant</b> les ventes. Elle est ensuite retirée de ses premiers droits : l\'auteur ne touche plus rien tant que l\'avance n\'est pas « remboursée » par les ventes.</p>'],
+  [['Prestation facturée à l\'auteur'], 'Prestation facturée à l\'auteur', '<p>Pour un contrat à compte d\'auteur : le montant que l\'auteur paie à DG Éditions pour la correction, la mise en page, la couverture et l\'impression.</p>'],
+  [['Apporteur d\'affaires'], 'Apporteur d\'affaires', '<p>Une personne qui vous a amené ce client ou cet auteur et qui touche une commission. L\'application calcule ce que vous lui devez dans l\'onglet « Commissions ».</p>'],
+  [['Commission de l\'apporteur'], 'Commission de l\'apporteur', '<p>Le pourcentage des ventes reversé à l\'apporteur d\'affaires.</p>'],
+  [['ISBN'], 'ISBN', '<p>Le numéro international unique d\'un livre (13 chiffres). Il permet de le vendre en librairie et de le retrouver partout. Il est attribué par l\'agence ISBN.</p>'],
+  [['N° de dépôt légal'], 'Dépôt légal', '<p>Le numéro reçu quand on dépose des exemplaires du livre à la Bibliothèque nationale. C\'est une obligation légale pour tout livre publié.</p>'],
+  [['Coût de revient par exemplaire', 'Coût interne par exemplaire'], 'Coût par exemplaire', '<p>Ce que coûte la fabrication d\'un livre (papier, impression, couverture, reliure). Il est calculé par l\'atelier et sert à connaître votre bénéfice par livre.</p>'],
+  [['Prix public'], 'Prix public du livre', '<p>Le prix de vente du livre au lecteur. Les droits d\'auteur et les commissions des dépositaires sont calculés sur ce prix.</p>', /titre|livre|edition/],
+  [['Commission du dépositaire'], 'Commission du dépositaire', '<p>Une librairie ou un point de vente qui vend vos livres en <b>dépôt-vente</b> garde un pourcentage de chaque livre vendu (souvent 25 à 35 %). Vous ne payez rien tant que rien n\'est vendu, et les invendus vous sont rendus.</p>'],
+  [['Canal'], 'Canal de vente', '<p>Où le livre a été vendu : boutique DG, salon ou dédicace, en ligne, ou chez un dépositaire. Sert à savoir ce qui marche le mieux.</p>'],
+  [['Vendu depuis'], 'Vendu depuis', '<p>Le lieu de stock d\'où sortent les livres (magasin DG, salon, dépositaire). Le stock de ce lieu diminue automatiquement.</p>'],
+  [['Événement de promotion'], 'Événement de promotion', '<p>Si la vente a eu lieu pendant une dédicace ou un salon, choisissez-le : vous saurez combien chaque événement a rapporté.</p>'],
+
+  /* ---------- Cellule, éducation, chantier ---------- */
+  [['Commanditaire'], 'Commanditaire', '<p>Pour qui le projet est réalisé : <b>Interne</b> (pour le groupe DG), une <b>école</b> ou une <b>institution</b> qui le finance.</p>'],
+  [['Type de stage'], 'Type de stage', '<ul><li><b>Affecté de l\'État</b> : stagiaire envoyé par un ministère ou une structure publique.</li><li><b>Volontaire</b> : personne venue d\'elle-même apprendre le métier.</li><li><b>Stage académique</b> : étudiant en stage obligatoire pour son diplôme.</li></ul>'],
+  [['Pôle d\'accueil'], 'Pôle d\'accueil', '<p>Le pôle du groupe où le stagiaire travaille (imprimerie, éditions, cellule scientifique…).</p>'],
+  [['Tuteur'], 'Tuteur', '<p>La personne qui encadre le stagiaire au quotidien et qui l\'évalue à la fin.</p>'],
+  [['Frais par participant'], 'Frais par participant', '<p>Ce que chaque personne paie pour suivre la formation. Laissez 0 si elle est gratuite ou financée par un partenaire.</p>'],
+  [['Honoraires'], 'Honoraires', '<p>Le montant facturé à l\'école pour la mission de conseil (audit, organisation, formation du personnel).</p>'],
+  [['Contreparties'], 'Contreparties', '<p>Ce que le groupe DG offre en échange du sponsoring : logo sur les manuels, banderole lors d\'un événement, remerciements, places à une formation…</p>'],
+  [['Pôle concerné', 'Pôle d\''], 'Pôle concerné', '<p>Le pôle du groupe auquel se rattache cette recette ou cette dépense (DG Imprimerie, DG Éditions, DG SCHOOLS, Cellule scientifique, Éducation et formation).</p><p>Cela permet de savoir <b>quel pôle gagne de l\'argent et lequel en perd</b>.</p>'],
+
+  /* ---------- Finances du groupe ---------- */
+  [['Compte'], 'Compte', '<p>Où se trouve l\'argent : caisse espèces, Wave, Orange Money, MTN MoMo, Moov Money ou banque.</p><p>Chaque compte a son propre solde dans « Trésorerie ».</p>'],
+  [['Depuis'], 'Depuis', '<p>Le compte d\'où l\'argent <b>sort</b>.</p><p class="ex">Exemple : vous déposez les espèces à la banque → Depuis « Caisse espèces », Vers « Banque ».</p>'],
+  [['Vers'], 'Vers', '<p>Le compte où l\'argent <b>arrive</b>.</p>'],
+  [['Trésorerie par compte'], 'Trésorerie par compte', '<p>L\'argent disponible dans chaque compte : <b>solde de départ</b> + encaissements − dépenses ± transferts, apports et retraits.</p><p>Comparez régulièrement avec la réalité (billets en caisse, solde Wave, relevé bancaire).</p>'],
+  [['Transferts, apports et retraits'], 'Transferts, apports et retraits', '<ul><li><b>Transfert</b> : de l\'argent qui passe d\'un compte à un autre (de la caisse à la banque). Il n\'y a ni gain ni perte.</li><li><b>Apport</b> : de l\'argent que vous mettez de votre poche dans l\'entreprise.</li><li><b>Retrait</b> : de l\'argent que vous prenez pour vous.</li></ul><p>Bien les enregistrer évite que les soldes soient faux.</p>'],
+  [['Créances'], 'Créances', '<p>L\'argent que les <b>clients vous doivent</b> : commandes livrées non payées, factures d\'abonnement en attente.</p><p>Plus une créance est ancienne, plus elle risque de ne jamais être payée : relancez vite.</p>'],
+  [['Dettes fournisseurs'], 'Dettes fournisseurs', '<p>L\'argent que <b>vous devez</b> à vos fournisseurs pour des achats non payés.</p>'],
+  [['Budget prévu'], 'Budget prévu', '<p>Ce que vous prévoyez de gagner ou de dépenser pour ce poste ce mois-ci. L\'application compare ensuite avec le <b>réel</b> et vous montre l\'écart.</p>'],
+  [['Résultat de gestion', 'Résultat'], 'Résultat', '<p>Ce qui reste quand on retire les dépenses des recettes. <b>Positif</b> : vous gagnez de l\'argent. <b>Négatif</b> : vous en perdez.</p><p>Ce n\'est pas le résultat comptable officiel (il ne compte pas l\'usure des machines ni les impôts), mais c\'est un très bon indicateur pour piloter.</p>'],
+  [['Exports Excel pour le comptable', 'Dossier comptable'], 'Dossier comptable', '<p>Un fichier Excel avec toutes les factures, avoirs, encaissements, dépenses et achats de la période. Envoyez-le à votre comptable chaque mois : il n\'aura rien à ressaisir.</p>'],
+
+  /* ---------- Équipe et PDG ---------- */
+  [['Rôle'], 'Rôle', '<ul><li><b>Administrateur (gérant)</b> : gère tout au quotidien, sauf l\'Espace PDG.</li><li><b>Caissier / Accueil</b> : comptoir, encaissements, livraisons, clients.</li><li><b>Opérateur atelier</b> : voit les travaux à réaliser, pas l\'argent.</li><li><b>Éditeur / correcteur</b> : DG Éditions et cellule scientifique.</li></ul><p>Donnez à chacun le minimum dont il a besoin.</p>', /#equipe/],
+  [['Accès'], 'Accès', '<p><b>Actif</b> : la personne peut se connecter.</p><p><b>Désactivé / suspendu</b> : elle ne peut plus entrer, mais tout ce qu\'elle a fait reste dans l\'historique. Utilisez-le quand un employé part, plutôt que de supprimer son compte.</p>', /#equipe|#pdg/],
+  [['Mot de passe provisoire'], 'Mot de passe provisoire', '<p>Un premier mot de passe que vous donnez à l\'employé. Demandez-lui de le changer dès sa première connexion (Paramètres → Changer mon mot de passe).</p>'],
+  [['Droits par module'], 'Droits par module', '<p>Pour chaque partie de l\'application, ce que l\'associé peut faire :</p><ul><li><b>Aucun</b> : il ne voit pas du tout ce module ;</li><li><b>Lecture</b> : il consulte sans rien modifier ;</li><li><b>Écriture</b> : il peut aussi ajouter et modifier.</li></ul><p>Personne d\'autre que vous ne peut supprimer définitivement.</p>'],
+  [['Pôles concernés'], 'Pôles concernés', '<p>Les pôles du groupe dans lesquels cet associé est impliqué. C\'est une information pour vous ; ce sont les « droits par module » qui décident de ce qu\'il voit.</p>'],
+  [['Apport ou part'], 'Apport ou part', '<p>Ce que l\'associé a apporté au groupe ou la part qu\'il détient. Simple information, visible par vous seul.</p>'],
+  [['Fin d\'accès'], 'Fin d\'accès', '<p>Une date après laquelle l\'associé ne peut plus se connecter automatiquement. Pratique pour un accès temporaire (audit, partenaire ponctuel).</p>'],
+  [['Code PIN', 'Nouveau PIN', 'Nouveau code PIN', 'PIN actuel', 'Confirmez le code', 'Changer mon code PIN'], 'Code PIN', '<p>Un deuxième verrou, en plus du mot de passe, pour ouvrir l\'Espace PDG. Il se reverrouille après 10 minutes sans activité.</p><p>Choisissez 4 à 6 chiffres <b>que personne ne peut deviner</b> (pas votre date de naissance, pas 1234).</p>'],
+  [['Protection du compte PDG'], 'Protection du compte PDG', '<p>La liste des protections de votre compte. Le but : que <b>personne d\'autre que vous</b> ne puisse entrer, même avec votre téléphone ou votre mot de passe.</p><ul><li><b>Mot de passe de 12 caractères</b> : difficile à deviner.</li><li><b>Code PIN</b> : verrouille l\'Espace PDG.</li><li><b>Validation en deux étapes Google</b> : protège votre Gmail, qui permet de changer le mot de passe.</li></ul>'],
+  [['Appareils connectés'], 'Appareils connectés', '<p>Les téléphones et ordinateurs où votre compte est ouvert. Si vous voyez un appareil inconnu ou perdu, appuyez sur « Déconnecter tous mes appareils », puis changez votre mot de passe.</p>'],
+  [['Demandes d\'accord'], 'Demandes d\'accord', '<p>Les actions de vos employés qui attendent votre décision : suppression, prix sous le plancher, avoir. Rien ne se fait tant que vous n\'avez pas accepté.</p>'],
+  [['Sauvegarde'], 'Sauvegarde', '<p>Télécharge une copie de toutes vos données dans un fichier. Les données sont déjà en sécurité chez Google, mais une copie de temps en temps (une fois par mois) est une bonne précaution.</p>'],
+
+  /* ---------- Indicateurs ---------- */
+  [['Reste à encaisser'], 'Reste à encaisser', '<p>Le total que les clients doivent encore payer sur leurs commandes.</p>'],
+  [['Commandes en cours'], 'Commandes en cours', '<p>Les commandes reçues qui ne sont pas encore livrées.</p>'],
+  [['Encaissé'], 'Encaissé', '<p>L\'argent réellement reçu (espèces, mobile money, virements), pas seulement facturé.</p>'],
+  [['Facturé ce mois'], 'Facturé', '<p>Le total des factures émises. Une facture n\'est pas encore de l\'argent : regardez aussi ce qui est encaissé.</p>'],
+  [['Terminées sans facture'], 'Terminées sans facture', '<p>Des travaux livrés pour lesquels aucune facture n\'a été émise. Pensez à les facturer, surtout pour les entreprises et les écoles.</p>'],
+  [['Situation globale'], 'Situation globale', '<p>L\'argent disponible dans tous vos comptes réunis (caisse, mobile money, banque).</p>'],
+  /* ---------- Compléments ---------- */
+  [['Mot de passe actuel'], 'Mot de passe actuel', '<p>Le mot de passe que vous utilisez aujourd\'hui pour vous connecter. Il est demandé pour vérifier que c\'est bien vous qui faites le changement.</p>'],
+  [['Nouveau (12 caractères'], 'Nouveau mot de passe', '<p>Au moins <b>12 caractères</b>, avec des lettres et des chiffres. Plus il est long, plus il est difficile à deviner.</p><p class="ex">Astuce : une petite phrase facile à retenir, par exemple « Abobo2026Imprime ».</p><p>Ne le donnez à personne et ne le notez pas sur un papier collé à l\'ordinateur.</p>'],
+  [['Mode'], 'Mode de paiement', '<p>Comment l\'argent a été payé : espèces, Wave, Orange Money, MTN MoMo, Moov Money, virement ou chèque.</p><p>L\'application range la somme dans le bon <b>compte</b> de trésorerie selon ce choix.</p>'],
+  [['Paiement'], 'Paiement', '<p>Indique si la somme est payée et par quel moyen. Le choix détermine le compte (caisse, mobile money, banque) qui est mouvementé.</p>'],
+  [['Désignation'], 'Désignation', '<p>Le nom du travail tel qu\'il sera écrit sur le devis et la facture. Soyez clair pour le client.</p><p class="ex">Exemple : « Bulletins de notes A4 couleur, 2e trimestre ».</p>'],
+  [['Remise (F CFA)'], 'Remise', '<p>Une réduction en francs accordée au client. Elle reste soumise au prix plancher : en dessous, il faut l\'accord du PDG.</p>'],
+  [['Échéance'], 'Échéance', '<p>La date limite de paiement. Après cette date, la somme est considérée en retard et apparaît dans les relances.</p>'],
+  [['Nombre d\'exemplaires'], 'Nombre d\'exemplaires', '<p>Combien de livres faire imprimer (le <b>tirage</b>). L\'atelier reçoit la commande, et les livres entrent en stock une fois imprimés.</p><p>Conseil : pour un premier tirage, restez prudent (300 à 500) ; vous pourrez réimprimer.</p>', /tirage/],
+  [['Date souhaitée'], 'Date souhaitée', '<p>La date à laquelle vous voulez que le travail soit terminé. L\'atelier la voit comme date de livraison.</p>'],
+  [['Lien Google Drive'], 'Lien Google Drive', '<p>L\'adresse d\'un dossier Google Drive où sont rangés les fichiers (manuscrit, maquette, couverture). Toute l\'équipe peut les ouvrir d\'un clic depuis l\'application.</p><p>Dans Drive : clic droit sur le dossier → « Partager » → « Copier le lien », puis collez ici.</p>'],
+  [['Avis motivé'], 'Avis motivé', '<p>L\'avis du membre du comité de lecture sur le manuscrit, avec ses raisons : qualité du texte, intérêt pour le public, corrections nécessaires.</p>'],
+  [['Recommandation'], 'Recommandation', '<p>La décision proposée par le lecteur : publier, publier après corrections, ou refuser. La décision finale revient au comité.</p>'],
+  [['Appréciation générale'], 'Appréciation générale', '<p>Une ou deux phrases sur le stage, recopiées sur l\'<b>attestation</b> remise au stagiaire. Restez factuel et positif.</p>'],
+  [['Montant total de l\'engagement'], 'Montant de l\'engagement', '<p>La somme totale que le partenaire s\'engage à verser. Vous enregistrez ensuite chaque versement reçu ; l\'application calcule ce qui reste attendu.</p>'],
+  [['Dépenses réelles'], 'Dépenses réelles', '<p>Ce qui a vraiment été dépensé pour ce poste. Comparé au budget prévu, il montre si vous dépassez.</p>'],
+  [['Langue'], 'Langue', '<p>La langue du livre. Si vous choisissez l\'arabe, les documents s\'affichent de droite à gauche.</p>']
+];
+
+/* Aide de chaque page (bouton « ? » à côté du titre) */
+const AIDE_PAGES = {
+  tableau: ['L\'accueil', '<p>Le résumé de la journée : argent encaissé, travaux en cours, ce qui reste à payer, alertes de stock et demandes en attente.</p><p>Les cadres oranges ou rouges signalent ce qui demande votre attention.</p>'],
+  comptoir: ['Le comptoir', '<p>C\'est ici qu\'on reçoit le client, en trois temps :</p><ol><li><b>Client</b> : cherchez-le ou créez-le (le nom et le téléphone suffisent).</li><li><b>Service</b> : choisissez le travail, la quantité, le papier, la couleur, les finitions. Le prix se calcule tout seul.</li><li><b>Panier</b> : ajoutez, indiquez l\'acompte et la date promise, puis validez.</li></ol><p>La commande part directement à l\'atelier et le reçu peut être imprimé ou envoyé par WhatsApp.</p>'],
+  production: ['L\'atelier', '<p>Tous les travaux à réaliser, rangés en colonnes selon leur étape (reçue, maquette, BAT validé, impression, finition, prête).</p><p>Appuyez sur un travail pour le faire avancer. Quand il est « prêt », le caissier peut prévenir le client par WhatsApp.</p>'],
+  livraisons: ['Les livraisons', '<p>Les travaux prêts à remettre aux clients. Au moment de la remise, encaissez le reste à payer et faites signer le bon de livraison.</p>'],
+  commandes: ['Commandes et devis', '<p>La liste de toutes les commandes et de tous les devis. Utilisez les filtres en haut (en cours, devis, impayées…).</p><p>Un <b>devis</b> est une proposition de prix : il devient une commande quand le client l\'accepte.</p>'],
+  clients: ['Les clients', '<p>Votre carnet de clients, avec l\'historique de leurs commandes et ce qu\'ils vous doivent. Vous pouvez leur donner une remise permanente.</p>'],
+  catalogue: ['Catalogue et tarifs', '<p>La liste de tous les services que vous vendez. Chaque service a une <b>recette</b> (papier, encre, consommables, temps) qui permet de calculer son coût et son prix.</p><p>Bouton « Paramètres de calcul » : main-d\'œuvre, frais généraux, marges, arrondi.</p>'],
+  calculateur: ['Le calculateur', '<p>Pour chaque service, il compare le <b>coût de revient</b>, le <b>prix conseillé</b> et votre <b>prix public</b>, et calcule la <b>marge réelle</b>.</p><p>Une ligne rouge = un service vendu trop bas : à corriger.</p><p>Les prix ne s\'affichent qu\'une fois les achats de consommables saisis dans Stock et achats.</p>'],
+  facturation: ['La facturation', '<p>Les factures et les avoirs. Une facture ne peut plus être modifiée une fois émise ; pour corriger, on fait un avoir.</p>'],
+  caisse: ['Caisse et dépenses', '<p>Les entrées et les sorties d\'argent. Le soir, faites la <b>clôture de caisse</b> : comptez les espèces, l\'application calcule l\'écart.</p>'],
+  stock: ['Stock et achats', '<p>Vos consommables (papier, toner, spirales…). Enregistrez chaque <b>achat</b> : le stock augmente et le prix de revient est mis à jour.</p><p>Le stock diminue tout seul à chaque commande, grâce aux recettes.</p>'],
+  etablissements: ['Établissements DG SCHOOLS', '<p>Les écoles abonnées à DG SCHOOLS : contrats, échéancier des factures, paiements, relances et régularisation de l\'effectif.</p>'],
+  editions: ['DG Éditions', '<p>Toute la vie d\'un livre : manuscrit, avis du comité, contrat, correction et mise en page, impression, stock, ventes, droits d\'auteur et promotion.</p>'],
+  cellule: ['Cellule scientifique', '<p>Les projets pédagogiques (manuels, cahiers, guides) : équipe, étapes, budget. Un projet terminé peut être envoyé à DG Éditions ou à l\'atelier.</p>'],
+  education: ['Éducation et formation', '<p>Les stagiaires (présences, évaluation, attestation), les formations, les missions de conseil aux écoles et le sponsoring.</p>'],
+  pdg: ['Espace PDG', '<p>Votre espace personnel, protégé par le code PIN : vue d\'ensemble, associés, demandes d\'accord, journal de tout ce qui se fait, corbeille et sécurité du compte.</p>'],
+  chantier: ['Projet d\'école', '<p>Le suivi du projet de construction de l\'école du groupe : étapes, budget, dépenses et documents.</p>'],
+  finances: ['Finances du groupe', '<p>La santé financière de tout le groupe : résultat par pôle, argent disponible dans chaque compte, ce qu\'on vous doit et ce que vous devez, budget, et fichier Excel pour le comptable.</p>'],
+  rapports: ['Rapports', '<p>Les chiffres sur une période : ventes, travaux les plus vendus, meilleurs clients, dépenses par catégorie. Exportables vers Excel.</p>'],
+  equipe: ['L\'équipe', '<p>Les comptes de vos employés. Chacun a son propre identifiant et un rôle qui limite ce qu\'il peut voir et faire.</p>'],
+  parametres: ['Paramètres', '<p>Les informations de l\'imprimerie imprimées sur vos documents, votre compte, l\'installation de l\'application et la sauvegarde.</p>']
+};
+
+const aideN = s => norm(s).replace(/[«»"“”:*?]/g, ' ').replace(/\s+/g, ' ').trim();
+const AIDE_IDX = [];
+AIDE.forEach((e, i) => e[0].forEach(k => AIDE_IDX.push({ k: aideN(k), ctx: e[3] || null, i })));
+function aideDe(txt, ctx) {
+  const t = aideN(txt); if (!t) return -1;
+  let best = null;
+  AIDE_IDX.forEach(e => {
+    if (e.ctx && !e.ctx.test(ctx)) return;
+    const ok = t === e.k || (e.k.length >= 5 && t.indexOf(e.k) === 0);
+    if (!ok) return;
+    if (!best || e.k.length > best.k.length || (e.k.length === best.k.length && e.ctx && !best.ctx)) best = e;
+  });
+  return best ? best.i : -1;
+}
+const aideActive = () => { try { return localStorage.getItem('dg-aide') !== '0'; } catch (e) { return true; } };
+const SEL_AIDE = '.champ>label, label.check, p.lbl, summary, h2, .stat .lib, th, .entete h1, .tot span:first-child';
+function poserAides() {
+  if (!aideActive()) return;
+  document.querySelectorAll(SEL_AIDE).forEach(el => {
+    if (el.dataset.aq || el.closest('.modal-tete') || (el.closest('.modal') && el.closest('.modal').querySelector('.modal-aide'))) return;
+    el.dataset.aq = '1';
+    let i, cle;
+    if (el.matches('.entete h1')) {
+      if (!AIDE_PAGES[S.route] || el.closest('.modal')) return;
+      cle = 'p:' + S.route;
+    } else {
+      const m = el.closest('.modal'), ctx = aideN(m ? (m.querySelector('.modal-tete h2') || {}).textContent || '' : '') + ' #' + S.route;
+      const txt = Array.from(el.childNodes).filter(n => n.nodeType === 3 || (n.nodeType === 1 && !/^(INPUT|SELECT|TEXTAREA|BUTTON|svg)$/i.test(n.tagName))).map(n => n.textContent).join(' ');
+      i = aideDe(txt, ctx); if (i < 0) return;
+      cle = 'a:' + i;
+    }
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'aide-q'; b.dataset.aide = cle; b.setAttribute('aria-label', 'Explication'); b.textContent = '?';
+    el.appendChild(b);
+  });
+}
+function ouvrirAide(cle) {
+  const [t, x] = cle.indexOf('p:') === 0 ? AIDE_PAGES[cle.slice(2)] : AIDE[+cle.slice(2)].slice(1, 3);
+  modal({
+    titre: t, corps: '<div class="modal-aide">' + x + '</div>',
+    pied: '<button class="btn btn-clair" data-aide-off>Masquer les « ? »</button><button class="btn btn-noir" data-ferme>J\'ai compris</button>',
+    ouvert: (el, fermer) => { el.querySelector('[data-aide-off]').onclick = () => { basculerAide(false); fermer(); toast('Points d\'aide masqués · réactivez-les dans Paramètres'); }; }
+  });
+}
+function basculerAide(on) {
+  try { localStorage.setItem('dg-aide', on ? '1' : '0'); } catch (e) { /* stockage indisponible */ }
+  document.querySelectorAll('.aide-q').forEach(b => b.remove());
+  document.querySelectorAll('[data-aq]').forEach(el => delete el.dataset.aq);
+  if (on) poserAides();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.aide-q'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); ouvrirAide(b.dataset.aide);
+}, true);
+let aideRaf = 0;
+new MutationObserver(() => { if (!aideRaf) aideRaf = requestAnimationFrame(() => { aideRaf = 0; poserAides(); }); }).observe(document.body, { childList: true, subtree: true });
+
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
@@ -3241,6 +3522,7 @@ function whatsapp(c, motif) {
 }
 
 /* ============ Actions (boutons) ============ */
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-aide-bascule]')) { basculerAide(e.target.checked); toast(e.target.checked ? 'Points d\'aide affichés' : 'Points d\'aide masqués'); } });
 const ACT = {
   deconnexion: async () => { if (await confirmer('Se déconnecter de l\'application ?', 'Se déconnecter')) { fermerTout(); auth.signOut(); } },
   'nouvelle-commande': () => formCommande(null, 'commande'),
