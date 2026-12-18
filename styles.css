@@ -1,9 +1,9 @@
-@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(fonts/archivo-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:500;font-display:swap;src:url(fonts/archivo-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(fonts/archivo-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:700;font-display:swap;src:url(fonts/archivo-latin-700-normal.woff2) format("woff2")}
-@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(fonts/archivo-latin-800-normal.woff2) format("woff2")}
-@font-face{font-family:"Archivo Black";font-weight:400;font-display:swap;src:url(fonts/archivo-black-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(archivo-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:500;font-display:swap;src:url(archivo-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(archivo-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:700;font-display:swap;src:url(archivo-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(archivo-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo Black";font-weight:400;font-display:swap;src:url(archivo-black-latin-400-normal.woff2) format("woff2")}
 
 :root{
   --noir:#111111; --noir2:#1c1c1c; --noir3:#2a2a2a;
@@ -333,6 +333,20 @@ details.recette>summary{cursor:pointer;font-weight:700;padding:10px 0}
 .bandeau-lecture svg{width:18px;height:18px}
 body.lecture .entete .actions,body.lecture .kb-b,body.lecture .cpt-actions,body.lecture .modal-pied .btn-orange,body.lecture .modal-pied .btn-danger,body.lecture [data-act=calc-appliquer],body.lecture [data-act=achat],body.lecture [data-act=fac-avoir],body.lecture [data-act=fac-emettre],body.lecture [data-act=livrer]{display:none!important}
 .carte.clic:hover{border-color:var(--orange)}
+
+/* ---------- Établissements ---------- */
+.encadre-ab{border-color:var(--orange);background:linear-gradient(180deg,#FFF9EE,#fff)}
+.encadre-ab h2{display:flex;align-items:center;gap:8px}
+.ecole-carte{cursor:pointer;display:flex;flex-direction:column}
+.h3{font-size:15px;margin:16px 0 8px}
+.modes-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.mode-c{cursor:pointer}
+.mode-c input{position:absolute;opacity:0;pointer-events:none}
+.mode-c span{display:flex;flex-direction:column;gap:3px;padding:11px 13px;border:1px solid var(--bord);border-radius:12px;min-height:64px}
+.mode-c small{color:var(--gris);font-size:12px}
+.mode-c input:checked+span{border-color:var(--orange);background:var(--orange-pale);box-shadow:inset 0 0 0 1px var(--orange)}
+.mode-c input:focus-visible+span{outline:2px solid var(--orange)}
+@media (max-width:560px){.modes-c{grid-template-columns:1fr}}
 
 /* ---------- Tablettes et iPad ---------- */
 @media (min-width:901px) and (max-width:1200px){

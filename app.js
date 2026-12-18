@@ -60,6 +60,7 @@ const P = {
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
   fleche: '<path d="m9 18 6-6-6-6"/>',
   'fleche-g': '<path d="m15 18-6-6 6-6"/>',
+  ecole: '<path d="M3 10 12 5l9 5-9 5z"/><path d="M7 12v5c1.5 1.5 3 2 5 2s3.5-.5 5-2v-5"/><path d="M21 10v6"/>',
   bouclier: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   comptoir: '<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',
   atelier: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
@@ -95,10 +96,10 @@ function marqueSVG() {
 }
 
 /* ============ État ============ */
-const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'users'];
+const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
@@ -119,6 +120,7 @@ const NAV = [
   { id: 'facturation', lib: 'Facturation', ic: 'facture', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'caisse', lib: 'Caisse et dépenses', ic: 'caisse', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'etablissements', lib: 'Établissements', ic: 'ecole', g: 'Pôles', roles: ['admin', 'caissier'] },
   { id: 'pdg', lib: 'Espace PDG', ic: 'bouclier', g: 'Direction', roles: ['pdg'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
@@ -405,7 +407,7 @@ PAGES.tableau = function () {
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
     (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) +
-    cartePromotion() + carteDemandes() +
+    cartePromotion() + carteDemandes() + encadreAbonnements(true) +
     '<div class="grille g4" style="margin-bottom:16px">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
       stat('Encaissé ce mois', fcfa(moisT), MOIS[new Date().getMonth()] + ' ' + new Date().getFullYear(), 'caisse', ['#FFF4E0', '#8a4f00']) : '') +
@@ -696,11 +698,12 @@ function detailClient(id) {
       (argent ? '<div class="grille g3" style="margin-bottom:16px">' + stat('Commandes', s.nb, 'hors annulées', 'commandes', ['#E8F0FC', '#164f96']) + stat('Chiffre total', fcfa(s.total), 'depuis le début', 'argent', ['#E5F5EC', '#176b3b']) + stat('Reste dû', fcfa(s.reste), s.reste ? 'à encaisser' : 'tout est réglé', 'alerte', ['#FDECEC', '#a11f1f']) + '</div>' : '') +
       '<h3 style="font-size:15px;margin:0 0 8px">Historique</h3>' + (cs.length ? '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px"><table class="tab"><tbody>' + cs.map(x => '<tr class="clic" data-cmd="' + x.id + '"><td><b>' + esc(x.numero) + '</b><div class="muet">' + dcourt(toDate(x.createdAt)) + ' · ' + esc(resumeLignes(x)) + '</div></td><td>' + badge(x.type === 'devis' ? 'Devis' : x.statut, x.type === 'devis' ? 'b-violet' : null) + '</td>' + (argent ? '<td class="num fort">' + fcfa(x.total) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucune commande pour ce client.</p>'),
     pied: (c.tel ? '<a class="btn btn-clair btn-petit" href="tel:' + esc(c.tel.replace(/\s/g, '')) + '">' + I('tel') + 'Appeler</a><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/' + telWa(c.tel) + '">' + I('message') + 'WhatsApp</a>' : '') +
+      (c.type === 'etablissement' && peut('etablissements') ? '<button class="btn btn-clair btn-petit" data-a="ecole">' + I('ecole') + 'Fiche école</button>' : '') +
       (role() !== 'operateur' ? '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button><button class="btn btn-orange btn-petit" data-a="cmd">' + I('plus') + 'Nouvelle commande</button>' : ''),
     ouvert: (el, fermer) => el.addEventListener('click', e => {
       const r = e.target.closest('[data-cmd]'); if (r) { fermer(); detailCommande(r.dataset.cmd); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
-      fermer(); if (a.dataset.a === 'mod') formClient(c); else if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = c.nom; S.cpt.clientTel = c.tel || ''; location.hash = '#/comptoir'; } else formCommande(null, 'commande', c);
+      fermer(); if (a.dataset.a === 'ecole') ficheEcole(c.id); else if (a.dataset.a === 'mod') formClient(c); else if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = c.nom; S.cpt.clientTel = c.tel || ''; location.hash = '#/comptoir'; } else formCommande(null, 'commande', c);
     })
   });
 }
@@ -1188,7 +1191,7 @@ PAGES.production = function () {
 /* ============ Livraisons ============ */
 PAGES.livraisons = function () {
   const pretes = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'prête');
-  const livrees = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'livrée').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 15);
+  const livrees = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'livrée' && c.origine !== 'abonnement').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 15);
   return entete('Livraisons', pretes.length + ' travail(aux) prêt(s) à remettre') +
     (pretes.length ? '<div class="grille g3" style="margin-bottom:20px">' + pretes.map(c => '<div class="carte carte-pad"><div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(c.clientNom) + '</b><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></div>' + etatPaiement(c) + '</div>' +
       '<div style="margin:10px 0" class="muet">' + (c.clientTel ? esc(c.clientTel) + ' · ' : '') + (reste(c) ? '<b style="color:var(--rouge)">Reste ' + fcfa(reste(c)) + '</b>' : 'Tout est payé') + '</div>' +
@@ -1527,6 +1530,7 @@ const MODULES_ASSOC = [
   { k: 'catalogue', lib: 'Catalogue, tarifs et calculateur', pages: ['catalogue', 'calculateur'], ecrit: ['produits'], lit: ['stock'] },
   { k: 'stock', lib: 'Stock et achats', pages: ['stock'], ecrit: ['stock', 'mouvements', 'achats', 'depenses'], lit: [] },
   { k: 'facturation', lib: 'Facturation et avoirs', pages: ['facturation'], ecrit: ['factures', 'commandes', 'compteurs'], lit: ['paiements', 'clients'] },
+  { k: 'ecoles', lib: 'Établissements et abonnements DG SCHOOLS', pages: ['etablissements'], ecrit: ['contrats', 'clients', 'commandes', 'factures', 'compteurs'], lit: ['paiements'] },
   { k: 'finances', lib: 'Finances : caisse, dépenses et rapports', pages: ['caisse', 'rapports'], ecrit: ['paiements', 'depenses', 'clotures', 'commandes'], lit: ['clients', 'factures', 'achats', 'stock'] }
 ];
 const POLES = ['DG Imprimerie', 'DG Éditions', 'DG SCHOOLS', 'Cellule scientifique', 'Éducation et formation'];
@@ -1753,7 +1757,7 @@ function pdgVue() {
     stat('Dépenses du mois', fcfa(depM), 'résultat de caisse : ' + fcfa(encM - depM), 'caisse', ['#FFF4E0', '#8a4f00']) +
     stat('Créances clients', fcfa(somme(ages, x => x.t)), ages.reduce((s, x) => s + x.n, 0) + ' commande(s) non soldée(s)', 'alerte', ['#FDECEC', '#a11f1f']) + '</div>' +
     '<div class="grille g2" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Chiffre d\'affaires par pôle (ce mois)</h2>' +
-    POLES.map((p, i) => ligne(esc(p), i === 0 ? '<b>' + fcfa(caM) + '</b>' : '<span class="muet">lot ' + (i < 2 ? 4 : i < 3 ? 3 : 5) + '</span>')).join('') + '</div>' +
+    POLES.map((p, i) => { const v_ = somme(cmds.filter(c => entre(toDate(c.createdAt), m0) && (c.pole || 'DG Imprimerie') === p), c => du(c)); return ligne(esc(p), v_ || i < 3 ? '<b>' + fcfa(v_) + '</b>' : '<span class="muet">lot ' + (i < 2 ? 4 : 5) + '</span>'); }).join('') + '</div>' +
     '<div class="carte carte-pad"><h2>Trésorerie par compte</h2>' + (treso.length ? treso.map(x => ligne(esc(x.m), '<b style="color:' + (x.e - x.s < 0 ? 'var(--rouge)' : 'inherit') + '">' + fcfa(x.e - x.s) + '</b>', 'entrées ' + fcfa(x.e) + ' · sorties ' + fcfa(x.s))).join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') +
     '<p class="muet" style="margin:10px 0 0">Solde théorique depuis le début (sans les apports ni les transferts, prévus au lot 6).</p></div></div>' +
     '<div class="grille g3" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Créances par ancienneté</h2>' + ages.map(x => ligne(x.l, '<b>' + fcfa(x.t) + '</b>', x.n + ' commande(s)')).join('') + '</div>' +
@@ -1855,6 +1859,308 @@ async function devenirPDG() {
   b.set(db.collection('meta').doc('pdg'), { uid: S.user.uid, nom: S.profil.nom, le: now() });
   try { await b.commit(); S.pdgExiste = true; toast('Vous êtes maintenant le PDG'); journaliser('droits', 'Activation du compte PDG'); }
   catch (e) { toast('Impossible : le compte PDG existe peut-être déjà.', true); }
+}
+
+/* ============ LOT 3 · Établissements et abonnements DG SCHOOLS ============ */
+const MODES_CONTRAT = {
+  eleve_mois: { lib: 'Prix par élève et par mois', court: 'par élève / mois', parEleve: true, mensuel: true },
+  eleve_an: { lib: 'Prix par élève et par an', court: 'par élève / an', parEleve: true, mensuel: false },
+  forfait_mois: { lib: 'Forfait mensuel', court: 'forfait / mois', parEleve: false, mensuel: true },
+  forfait_an: { lib: 'Forfait annuel', court: 'forfait / an', parEleve: false, mensuel: false }
+};
+const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const cleMois = (a, m) => a + '-' + String(m).padStart(2, '0');
+const libMois = k => { const [a, m] = k.split('-'); return MOIS_LONG[+m - 1] + ' ' + a; };
+const contratDe = clientId => S.data.contrats.find(k => k.clientId === clientId && k.statut !== 'termine');
+const ecoles = () => S.data.clients.filter(c => c.type === 'etablissement');
+
+/* Liste des échéances d'un contrat (passées et à venir), de son début jusqu'à horizon */
+function echeancesContrat(k, horizon) {
+  const out = [], md = Math.min(12, Math.max(1, num(k.moisDebut) || 10)), nb = Math.min(12, Math.max(1, num(k.nbMois) || 9));
+  const debut = k.dateDebut ? new Date(k.dateDebut + 'T00:00') : new Date(), fin = !k.renouvAuto && k.dateFin ? new Date(k.dateFin + 'T23:59') : null;
+  const M = MODES_CONTRAT[k.mode] || MODES_CONTRAT.forfait_mois, eff = num(k.effectif), prix = num(k.prix), jour = Math.min(28, Math.max(1, num(k.jour) || 5));
+  if (num(k.installation) > 0) out.push({ cle: 'installation', lib: 'Frais d\'installation et de formation', date: debut, montant: num(k.installation), qte: 1, pu: num(k.installation) });
+  /* première rentrée scolaire concernée : celle qui contient la date de début */
+  let an = debut.getFullYear(); if (debut.getMonth() + 1 < md) an--;
+  for (let s = 0; s < 6; s++, an++) {
+    const moisScol = []; for (let i = 0; i < nb; i++) { const m = (md - 1 + i) % 12 + 1, a = an + Math.floor((md - 1 + i) / 12); moisScol.push([a, m]); }
+    const annee = an + '-' + (an + 1);
+    let lignes = [];
+    if (M.mensuel) lignes = moisScol.map(([a, m]) => ({ a, m, part: 1 }));
+    else { const n = Math.min(nb, Math.max(1, num(k.nbEcheances) || 1)); for (let i = 0; i < n; i++) { const [a, m] = moisScol[Math.floor(i * nb / n)]; lignes.push({ a, m, part: 1 / n, i, n }); } }
+    for (const l of lignes) {
+      const date = new Date(l.a, l.m - 1, jour);
+      if (date < new Date(debut.getFullYear(), debut.getMonth(), 1)) continue;
+      if (fin && date > fin) return out;
+      if (horizon && date > horizon) return out;
+      let montant, qte, pu, lib;
+      if (M.mensuel) { qte = M.parEleve ? eff : 1; pu = prix; montant = qte * pu; lib = 'Abonnement DG SCHOOLS · ' + libMois(cleMois(l.a, l.m)) + (M.parEleve ? ' · ' + eff + ' élèves × ' + fcfa(prix) : ''); }
+      else { const annuel = M.parEleve ? eff * prix : prix; montant = Math.round(annuel * l.part); qte = 1; pu = montant; lib = 'Abonnement DG SCHOOLS ' + annee + (l.n > 1 ? ' · échéance ' + (l.i + 1) + '/' + l.n : '') + (M.parEleve ? ' · ' + eff + ' élèves × ' + fcfa(prix) + ' / an' : ''); }
+      if (num(k.minimum) > montant) { montant = num(k.minimum); qte = 1; pu = montant; lib += ' (minimum contractuel)'; }
+      out.push({ cle: cleMois(l.a, l.m), lib, date, montant, qte, pu, annee });
+    }
+  }
+  return out;
+}
+/* Échéances dues (date atteinte) et pas encore facturées, tous contrats actifs */
+function echeancesAEmettre() {
+  const auj = new Date(), l = [];
+  S.data.contrats.filter(k => k.statut === 'actif').forEach(k => {
+    const deja = k.facturees || [];
+    echeancesContrat(k, auj).forEach(e => { if (deja.indexOf(e.cle) < 0 && !S.data.commandes.some(c => c.id === 'ab_' + k.id + '_' + e.cle)) l.push(Object.assign({ contrat: k }, e)); });
+  });
+  return l.sort((a, b) => a.date - b.date);
+}
+/* Commandes (logiciel et impressions) d'une école, avec état du contrat */
+function situationEcole(clientId) {
+  const cs = S.data.commandes.filter(c => c.clientId === clientId && c.type === 'commande' && c.statut !== 'annulée');
+  const ab = cs.filter(c => c.origine === 'abonnement'), imp = cs.filter(c => c.origine !== 'abonnement');
+  const somme = (l, f) => l.reduce((s, c) => s + f(c), 0), auj = debutJour(new Date());
+  /* En retard : reste dû plus de 15 jours après la date d'échéance */
+  const retard = ab.filter(c => reste(c) > 0 && (auj - debutJour(c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : (toDate(c.createdAt) || new Date()))) / 864e5 > 15);
+  return { ab, imp, resteAb: somme(ab, reste), resteImp: somme(imp, reste), totalAb: somme(ab, du), totalImp: somme(imp, du), retard, resteRetard: somme(retard, reste) };
+}
+const etatContrat = (k, s) => !k ? badge('Sans contrat', 'b-gris') : k.statut === 'suspendu' ? badge('Suspendu', 'b-rouge') : k.statut === 'termine' ? badge('Terminé', 'b-gris') : s.retard.length ? badge('En retard', 'b-orange') : badge('À jour', 'b-vert');
+const resumeContrat = k => { const M = MODES_CONTRAT[k.mode] || {}; return fcfa(k.prix) + ' ' + (M.court || '') + (M.parEleve ? ' · ' + num(k.effectif) + ' élèves' : '') + (!M.mensuel && num(k.nbEcheances) > 1 ? ' · en ' + num(k.nbEcheances) + ' fois' : ''); };
+/* Revenu mensuel moyen d'un contrat (pour le pilotage) */
+const mensuelContrat = k => { const M = MODES_CONTRAT[k.mode]; if (!M || k.statut !== 'actif') return 0; const base = M.parEleve ? num(k.effectif) * num(k.prix) : num(k.prix); return M.mensuel ? Math.max(base, num(k.minimum)) * num(k.nbMois || 9) / 12 : base / 12; };
+
+/* Régularisation trimestrielle : rappel tous les 3 mois scolaires facturés depuis la dernière */
+const regulAttendue = k => MODES_CONTRAT[k.mode] && MODES_CONTRAT[k.mode].parEleve && k.statut === 'actif' && (k.facturees || []).filter(x => x !== 'installation' && x.indexOf('regul') < 0).length - num(k.regulApres) >= 3;
+
+/* ----- Émission en un clic : commande « abonnement » + facture numérotée, sans doublon ----- */
+async function emettreEcheances(liste) {
+  let n = 0;
+  for (const e of liste) {
+    const k = e.contrat, id = 'ab_' + k.id + '_' + e.cle, cli = client(k.clientId) || {};
+    try {
+      const ex = await db.collection('commandes').doc(id).get(); if (ex.exists) continue;
+      const numCmd = await prochainNumero('commande'), numFac = await prochainNumero('facture'), rf = db.collection('factures').doc(), b = db.batch();
+      const lignes = [{ designation: e.lib, qte: e.qte, pu: e.pu, montant: e.montant }];
+      const c = { numero: numCmd, type: 'commande', statut: 'livrée', origine: 'abonnement', pole: 'DG SCHOOLS', contratId: k.id, periode: e.cle, clientId: k.clientId, clientNom: cli.nom || k.clientNom, clientTel: cli.tel || '', lignes, remise: 0, total: e.montant, paye: 0,
+        dateLivraison: isoJour(e.date), notes: '', factureId: rf.id, factureNumero: numFac, historique: [{ statut: 'livrée', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() };
+      b.set(db.collection('commandes').doc(id), c);
+      b.set(rf, { type: 'facture', numero: numFac, commandeId: id, commandeNumero: numCmd, clientId: k.clientId, clientNom: c.clientNom, clientTel: c.clientTel, lignes, remise: 0, total: e.montant, pole: 'DG SCHOOLS', technique: {}, notes: '', date: TS.now(), echeance: isoJour(e.date), par: S.profil.nom, createdAt: now() });
+      b.update(db.collection('contrats').doc(k.id), { facturees: FV.arrayUnion(e.cle), updatedAt: now() });
+      await b.commit(); n++;
+      journaliser('facture', 'Facture ' + numFac + ' · abonnement ' + c.clientNom + ' · ' + e.lib + ' · ' + fcfa(e.montant));
+    } catch (err) { console.error(err); toast('Erreur sur ' + (cli.nom || '') + ' : ' + (err.message || err.code), true); break; }
+  }
+  if (n) toast(n + ' facture(s) d\'abonnement émise(s)');
+  return n;
+}
+/* Facture ponctuelle (régularisation d'effectif, mission de conseil…) */
+async function factureAbonnementLibre(k, cle, lib, montant) {
+  const e = { cle, lib, date: new Date(), montant, qte: 1, pu: montant, contrat: k };
+  return emettreEcheances([e]);
+}
+
+/* Encadré « Factures d'abonnement à émettre » (accueil et page Établissements) */
+function encadreAbonnements(compact) {
+  if (!peut('etablissements') || (estAssocie() && niveauPage('etablissements') !== 'ecrire')) return '';
+  const l = echeancesAEmettre(), regul = S.data.contrats.filter(regulAttendue);
+  if (!l.length && !regul.length) return '';
+  const tot = l.reduce((s, e) => s + e.montant, 0);
+  return '<div class="carte carte-pad encadre-ab" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + I('ecole') + 'Factures d\'abonnement à émettre</h2>' +
+    (l.length ? '<button class="btn btn-orange" data-act="ab-tout">' + I('ok') + 'Tout émettre (' + l.length + ' · ' + fcfa(tot) + ')</button>' : '') + '</div>' +
+    (compact ? '<p class="muet" style="margin:8px 0 0">' + (l.length ? l.length + ' échéance(s) arrivée(s) : ' + Array.from(new Set(l.map(e => e.contrat.clientNom))).slice(0, 4).map(esc).join(', ') + '. ' : '') + (regul.length ? regul.length + ' régularisation(s) d\'effectif à faire. ' : '') + '<a href="#/etablissements">Voir le détail</a></p>'
+      : (l.length ? '<div style="margin-top:8px">' + l.map(e => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(e.contrat.clientNom) + '</b><div class="muet">' + esc(e.lib) + ' · échéance du ' + dfmt(e.date) + '</div></div><span class="num fort">' + fcfa(e.montant) + '</span></div>').join('') + '</div>' : '') +
+        (regul.length ? '<div class="info" style="margin:10px 0 0">Régularisation trimestrielle de l\'effectif à faire : ' + regul.map(k => '<a href="#" data-act="ecole-voir" data-id="' + k.clientId + '">' + esc(k.clientNom) + '</a>').join(', ') + '.</div>' : '')) + '</div>';
+}
+
+/* ============ Page Établissements ============ */
+PAGES.etablissements = function () {
+  const q = norm(S.f.ecQ || ''), f = S.f.ecF || 'tous';
+  const l = ecoles().map(c => { const k = contratDe(c.id), s = situationEcole(c.id); return { c, k, s }; })
+    .filter(({ c, k, s }) => (!q || norm([c.nom, (c.ecole || {}).ville, (c.ecole || {}).directeur, (c.ecole || {}).idSchools].join(' ')).indexOf(q) >= 0) &&
+      (f === 'tous' || (f === 'retard' && s.retard.length) || (f === 'sans' && !k) || (f === 'suspendus' && k && k.statut === 'suspendu')))
+    .sort((a, b) => a.c.nom.localeCompare(b.c.nom));
+  const actifs = S.data.contrats.filter(k => k.statut === 'actif'), mrr = actifs.reduce((s, k) => s + mensuelContrat(k), 0);
+  const impAb = ecoles().reduce((s, c) => s + situationEcole(c.id).resteAb, 0), eleves = actifs.reduce((s, k) => s + ((MODES_CONTRAT[k.mode] || {}).parEleve ? num(k.effectif) : 0), 0);
+  const ecrit = !estAssocie() || niveauPage('etablissements') === 'ecrire';
+  return entete('Établissements', 'Écoles clientes, contrats DG SCHOOLS, échéances et impayés', ecrit ? btn('Nouvelle école', 'ecole-nouvelle', 'btn-orange', 'plus') : '') +
+    '<div class="grille g4" style="margin-bottom:16px">' + stat('Écoles sous contrat', actifs.length, ecoles().length + ' établissement(s) clients', 'ecole', ['#E8F0FC', '#164f96']) +
+    stat('Revenu mensuel moyen', fcfa(mrr), 'abonnements actifs, lissé sur 12 mois', 'argent', ['#E5F5EC', '#176b3b']) +
+    stat('Élèves couverts', eleves, 'effectifs déclarés (contrats par élève)', 'equipe', ['#FFF4E0', '#8a4f00']) +
+    stat('Abonnements impayés', fcfa(impAb), ecoles().filter(c => situationEcole(c.id).retard.length).length + ' école(s) en retard', 'alerte', ['#FDECEC', '#a11f1f']) + '</div>' +
+    encadreAbonnements(false) +
+    '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-ec" type="search" placeholder="École, ville, directeur, identifiant DG SCHOOLS…" value="' + esc(S.f.ecQ || '') + '" aria-label="Rechercher"></label>' +
+    '<div class="puces">' + [['tous', 'Toutes'], ['retard', 'En retard'], ['sans', 'Sans contrat'], ['suspendus', 'Suspendues']].map(([k, lib]) => '<button class="puce' + (f === k ? ' actif' : '') + '" data-act="ec-f" data-k="' + k + '">' + lib + '</button>').join('') + '</div></div>' +
+    (l.length ? '<div class="grille g3">' + l.map(({ c, k, s }) => '<div class="carte carte-pad clic ecole-carte" data-act="ecole-voir" data-id="' + c.id + '"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="fort">' + esc(c.nom) + '</div><div class="muet">' + esc([(c.ecole || {}).ville, (c.ecole || {}).directeur].filter(Boolean).join(' · ') || '—') + '</div></div>' + etatContrat(k, s) + '</div>' +
+      '<div class="muet" style="margin:10px 0">' + (k ? esc(MODES_CONTRAT[k.mode].lib) + ' · ' + resumeContrat(k) : 'Aucun contrat DG SCHOOLS') + '</div>' +
+      '<div class="calc-m"><div><span class="muet">Logiciel dû</span><b style="' + (s.resteAb ? 'color:var(--rouge)' : '') + '">' + fcfa(s.resteAb) + '</b></div><div><span class="muet">Impressions dues</span><b style="' + (s.resteImp ? 'color:var(--rouge)' : '') + '">' + fcfa(s.resteImp) + '</b></div><div><span class="muet">Total facturé</span><b>' + fcfa(s.totalAb + s.totalImp) + '</b></div></div></div>').join('') + '</div>'
+      : '<div class="carte">' + vide('ecole', ecoles().length ? 'Aucune école ne correspond' : 'Aucune école', 'Ajoutez vos écoles clientes et leur contrat DG SCHOOLS : les factures se prépareront seules à chaque échéance.', ecrit && !ecoles().length ? btn('Ajouter la première école', 'ecole-nouvelle', 'btn-orange', 'plus') : '') + '</div>');
+};
+POST.etablissements = c => { const q = $('#q-ec', c); if (q) q.oninput = () => { S.f.ecQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-ec'); n.focus(); n.setSelectionRange(pos, pos); }; };
+
+/* ----- Fiche école ----- */
+function ficheEcole(id) {
+  const c = client(id); if (!c) return;
+  const e = c.ecole || {}, k = contratDe(id), s = situationEcole(id), ecrit = !estAssocie() || niveauPage('etablissements') === 'ecrire';
+  const ech = k ? echeancesContrat(k, new Date(Date.now() + 120 * 864e5)) : [];
+  const etatEch = x => { const cmd = S.data.commandes.find(y => y.id === 'ab_' + k.id + '_' + x.cle); if (cmd) return reste(cmd) ? badge((cmd.paye ? 'Partiel · ' : 'À payer · ') + cmd.factureNumero, 'b-orange') : badge('Payée · ' + cmd.factureNumero, 'b-vert'); return x.date <= new Date() ? badge('À émettre', 'b-rouge') : badge('À venir', 'b-gris'); };
+  modal({
+    titre: c.nom, large: true,
+    corps: '<div class="detail-grille"><div><span>Ville</span>' + esc(e.ville || '—') + '</div><div><span>Fondateur / directeur</span>' + esc(e.directeur || '—') + '</div><div><span>Contact</span>' + esc(c.tel || '—') + (e.contact2 ? '<br>' + esc(e.contact2) : '') + '</div><div><span>Identifiant DG SCHOOLS</span>' + esc(e.idSchools || '—') + '</div><div><span>Effectif déclaré</span>' + (k && MODES_CONTRAT[k.mode].parEleve ? num(k.effectif) : esc(e.effectif || '—')) + '</div><div><span>État</span>' + etatContrat(k, s) + '</div></div>' +
+      '<div class="grille g3" style="margin:4px 0 16px">' + stat('Logiciel', fcfa(s.resteAb), 'reste dû sur ' + fcfa(s.totalAb) + ' facturés', 'ecole', ['#E8F0FC', '#164f96']) + stat('Impressions', fcfa(s.resteImp), 'reste dû sur ' + fcfa(s.totalImp), 'atelier', ['#FFF4E0', '#8a4f00']) + stat('Situation globale', fcfa(s.resteAb + s.resteImp), s.retard.length ? s.retard.length + ' facture(s) d\'abonnement en retard' : 'à jour', 'argent', s.resteAb + s.resteImp ? ['#FDECEC', '#a11f1f'] : ['#E5F5EC', '#176b3b']) + '</div>' +
+      (k ? '<h3 class="h3">Contrat DG SCHOOLS</h3><div class="detail-grille"><div><span>Mode</span>' + esc(MODES_CONTRAT[k.mode].lib) + '</div><div><span>Tarif</span>' + resumeContrat(k) + '</div><div><span>Année scolaire</span>' + num(k.nbMois || 9) + ' mois à partir de ' + MOIS_LONG[(num(k.moisDebut) || 10) - 1] + '</div><div><span>Période</span>du ' + (k.dateDebut ? dfmt(new Date(k.dateDebut + 'T00:00')) : '—') + (k.renouvAuto ? ', renouvelé automatiquement' : k.dateFin ? ' au ' + dfmt(new Date(k.dateFin + 'T00:00')) : '') + '</div>' +
+        (num(k.installation) ? '<div><span>Installation et formation</span>' + fcfa(k.installation) + '</div>' : '') + (num(k.garantie) ? '<div><span>Garantie</span>' + esc(k.garantieType || 'Avance') + ' de ' + fcfa(k.garantie) + '</div>' : '') + (num(k.minimum) ? '<div><span>Minimum par échéance</span>' + fcfa(k.minimum) + '</div>' : '') + '</div>' +
+        '<h3 class="h3">Échéancier</h3>' + (ech.length ? '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px;max-height:320px;overflow-y:auto"><table class="tab tab-pile"><tbody>' + ech.slice().reverse().map(x => '<tr><td><b>' + esc(x.cle === 'installation' ? 'Installation' : libMois(x.cle)) + '</b><div class="muet">' + esc(x.lib) + '</div></td><td class="num">' + fcfa(x.montant) + '</td><td>' + etatEch(x) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucune échéance pour le moment.</p>')
+        : '<div class="info">Cette école n\'a pas de contrat DG SCHOOLS. ' + (ecrit ? 'Ajoutez-en un pour préparer automatiquement ses factures.' : '') + '</div>') +
+      (s.ab.concat(s.imp).filter(x => reste(x) > 0).length ? '<h3 class="h3">Factures non soldées</h3>' + s.ab.concat(s.imp).filter(x => reste(x) > 0).map(x => '<div class="ligne-liste" data-cmd="' + x.id + '"><div><b>' + esc(x.factureNumero || x.numero) + '</b> <span class="muet">· ' + esc(resumeLignes(x)) + '</span><div class="muet">' + dfmt(toDate(x.createdAt)) + '</div></div><span class="num fort" style="color:var(--rouge)">' + fcfa(reste(x)) + '</span></div>').join('') : ''),
+    pied: (ecrit ? '<button class="btn btn-clair btn-petit" data-a="ecole">' + I('modifier') + 'École</button><button class="btn btn-clair btn-petit" data-a="contrat">' + I('ecole') + (k ? 'Contrat' : 'Créer le contrat') + '</button>' +
+      (k && MODES_CONTRAT[k.mode].parEleve && k.statut === 'actif' ? '<button class="btn btn-clair btn-petit" data-a="regul">Régulariser l\'effectif</button>' : '') +
+      (k && k.statut !== 'termine' ? '<button class="btn btn-clair btn-petit" data-a="susp">' + (k.statut === 'suspendu' ? 'Réactiver' : 'Suspendre') + '</button>' : '') : '') +
+      (s.resteAb + s.resteImp > 0 ? '<button class="btn btn-clair btn-petit" data-a="lettre">' + I('imprimer') + 'Lettre de relance</button>' + (c.tel ? '<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'Relancer</button>' : '') : '') +
+      (peut('commandes') && role() !== 'operateur' && !estAssocie() ? '<button class="btn btn-orange btn-petit" data-a="imp">' + I('plus') + 'Commande d\'impression</button>' : ''),
+    ouvert: (el, fermer) => el.addEventListener('click', async ev => {
+      const r = ev.target.closest('[data-cmd]'); if (r) { fermer(); detailCommande(r.dataset.cmd); return; }
+      const a = ev.target.closest('[data-a]'); if (!a) return; const act = a.dataset.a;
+      if (act === 'ecole') { fermer(); formEcole(c); }
+      else if (act === 'contrat') { fermer(); formContrat(c, k); }
+      else if (act === 'regul') { fermer(); formRegul(k); }
+      else if (act === 'susp') { const nv = k.statut === 'suspendu' ? 'actif' : 'suspendu'; if (await confirmer((nv === 'suspendu' ? 'Suspendre' : 'Réactiver') + ' le contrat de ' + c.nom + ' ?' + (nv === 'suspendu' ? ' Aucune facture ne sera préparée pendant la suspension.' : ''), nv === 'suspendu' ? 'Suspendre' : 'Réactiver', nv === 'suspendu')) { await ecrire(db.collection('contrats').doc(k.id).update({ statut: nv, updatedAt: now() }), 'Contrat ' + (nv === 'suspendu' ? 'suspendu' : 'réactivé')); journaliser('droits', 'Contrat DG SCHOOLS ' + c.nom + ' : ' + nv); fermer(); } }
+      else if (act === 'lettre') lettreRelance(c, s);
+      else if (act === 'wa') relanceWa(c, s);
+      else if (act === 'imp') { fermer(); if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = c.nom; S.cpt.clientTel = c.tel || ''; location.hash = '#/comptoir'; } else formCommande(null, 'commande', c); }
+    })
+  });
+}
+
+/* ----- Formulaires ----- */
+function formEcole(x, suite) {
+  const nouveau = !x; x = x || { type: 'etablissement', ecole: {} };
+  const e = x.ecole || {};
+  modal({
+    titre: nouveau ? 'Nouvelle école' : 'École · ' + x.nom,
+    corps: '<form id="f-ecole">' + champ('Nom de l\'établissement', input('nom', x.nom, 'required placeholder="Ex. : Institut Franco-Arabe Ibn Baz"')) +
+      '<div class="ligne-champs">' + champ('Ville / commune', input('ville', e.ville, 'placeholder="Ex. : Anyama"')) + champ('Fondateur ou directeur', input('directeur', e.directeur)) + '</div>' +
+      '<div class="ligne-champs">' + champ('Téléphone / WhatsApp', input('tel', x.tel, 'type="tel" inputmode="tel"')) + champ('Autre contact (comptable, secrétariat…)', input('contact2', e.contact2)) + '</div>' +
+      '<div class="ligne-champs">' + champ('E-mail', input('email', x.email, 'type="email"')) + champ('Identifiant de l\'école dans DG SCHOOLS', input('idSchools', e.idSchools, 'placeholder="Ex. : IFAIB-001"')) + '</div>' +
+      champ('Remise sur les impressions (%)', input('remisePct', x.remisePct || '', (estAdmin() ? '' : 'disabled ') + 'inputmode="decimal" placeholder="0"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ecole">' + I('ok') + (nouveau ? 'Enregistrer et créer le contrat' : 'Enregistrer') + '</button>',
+    ouvert: (el, fermer) => {
+      $('#b-ecole', el).onclick = async () => {
+        const f = $('#f-ecole', el), d = { nom: v(f, 'nom'), tel: v(f, 'tel'), whatsapp: v(f, 'tel'), email: v(f, 'email'), type: 'etablissement', entreprise: v(f, 'nom'), adresse: v(f, 'ville'),
+          ecole: { ville: v(f, 'ville'), directeur: v(f, 'directeur'), contact2: v(f, 'contact2'), idSchools: v(f, 'idSchools'), effectif: (x.ecole || {}).effectif || '' }, updatedAt: now() };
+        if (estAdmin()) d.remisePct = num(v(f, 'remisePct'));
+        if (!d.nom) return toast('Le nom est obligatoire.', true);
+        if (nouveau && S.data.clients.some(y => norm(y.nom) === norm(d.nom))) {
+          const ex = S.data.clients.find(y => norm(y.nom) === norm(d.nom));
+          if (!await confirmer('« ' + ex.nom + ' » existe déjà dans les clients. Le transformer en établissement ?', 'Oui, c\'est la même école')) return;
+          await ecrire(db.collection('clients').doc(ex.id).update(d)); fermer(); toast('Client transformé en établissement'); setTimeout(() => formContrat(Object.assign({}, ex, d), null), 250); return;
+        }
+        if (!nouveau) { await ecrire(db.collection('clients').doc(x.id).update(d)); fermer(); toast('École enregistrée'); return; }
+        const r = db.collection('clients').doc(); await ecrire(r.set(Object.assign(d, { createdAt: now() }))); fermer(); toast('École ajoutée');
+        setTimeout(() => formContrat(Object.assign({ id: r.id }, d), null), 250);
+      };
+    }
+  });
+}
+function formContrat(c, k) {
+  const nouveau = !k, an = new Date().getFullYear(), mm = new Date().getMonth() + 1;
+  k = k || { mode: 'eleve_mois', moisDebut: 10, nbMois: 9, jour: 5, nbEcheances: 3, dateDebut: isoJour(new Date()), renouvAuto: true, statut: 'actif', garantieType: 'Avance' };
+  const opts = Object.keys(MODES_CONTRAT).map(m => '<label class="mode-c"><input type="radio" name="mode" value="' + m + '"' + (k.mode === m ? ' checked' : '') + '><span><b>' + MODES_CONTRAT[m].lib + '</b><small>' + ({ eleve_mois: 'Effectif × prix × mois facturés', eleve_an: 'Effectif × prix annuel, en une ou plusieurs fois', forfait_mois: 'Montant fixe chaque mois scolaire', forfait_an: 'Montant fixe par année, en une ou plusieurs fois' })[m] + '</small></span></label>').join('');
+  modal({
+    titre: (nouveau ? 'Contrat DG SCHOOLS · ' : 'Contrat · ') + c.nom, large: true,
+    corps: '<form id="f-contrat"><p class="lbl">Mode de facturation</p><div class="modes-c">' + opts + '</div>' +
+      '<div class="ligne-champs">' + champ('Prix (F CFA)', input('prix', k.prix || '', 'inputmode="numeric" required')) + champ('Effectif déclaré (élèves)', input('effectif', k.effectif || '', 'inputmode="numeric"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Premier mois de l\'année scolaire', select('moisDebut', MOIS_LONG.map((m, i) => ({ v: String(i + 1), l: m })), String(k.moisDebut || 10))) + champ('Mois scolaires facturés', select('nbMois', [8, 9, 10, 11, 12].map(n => ({ v: String(n), l: n + ' mois' })), String(k.nbMois || 9))) + '</div>' +
+      '<div class="ligne-champs">' + champ('Paiement annuel en', select('nbEcheances', [1, 2, 3, 4, 9].map(n => ({ v: String(n), l: n === 1 ? 'une fois' : n + ' fois' })), String(k.nbEcheances || 3))) + champ('Jour d\'échéance dans le mois', input('jour', k.jour || 5, 'inputmode="numeric"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Date de début', input('dateDebut', k.dateDebut, 'type="date" required')) + champ('Date de fin (vide si renouvelé)', input('dateFin', k.dateFin || '', 'type="date"')) + '</div>' +
+      '<label class="check" style="margin-bottom:12px"><input type="checkbox" name="renouvAuto"' + (k.renouvAuto ? ' checked' : '') + '> Renouvellement automatique chaque année scolaire</label>' +
+      '<div class="ligne-champs">' + champ('Frais d\'installation et de formation (F)', input('installation', k.installation || '', 'inputmode="numeric" placeholder="0"')) + champ('Minimum facturé par échéance (F)', input('minimum', k.minimum || '', 'inputmode="numeric" placeholder="aucun"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Garantie de paiement', select('garantieType', ['Avance', 'Caution'], k.garantieType || 'Avance')) + champ('Montant de la garantie (F)', input('garantie', k.garantie || '', 'inputmode="numeric" placeholder="0"')) + '</div>' +
+      '<div id="ct-apercu"></div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-contrat">' + I('ok') + 'Enregistrer le contrat</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-contrat', el);
+      const lire = () => ({ mode: (f.querySelector('[name=mode]:checked') || {}).value || 'eleve_mois', prix: num(v(f, 'prix')), effectif: num(v(f, 'effectif')), moisDebut: num(v(f, 'moisDebut')), nbMois: num(v(f, 'nbMois')), nbEcheances: num(v(f, 'nbEcheances')),
+        jour: Math.min(28, Math.max(1, num(v(f, 'jour')) || 5)), dateDebut: v(f, 'dateDebut'), dateFin: v(f, 'dateFin'), renouvAuto: f.querySelector('[name=renouvAuto]').checked, installation: num(v(f, 'installation')), minimum: num(v(f, 'minimum')),
+        garantieType: v(f, 'garantieType'), garantie: num(v(f, 'garantie')) });
+      const apercu = () => {
+        const d = lire(), M = MODES_CONTRAT[d.mode];
+        f.querySelector('[name=effectif]').closest('.champ').style.opacity = M.parEleve ? 1 : .45;
+        f.querySelector('[name=nbEcheances]').closest('.champ').style.opacity = M.mensuel ? .45 : 1;
+        const annuel = M.mensuel ? Math.max(M.parEleve ? d.effectif * d.prix : d.prix, d.minimum) * d.nbMois : (M.parEleve ? d.effectif * d.prix : d.prix);
+        const parEch = M.mensuel ? annuel / Math.max(1, d.nbMois) : annuel / Math.max(1, d.nbEcheances);
+        const prochaines = d.dateDebut ? echeancesContrat(Object.assign({}, d, { id: 'x' }), new Date(Date.now() + 400 * 864e5)).filter(e => e.cle !== 'installation').slice(0, 3) : [];
+        $('#ct-apercu', el).innerHTML = '<div class="apercu"><div><span class="muet">Par année scolaire</span><b>' + fcfa(annuel) + '</b></div><div><span class="muet">Par échéance</span><b>' + fcfa(Math.round(parEch)) + '</b></div><div><span class="muet">Revenu mensuel moyen</span><b>' + fcfa(Math.round(annuel / 12)) + '</b></div></div>' +
+          (prochaines.length ? '<p class="muet" style="margin:8px 0 0">Premières échéances : ' + prochaines.map(e => libMois(e.cle) + ' (' + fcfa(e.montant) + ')').join(', ') + '.</p>' : '');
+      };
+      f.addEventListener('input', apercu); f.addEventListener('change', apercu); apercu();
+      $('#b-contrat', el).onclick = async () => {
+        const d = lire(); if (!d.prix) return toast('Indiquez le prix.', true);
+        if (MODES_CONTRAT[d.mode].parEleve && !d.effectif) return toast('Indiquez l\'effectif déclaré.', true);
+        if (!d.dateDebut) return toast('Indiquez la date de début.', true);
+        Object.assign(d, { clientId: c.id, clientNom: c.nom, updatedAt: now() });
+        if (nouveau) { await ecrire(db.collection('contrats').add(Object.assign(d, { statut: 'actif', facturees: [], regulApres: 0, createdAt: now(), createdBy: S.profil.nom }))); journaliser('prix', 'Nouveau contrat DG SCHOOLS ' + c.nom + ' : ' + MODES_CONTRAT[d.mode].lib + ' · ' + fcfa(d.prix)); }
+        else {
+          const ch = ['mode', 'prix', 'effectif', 'minimum'].filter(x => String(k[x] || 0) !== String(d[x] || 0));
+          await ecrire(db.collection('contrats').doc(k.id).update(d));
+          if (ch.length) journaliser('prix', 'Contrat DG SCHOOLS ' + c.nom + ' modifié : ' + ch.map(x => x + ' ' + (k[x] || 0) + ' → ' + d[x]).join(', '));
+        }
+        if (num(d.effectif)) db.collection('clients').doc(c.id).update({ 'ecole.effectif': d.effectif }).catch(() => {});
+        fermer(); toast('Contrat enregistré'); setTimeout(() => ficheEcole(c.id), 250);
+      };
+    }
+  });
+}
+function formRegul(k) {
+  const M = MODES_CONTRAT[k.mode], an = echeancesContrat(k, new Date());
+  const facturees = an.filter(e => e.cle !== 'installation' && (k.facturees || []).indexOf(e.cle) >= 0);
+  const dernieres = facturees.slice(-3);
+  modal({
+    titre: 'Régularisation de l\'effectif · ' + k.clientNom,
+    corps: '<div class="info">Effectif facturé : <b>' + num(k.effectif) + ' élèves</b>. Si l\'école en a davantage, le complément est facturé sur les ' + (M.mensuel ? dernieres.length + ' derniers mois facturés' : 'échéances déjà facturées de l\'année') + ', et le nouvel effectif s\'applique aux prochaines factures.</div>' +
+      '<form id="f-regul">' + champ('Effectif réel constaté (élèves)', input('reel', '', 'inputmode="numeric" required')) + champ('Source (facultatif)', input('src', '', 'placeholder="Ex. : liste des élèves DG SCHOOLS du ' + dfmt(new Date()) + '"')) + '</form><div id="rg-res"></div>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-regul">' + I('ok') + 'Valider</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-regul', el);
+      const calc = () => {
+        const reel = num(v(f, 'reel')), ecart = reel - num(k.effectif);
+        const base = M.mensuel ? dernieres : facturees.filter(e => e.annee === (facturees[facturees.length - 1] || {}).annee);
+        const montant = ecart > 0 ? Math.round(base.reduce((s, e) => s + (M.mensuel ? ecart * num(k.prix) : ecart * num(k.prix) * (e.montant / Math.max(1, num(k.effectif) * num(k.prix)))), 0)) : 0;
+        $('#rg-res', el).innerHTML = reel ? '<div class="apercu"><div><span class="muet">Écart</span><b>' + (ecart > 0 ? '+' : '') + ecart + ' élève(s)</b></div><div><span class="muet">Complément à facturer</span><b>' + fcfa(montant) + '</b></div></div>' + (ecart < 0 ? '<p class="muet" style="margin:8px 0 0">Effectif en baisse : rien n\'est remboursé ; le nouvel effectif s\'appliquera aux prochaines factures.</p>' : '') : '';
+        return { reel, ecart, montant, base };
+      };
+      f.addEventListener('input', calc);
+      $('#b-regul', el).onclick = async () => {
+        const r = calc(); if (!r.reel) return toast('Indiquez l\'effectif réel.', true);
+        const nbFact = (k.facturees || []).filter(x => x !== 'installation' && x.indexOf('regul') < 0).length;
+        if (r.montant > 0) {
+          if (!await confirmer('Facturer un complément de ' + fcfa(r.montant) + ' (' + r.ecart + ' élève(s) de plus) à ' + k.clientNom + ' ?', 'Facturer le complément')) return;
+          await factureAbonnementLibre(k, 'regul-' + isoJour(new Date()) + '-' + Date.now().toString(36), 'Régularisation d\'effectif DG SCHOOLS · ' + num(k.effectif) + ' → ' + r.reel + ' élèves · ' + (M.mensuel ? r.base.map(e => libMois(e.cle)).join(', ') : 'année ' + ((r.base[0] || {}).annee || '')), r.montant);
+        }
+        await ecrire(db.collection('contrats').doc(k.id).update({ effectif: r.reel, regulApres: nbFact, regularisations: FV.arrayUnion({ le: new Date().toISOString(), de: num(k.effectif), a: r.reel, montant: r.montant, source: v(f, 'src'), par: S.profil.nom }), updatedAt: now() }));
+        db.collection('clients').doc(k.clientId).update({ 'ecole.effectif': r.reel }).catch(() => {});
+        journaliser('prix', 'Régularisation d\'effectif ' + k.clientNom + ' : ' + num(k.effectif) + ' → ' + r.reel + (r.montant ? ' · complément ' + fcfa(r.montant) : ''));
+        fermer(); toast('Effectif mis à jour'); setTimeout(() => ficheEcole(k.clientId), 250);
+      };
+    }
+  });
+}
+
+/* ----- Relances ----- */
+function relanceWa(c, s) {
+  const tel = telWa(c.tel); if (!tel) return toast('Pas de numéro pour cette école.', true);
+  const l = s.ab.concat(s.imp).filter(x => reste(x) > 0), e = ent();
+  const t = 'Bonjour ' + ((c.ecole || {}).directeur || c.nom) + ',\nSauf erreur de notre part, les factures suivantes de ' + c.nom + ' restent à régler chez ' + e.nom + ' :\n' + l.map(x => '• ' + (x.factureNumero || x.numero) + ' du ' + dfmt(toDate(x.createdAt)) + ' : ' + fcfa(reste(x))).join('\n') + '\nTOTAL : ' + fcfa(s.resteAb + s.resteImp) + '\nMerci de nous indiquer la date de règlement (espèces, Wave, Orange Money…).\nCordialement, ' + S.profil.nom + ' · ' + e.nom + (e.tel ? ' · ' + e.tel : '');
+  window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  journaliser('demande', 'Relance WhatsApp ' + c.nom + ' · ' + fcfa(s.resteAb + s.resteImp));
+}
+function lettreRelance(c, s) {
+  const l = s.ab.concat(s.imp).filter(x => reste(x) > 0), e = ent(), ec = c.ecole || {};
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() +
+    '<div style="display:flex;justify-content:space-between;gap:20px;margin:18px 0"><div>Réf. : RL-' + isoJour(new Date()).replace(/-/g, '') + '<br>Objet : <b>relance pour factures impayées</b></div><div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:240px"><b>' + esc(c.nom) + '</b>' + (ec.directeur ? '<br>À l\'attention de ' + esc(ec.directeur) : '') + (ec.ville ? '<br>' + esc(ec.ville) : '') + '</div></div>' +
+    '<p style="text-align:right">' + esc(ec.ville ? 'Abidjan' : 'Abidjan') + ', le ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</p>' +
+    '<p>Madame, Monsieur,</p><p style="line-height:1.6">Sauf erreur ou omission de notre part, les factures ci-dessous restent impayées à ce jour. Nous vous remercions de bien vouloir procéder à leur règlement dans les meilleurs délais, ou de nous contacter pour convenir d\'un échéancier.</p>' +
+    '<table><thead><tr><th>Facture</th><th>Date</th><th>Objet</th><th class="num">Montant</th><th class="num">Reste dû</th></tr></thead><tbody>' + l.map(x => '<tr><td>' + esc(x.factureNumero || x.numero) + '</td><td>' + dfmt(toDate(x.createdAt)) + '</td><td>' + esc(resumeLignes(x)) + '</td><td class="num">' + fcfa(du(x)) + '</td><td class="num"><b>' + fcfa(reste(x)) + '</b></td></tr>').join('') + '</tbody></table>' +
+    '<div class="tot"><div class="g"><span>TOTAL DÛ</span><span>' + fcfa(s.resteAb + s.resteImp) + '</span></div></div>' +
+    '<p style="line-height:1.6;margin-top:18px">Si le règlement a été effectué entre-temps, nous vous prions de ne pas tenir compte de cette lettre. Nous vous remercions de votre confiance et vous prions d\'agréer, Madame, Monsieur, l\'expression de nos salutations distinguées.</p>' +
+    '<div class="doc-sign"><div></div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '<br><br>Signature et cachet</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  journaliser('demande', 'Lettre de relance ' + c.nom + ' · ' + fcfa(s.resteAb + s.resteImp));
+  setTimeout(() => window.print(), 150);
 }
 
 /* ============ Documents imprimables ============ */
@@ -1975,6 +2281,10 @@ const ACT = {
   'nouvelle-commande': () => formCommande(null, 'commande'),
   aller: d => { location.hash = '#/' + d.r; },
   'pdg-t': d => { S.f.pdgT = d.k; page(); },
+  'ecole-nouvelle': () => formEcole(),
+  'ecole-voir': d => ficheEcole(d.id),
+  'ec-f': d => { S.f.ecF = d.k; page(); },
+  'ab-tout': async (d, el) => { const l = echeancesAEmettre(); if (!l.length) return; if (!await confirmer('Émettre ' + l.length + ' facture(s) d\'abonnement pour ' + fcfa(l.reduce((s, e) => s + e.montant, 0)) + ' ? Chaque facture reçoit son numéro définitif.', 'Tout émettre')) return; if (el) el.disabled = true; await emettreEcheances(l); },
   'pdg-lock': () => { S.pdgOk = false; page(); },
   'assoc-nouveau': () => formAssocie(),
   'assoc-voir': d => formAssocie((S.data.associes || []).find(x => x.id === d.id)),
