@@ -60,6 +60,7 @@ const P = {
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
   fleche: '<path d="m9 18 6-6-6-6"/>',
   'fleche-g': '<path d="m15 18-6-6 6-6"/>',
+  banque: '<path d="M3 10h18L12 4z"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18"/>',
   projet: '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
   stagiaire: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/><path d="m16 3 3-1"/>',
   chantier: '<path d="M2 20h20"/><path d="M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/>',
@@ -100,10 +101,10 @@ function marqueSVG() {
 }
 
 /* ============ État ============ */
-const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'projets', 'stagiaires', 'formations', 'missions', 'partenaires', 'chantier', 'users'];
+const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'projets', 'stagiaires', 'formations', 'missions', 'partenaires', 'chantier', 'tresorerie', 'budgets', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [], tresorerie: [], budgets: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
@@ -130,6 +131,7 @@ const NAV = [
   { id: 'education', lib: 'Éducation et formation', ic: 'stagiaire', g: 'Pôles', roles: ['admin', 'caissier'] },
   { id: 'pdg', lib: 'Espace PDG', ic: 'bouclier', g: 'Direction', roles: ['pdg'] },
   { id: 'chantier', lib: 'Projet d\'école', ic: 'chantier', g: 'Direction', roles: ['pdg'] },
+  { id: 'finances', lib: 'Finances du groupe', ic: 'banque', g: 'Direction', roles: ['admin'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
   { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] }
@@ -775,14 +777,15 @@ function formDepense() {
     titre: 'Nouvelle dépense',
     corps: '<form id="f-dep">' + champ('Libellé', input('libelle', '', 'required placeholder="Ex. : 10 rames de papier A4"')) +
       '<div class="ligne-champs">' + champ('Montant (F CFA)', input('montant', '', 'inputmode="numeric" required')) + champ('Catégorie', select('categorie', CAT_DEP, CAT_DEP[0])) + '</div>' +
-      '<div class="ligne-champs">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + champ('Date', input('date', isoJour(new Date()), 'type="date"')) + '</div></form>',
+      '<div class="ligne-champs">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + champ('Date', input('date', isoJour(new Date()), 'type="date"')) + '</div>' +
+      champ('Pôle concerné', select('pole', POLES, 'DG Imprimerie')) + '</form>',
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-dep">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => {
       $('#b-dep', el).onclick = () => {
         const f = $('#f-dep', el), m = num(v(f, 'montant'));
         if (!v(f, 'libelle') || m <= 0) return toast('Libellé et montant obligatoires.', true);
         const jd = v(f, 'date'), d = jd ? new Date(jd + 'T' + new Date().toTimeString().slice(0, 8)) : new Date();
-        ecrire(db.collection('depenses').add({ libelle: v(f, 'libelle'), montant: m, categorie: v(f, 'categorie'), mode: v(f, 'mode'), date: TS.fromDate(d), par: S.profil.nom, createdAt: now() }));
+        ecrire(db.collection('depenses').add({ libelle: v(f, 'libelle'), montant: m, categorie: v(f, 'categorie'), mode: v(f, 'mode'), pole: v(f, 'pole'), date: TS.fromDate(d), par: S.profil.nom, createdAt: now() }));
         fermer(); toast('Dépense enregistrée');
       };
     }
@@ -1544,7 +1547,7 @@ const MODULES_ASSOC = [
   { k: 'cellule', lib: 'Cellule scientifique', pages: ['cellule'], ecrit: ['projets', 'depenses', 'titres'], lit: ['clients'] },
   { k: 'education', lib: 'Éducation et formation', pages: ['education'], ecrit: ['stagiaires', 'formations', 'missions', 'partenaires', 'commandes', 'factures', 'paiements', 'compteurs', 'clients'], lit: [] },
   { k: 'chantier', lib: 'Projet de construction de l\'école du groupe', pages: ['chantier'], ecrit: ['chantier'], lit: [] },
-  { k: 'finances', lib: 'Finances : caisse, dépenses et rapports', pages: ['caisse', 'rapports'], ecrit: ['paiements', 'depenses', 'clotures', 'commandes'], lit: ['clients', 'factures', 'achats', 'stock'] }
+  { k: 'finances', lib: 'Finances : caisse, dépenses, trésorerie et rapports', pages: ['caisse', 'rapports', 'finances'], ecrit: ['paiements', 'depenses', 'clotures', 'commandes', 'tresorerie', 'budgets', 'achats'], lit: ['clients', 'factures', 'achats', 'stock'] }
 ];
 const POLES = ['DG Imprimerie', 'DG Éditions', 'DG SCHOOLS', 'Cellule scientifique', 'Éducation et formation'];
 const droitA = k => (S.profil && S.profil.droits && S.profil.droits[k]) || '';
@@ -1754,7 +1757,7 @@ function pdgVue() {
   const caM = somme(cmds.filter(c => entre(toDate(c.createdAt), m0)), c => du(c));
   const evol = encP ? Math.round((encM - encP) / encP * 100) : null;
   /* Trésorerie par compte (depuis le début) : encaissements − dépenses */
-  const treso = MODES.map(m => ({ m, e: somme(pay.filter(p => (p.mode || 'Espèces') === m), p => p.montant), s: somme(dep.filter(x => (x.mode || 'Espèces') === m), x => x.montant) })).filter(x => x.e || x.s);
+  const sc = soldesComptes(), treso = COMPTES.map(c => ({ m: c, e: sc[c].init + sc[c].entrees, s: sc[c].sorties })).filter(x => x.e || x.s);
   /* Créances par ancienneté */
   const ages = [[0, 30, '0 à 30 jours'], [31, 60, '31 à 60 jours'], [61, 1e9, 'Plus de 60 jours']].map(([a, b, l]) => { const cs = cmds.filter(c => reste(c) > 0 && (() => { const j = Math.floor((auj - debutJour(toDate(c.createdAt) || new Date())) / 864e5); return j >= a && j <= b; })()); return { l, n: cs.length, t: somme(cs, reste) }; });
   const debiteurs = {}; cmds.filter(c => reste(c) > 0).forEach(c => { debiteurs[c.clientNom] = (debiteurs[c.clientNom] || 0) + reste(c); });
@@ -1772,7 +1775,7 @@ function pdgVue() {
     '<div class="grille g2" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Chiffre d\'affaires par pôle (ce mois)</h2>' +
     POLES.map((p, i) => { const v_ = somme(cmds.filter(c => entre(toDate(c.createdAt), m0) && (c.pole || 'DG Imprimerie') === p), c => du(c)); return ligne(esc(p), '<b>' + fcfa(v_) + '</b>'); }).join('') + '</div>' +
     '<div class="carte carte-pad"><h2>Trésorerie par compte</h2>' + (treso.length ? treso.map(x => ligne(esc(x.m), '<b style="color:' + (x.e - x.s < 0 ? 'var(--rouge)' : 'inherit') + '">' + fcfa(x.e - x.s) + '</b>', 'entrées ' + fcfa(x.e) + ' · sorties ' + fcfa(x.s))).join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') +
-    '<p class="muet" style="margin:10px 0 0">Solde théorique depuis le début (sans les apports ni les transferts, prévus au lot 6).</p></div></div>' +
+    '<p class="muet" style="margin:10px 0 0">Solde théorique, avec soldes de départ, transferts, apports et retraits. <a href="#/finances" data-act="fin-t" data-k="tresorerie">Détail de la trésorerie</a></p></div></div>' +
     '<div class="grille g3" style="margin-bottom:16px"><div class="carte carte-pad"><h2>Créances par ancienneté</h2>' + ages.map(x => ligne(x.l, '<b>' + fcfa(x.t) + '</b>', x.n + ' commande(s)')).join('') + '</div>' +
     '<div class="carte carte-pad"><h2>Plus gros débiteurs</h2>' + (top(debiteurs).map(([n, t]) => ligne(esc(n), '<b style="color:var(--rouge)">' + fcfa(t) + '</b>')).join('') || '<p class="muet" style="margin:0">Aucune créance.</p>') + '</div>' +
     '<div class="carte carte-pad"><h2>Meilleurs clients (12 mois)</h2>' + (top(meilleurs).map(([n, t]) => ligne(esc(n), '<b>' + fcfa(t) + '</b>')).join('') || '<p class="muet" style="margin:0">Pas encore de commandes.</p>') + '</div></div>' +
@@ -2906,6 +2909,224 @@ function formChantierDep() {
       await ecrire(db.collection('chantier').add(d), 'Dépense enregistrée'); journaliser('prix', 'Projet d\'école · dépense ' + d.poste + ' : ' + d.libelle + ' · ' + fcfa(d.montant)); fermer(); }; } });
 }
 
+/* ============ LOT 6 · Finances consolidées, trésorerie, budget, dossier comptable ============ */
+const COMPTES = ['Caisse espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Banque'];
+const MODE_COMPTE = { 'Espèces': 'Caisse espèces', 'Wave': 'Wave', 'Orange Money': 'Orange Money', 'MTN MoMo': 'MTN MoMo', 'Moov Money': 'Moov Money', 'Virement': 'Banque', 'Chèque': 'Banque' };
+const compteDe = mode => MODE_COMPTE[mode || 'Espèces'] || 'Caisse espèces';
+const poleCmd = c => (c && c.pole) || 'DG Imprimerie';
+const poleDep = d => d.pole || 'DG Imprimerie';
+const datePay = p => toDate(p.date || p.createdAt);
+const dateDep = d => toDate(d.date || d.createdAt);
+const moisCle = d => d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : '';
+const libMoisCourt = k => { const [a, m] = k.split('-'); return MOIS[+m - 1] + ' ' + String(a).slice(2); };
+const decalerMois = (k, n) => { const [a, m] = k.split('-').map(Number), d = new Date(a, m - 1 + n, 1); return moisCle(d); };
+
+/* Soldes des comptes de trésorerie : solde initial + encaissements − dépenses ± transferts, apports, retraits */
+function soldesComptes(jusqua) {
+  const s = {}; COMPTES.forEach(c => { s[c] = { init: 0, entrees: 0, sorties: 0, solde: 0 }; });
+  const ok = d => !jusqua || (d && d < jusqua);
+  S.data.tresorerie.forEach(t => {
+    if (t.type === 'init' && s[t.compte]) s[t.compte].init = num(t.montant);
+    if (!ok(toDate(t.date ? new Date(t.date + 'T12:00') : t.createdAt))) return;
+    if (t.type === 'transfert') { if (s[t.de]) s[t.de].sorties += num(t.montant); if (s[t.vers]) s[t.vers].entrees += num(t.montant); }
+    if (t.type === 'apport' && s[t.compte]) s[t.compte].entrees += num(t.montant);
+    if (t.type === 'retrait' && s[t.compte]) s[t.compte].sorties += num(t.montant);
+  });
+  S.data.paiements.forEach(p => { if (ok(datePay(p))) s[compteDe(p.mode)].entrees += num(p.montant); });
+  S.data.depenses.forEach(d => { if (ok(dateDep(d))) s[compteDe(d.mode)].sorties += num(d.montant); });
+  COMPTES.forEach(c => { s[c].solde = s[c].init + s[c].entrees - s[c].sorties; });
+  return s;
+}
+/* Chiffres d'un mois, par pôle : chiffre d'affaires facturé/engagé, encaissements, dépenses, résultat */
+function chiffresMois(k) {
+  const [a, m] = k.split('-').map(Number), d0 = new Date(a, m - 1, 1), d1 = new Date(a, m, 1), dans = d => d && d >= d0 && d < d1;
+  const cmdById = {}; S.data.commandes.forEach(c => { cmdById[c.id] = c; });
+  const P = {}; POLES.forEach(p => { P[p] = { ca: 0, enc: 0, dep: 0 }; });
+  const add = (p, k_, v_) => { if (!P[p]) P[p] = { ca: 0, enc: 0, dep: 0 }; P[p][k_] += v_; };
+  S.data.commandes.filter(c => c.type === 'commande' && c.statut !== 'annulée' && !c.interne && dans(toDate(c.createdAt))).forEach(c => add(poleCmd(c), 'ca', du(c)));
+  S.data.factures.filter(f => f.type === 'avoir' && dans(toDate(f.date || f.createdAt))).forEach(f => { const c = cmdById[f.commandeId]; if (!c || !dans(toDate(c.createdAt))) add(poleCmd(c), 'ca', -num(f.montant)); });
+  S.data.paiements.filter(p => dans(datePay(p))).forEach(p => add(poleCmd(cmdById[p.commandeId]), 'enc', num(p.montant)));
+  const cat = {}; S.data.depenses.filter(d => dans(dateDep(d))).forEach(d => { add(poleDep(d), 'dep', num(d.montant)); cat[d.categorie || 'Autre'] = (cat[d.categorie || 'Autre'] || 0) + num(d.montant); });
+  const tot = Object.values(P).reduce((s, x) => ({ ca: s.ca + x.ca, enc: s.enc + x.enc, dep: s.dep + x.dep }), { ca: 0, enc: 0, dep: 0 });
+  return { k, d0, d1, P, cat, tot };
+}
+/* Dettes fournisseurs : achats non payés */
+const dettes = () => S.data.achats.filter(x => x.paye === false && !x.regle);
+
+/* ============ Page Finances ============ */
+const ONGLETS_FIN = [['synthese', 'Synthèse du mois'], ['tresorerie', 'Trésorerie'], ['creances', 'Créances et dettes'], ['budget', 'Budget'], ['comptable', 'Dossier comptable']];
+PAGES.finances = function () {
+  const t = S.f.finT || 'synthese', k = S.f.finM || moisCle(new Date());
+  return entete('Finances du groupe', 'Comptabilité de gestion : elle prépare le travail du comptable, elle ne le remplace pas',
+    '<div class="mois-nav"><button class="btn-icone" data-act="fin-m" data-k="-1" aria-label="Mois précédent">' + I('fleche-g') + '</button><b>' + esc(MOIS_LONG[+k.split('-')[1] - 1] + ' ' + k.split('-')[0]) + '</b><button class="btn-icone" data-act="fin-m" data-k="1" aria-label="Mois suivant"' + (k >= moisCle(new Date()) ? ' disabled' : '') + '>' + I('fleche') + '</button></div>') +
+    '<div class="puces onglets" style="margin-bottom:16px">' + ONGLETS_FIN.map(([x, l]) => '<button class="puce' + (t === x ? ' actif' : '') + '" data-act="fin-t" data-k="' + x + '">' + l + '</button>').join('') + '</div>' +
+    ({ synthese: finSynthese, tresorerie: finTresorerie, creances: finCreances, budget: finBudget, comptable: finComptable }[t] || finSynthese)(k);
+};
+function finSynthese(k) {
+  const c = chiffresMois(k), prev = chiffresMois(decalerMois(k, -1)), T = c.tot, res = T.ca - T.dep, cash = T.enc - T.dep;
+  const ev = (a, b) => b ? ' · ' + (a >= b ? '+' : '') + Math.round((a - b) / Math.abs(b) * 100) + ' % / mois précédent' : '';
+  const mois = []; for (let i = 11; i >= 0; i--) mois.push(chiffresMois(decalerMois(k, -i)));
+  const max = Math.max(1, ...mois.map(x => Math.max(x.tot.ca, x.tot.dep, x.tot.enc)));
+  const cats = Object.entries(c.cat).sort((a, b) => b[1] - a[1]), totCat = cats.reduce((s, x) => s + x[1], 0);
+  return '<div class="grille g4" style="margin-bottom:16px">' + stat('Chiffre d\'affaires', fcfa(T.ca), 'commandes du mois, avoirs déduits' + ev(T.ca, prev.tot.ca), 'commandes', ['#E8F0FC', '#164f96']) +
+    stat('Encaissements', fcfa(T.enc), 'argent reçu ce mois' + ev(T.enc, prev.tot.enc), 'argent', ['#E5F5EC', '#176b3b']) + stat('Dépenses', fcfa(T.dep), 'toutes catégories' + ev(T.dep, prev.tot.dep), 'caisse', ['#FFF4E0', '#8a4f00']) +
+    stat('Résultat de gestion', fcfa(res), 'trésorerie du mois : ' + fcfa(cash), res >= 0 ? 'ok' : 'alerte', res >= 0 ? ['#E5F5EC', '#176b3b'] : ['#FDECEC', '#a11f1f']) + '</div>' +
+    '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab tab-pile"><thead><tr><th>Pôle (centre de profit)</th><th class="num">Chiffre d\'affaires</th><th class="num">Encaissé</th><th class="num">Dépenses</th><th class="num">Résultat</th><th class="num">Marge</th></tr></thead><tbody>' +
+    Object.entries(c.P).map(([p, x]) => { const r = x.ca - x.dep; return '<tr><td><b>' + esc(p) + '</b></td><td class="num" data-l="CA">' + fcfa(x.ca) + '</td><td class="num" data-l="Encaissé">' + fcfa(x.enc) + '</td><td class="num" data-l="Dépenses">' + fcfa(x.dep) + '</td><td class="num" data-l="Résultat"><b style="color:' + (r < 0 ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(r) + '</b></td><td class="num muet">' + (x.ca ? Math.round(r / x.ca * 100) + ' %' : '—') + '</td></tr>'; }).join('') +
+    '<tr class="total"><td><b>Groupe DG</b></td><td class="num"><b>' + fcfa(T.ca) + '</b></td><td class="num"><b>' + fcfa(T.enc) + '</b></td><td class="num"><b>' + fcfa(T.dep) + '</b></td><td class="num"><b style="color:' + (res < 0 ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(res) + '</b></td><td class="num">' + (T.ca ? Math.round(res / T.ca * 100) + ' %' : '—') + '</td></tr></tbody></table></div>' +
+    '<div class="grille g-tableau"><div class="carte carte-pad"><h2>12 derniers mois</h2><div class="barres">' + mois.map(x => '<div class="barre-m" title="' + esc(libMoisCourt(x.k)) + ' · CA ' + fcfa(x.tot.ca) + ' · encaissé ' + fcfa(x.tot.enc) + ' · dépenses ' + fcfa(x.tot.dep) + '"><div class="barre-g"><i class="b-ca" style="height:' + Math.round(x.tot.ca / max * 100) + '%"></i><i class="b-enc" style="height:' + Math.round(x.tot.enc / max * 100) + '%"></i><i class="b-dep" style="height:' + Math.round(x.tot.dep / max * 100) + '%"></i></div><span' + (x.k === k ? ' class="fort"' : '') + '>' + esc(libMoisCourt(x.k)) + '</span></div>').join('') + '</div>' +
+    '<div class="legende"><span><i class="b-ca"></i>Chiffre d\'affaires</span><span><i class="b-enc"></i>Encaissé</span><span><i class="b-dep"></i>Dépenses</span></div></div>' +
+    '<div class="carte carte-pad"><h2>Dépenses par catégorie</h2>' + (cats.length ? cats.map(([n, v_]) => '<div style="padding:7px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(n) + '</span><span class="num">' + fcfa(v_) + '</span></div><div class="progression" style="margin-top:4px"><i style="width:' + Math.round(v_ / totCat * 100) + '%"></i></div></div>').join('') : '<p class="muet" style="margin:0">Aucune dépense ce mois.</p>') + '</div></div>';
+}
+function finTresorerie(k) {
+  const s = soldesComptes(), tot = COMPTES.reduce((x, c) => x + s[c].solde, 0), ecrit = ecrireModule('finances');
+  const mv = S.data.tresorerie.filter(t => t.type !== 'init').slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 40);
+  return (ecrit ? '<div class="actions" style="margin-bottom:14px">' + btn('Transfert entre comptes', 'tr-transfert', 'btn-orange', 'livraison') + btn('Apport', 'tr-apport', 'btn-clair', 'entree') + btn('Retrait / prélèvement', 'tr-retrait', 'btn-clair', 'sortie') + btn('Soldes de départ', 'tr-init', 'btn-clair', 'reglages') + '</div>' : '') +
+    '<div class="grille g3" style="margin-bottom:16px">' + COMPTES.map(c => '<div class="carte carte-pad compte"><div class="muet">' + esc(c) + '</div><div class="compte-solde" style="color:' + (s[c].solde < 0 ? 'var(--rouge)' : 'inherit') + '">' + fcfa(s[c].solde) + '</div><div class="muet">départ ' + fcfa(s[c].init) + ' · entrées ' + fcfa(s[c].entrees) + ' · sorties ' + fcfa(s[c].sorties) + '</div></div>').join('') + '</div>' +
+    '<div class="info"><b>Trésorerie totale théorique : ' + fcfa(tot) + '</b>. Comparez chaque solde avec la réalité (billets en caisse, solde Wave ou Orange Money, relevé bancaire) : un écart révèle un oubli de saisie.' + (COMPTES.some(c => s[c].solde < 0) ? ' <b style="color:var(--rouge)">Un solde négatif signale une dépense saisie sur le mauvais compte ou un solde de départ manquant.</b>' : '') + '</div>' +
+    '<div class="carte carte-pad"><h2>Transferts, apports et retraits</h2>' + (mv.length ? mv.map(t => '<div class="ligne-liste" style="cursor:default"><div><b>' + (t.type === 'transfert' ? esc(t.de) + ' → ' + esc(t.vers) : t.type === 'apport' ? 'Apport sur ' + esc(t.compte) : 'Retrait de ' + esc(t.compte)) + '</b><div class="muet">' + (t.date ? dfmt(new Date(t.date + 'T00:00')) : '') + (t.motif ? ' · ' + esc(t.motif) : '') + ' · ' + esc(t.par || '') + '</div></div><span class="num fort" style="color:' + (t.type === 'retrait' ? 'var(--rouge)' : t.type === 'apport' ? 'var(--vert)' : 'inherit') + '">' + (t.type === 'retrait' ? '−' : t.type === 'apport' ? '+' : '') + fcfa(t.montant) + '</span></div>').join('') : '<p class="muet" style="margin:0">Aucun mouvement. Exemple : verser la recette en espèces à la banque, ou recharger Wave depuis la caisse.</p>') + '</div>';
+}
+function finCreances() {
+  const auj = debutJour(new Date()), cmds = S.data.commandes.filter(c => c.type === 'commande' && c.statut !== 'annulée' && reste(c) > 0);
+  const age = c => Math.floor((auj - debutJour(c.dateLivraison && c.origine === 'abonnement' ? new Date(c.dateLivraison + 'T00:00') : (toDate(c.createdAt) || new Date()))) / 864e5);
+  const tranches = [[0, 30, '0 à 30 jours', 'b-vert'], [31, 60, '31 à 60 jours', 'b-orange'], [61, 1e9, 'Plus de 60 jours', 'b-rouge']];
+  const parCli = {}; cmds.forEach(c => { const x = parCli[c.clientNom] = parCli[c.clientNom] || { n: 0, t: 0, vieux: 0, tel: c.clientTel, ids: [] }; x.n++; x.t += reste(c); x.vieux = Math.max(x.vieux, age(c)); x.ids.push(c.id); });
+  const ds = dettes(), parF = {}; ds.forEach(a => { const f = a.fournisseur || 'Fournisseur non précisé'; (parF[f] = parF[f] || []).push(a); });
+  return '<div class="grille g3" style="margin-bottom:16px">' + tranches.map(([a, b, l, cl]) => { const l_ = cmds.filter(c => age(c) >= a && age(c) <= b); return '<div class="carte carte-pad"><div class="muet">' + l + '</div><div class="compte-solde">' + fcfa(l_.reduce((s, c) => s + reste(c), 0)) + '</div>' + badge(l_.length + ' facture(s)', cl) + '</div>'; }).join('') + '</div>' +
+    '<div class="grille g2"><div class="carte carte-pad"><h2>Créances clients</h2>' + (Object.keys(parCli).length ? Object.entries(parCli).sort((a, b) => b[1].t - a[1].t).map(([n, x]) => '<div class="ligne-liste" data-act="voir-commande" data-id="' + x.ids[0] + '"><div><b>' + esc(n) + '</b><div class="muet">' + x.n + ' facture(s) · la plus ancienne : ' + x.vieux + ' jours</div></div><span class="num fort" style="color:' + (x.vieux > 60 ? 'var(--rouge)' : 'inherit') + '">' + fcfa(x.t) + '</span></div>').join('') : '<p class="muet" style="margin:0">Aucune créance : tout est encaissé.</p>') + '</div>' +
+    '<div class="carte carte-pad"><h2>Dettes fournisseurs</h2><p class="muet" style="margin-top:-6px">Achats de stock enregistrés « non payés ».</p>' + (Object.keys(parF).length ? Object.entries(parF).map(([f, l]) => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(f) + '</b><div class="muet">' + l.map(a => esc(a.articleNom) + ' (' + dfmt(toDate(a.createdAt)) + ')').join(', ') + '</div></div><div style="display:flex;gap:8px;align-items:center"><span class="num fort">' + fcfa(l.reduce((s, a) => s + num(a.montant), 0)) + '</span>' + (ecrireModule('finances') ? '<button class="btn btn-orange btn-petit" data-act="dette-regler" data-k="' + esc(f) + '">Régler</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0">Aucune dette fournisseur.</p>') + '</div></div>';
+}
+function finBudget(k) {
+  const an = k.split('-')[0], b = S.data.budgets.find(x => x.id === an) || { poles: {} }, c = chiffresMois(k), ecrit = ecrireModule('finances');
+  const cumul = (() => { const r = {}; POLES.forEach(p => { r[p] = { ca: 0, dep: 0 }; }); for (let m = 1; m <= +k.split('-')[1]; m++) { const x = chiffresMois(an + '-' + String(m).padStart(2, '0')); Object.entries(x.P).forEach(([p, v_]) => { r[p] = r[p] || { ca: 0, dep: 0 }; r[p].ca += v_.ca; r[p].dep += v_.dep; }); } return r; })();
+  const nbM = +k.split('-')[1], ecart = (r, p) => p ? Math.round((r - p) / p * 100) : null, pct = (r, p) => { const e = ecart(r, p); return e == null ? '<span class="muet">—</span>' : '<span style="color:' + (e >= 0 ? 'var(--vert)' : 'var(--rouge)') + '">' + (e >= 0 ? '+' : '') + e + ' %</span>'; };
+  const pctDep = (r, p) => { const e = ecart(r, p); return e == null ? '<span class="muet">—</span>' : '<span style="color:' + (e <= 0 ? 'var(--vert)' : 'var(--rouge)') + '">' + (e >= 0 ? '+' : '') + e + ' %</span>'; };
+  return (ecrit ? '<div class="actions" style="margin-bottom:14px">' + btn('Budget ' + an, 'bud-edit', 'btn-orange', 'modifier', ' data-k="' + an + '"') + '</div>' : '') +
+    (Object.keys(b.poles || {}).length ? '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab tab-pile"><thead><tr><th>Pôle · ' + esc(MOIS_LONG[nbM - 1]) + '</th><th class="num">CA prévu</th><th class="num">CA réel</th><th class="num">Écart</th><th class="num">Dépenses prévues</th><th class="num">Dépenses réelles</th><th class="num">Écart</th></tr></thead><tbody>' +
+      POLES.map(p => { const pb = (b.poles || {})[p] || {}, x = c.P[p] || { ca: 0, dep: 0 }; return '<tr><td><b>' + esc(p) + '</b></td><td class="num">' + fcfa(pb.ca) + '</td><td class="num">' + fcfa(x.ca) + '</td><td class="num">' + pct(x.ca, num(pb.ca)) + '</td><td class="num">' + fcfa(pb.dep) + '</td><td class="num">' + fcfa(x.dep) + '</td><td class="num">' + pctDep(x.dep, num(pb.dep)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>Cumul janvier → ' + esc(MOIS_LONG[nbM - 1]) + ' ' + an + '</th><th class="num">CA prévu</th><th class="num">CA réel</th><th class="num">Dépenses prévues</th><th class="num">Dépenses réelles</th><th class="num">Résultat réel</th></tr></thead><tbody>' +
+      POLES.map(p => { const pb = (b.poles || {})[p] || {}, x = cumul[p] || { ca: 0, dep: 0 }; return '<tr><td><b>' + esc(p) + '</b></td><td class="num">' + fcfa(num(pb.ca) * nbM) + '</td><td class="num">' + fcfa(x.ca) + '</td><td class="num">' + fcfa(num(pb.dep) * nbM) + '</td><td class="num">' + fcfa(x.dep) + '</td><td class="num"><b>' + fcfa(x.ca - x.dep) + '</b></td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<div class="carte">' + vide('rapports', 'Pas encore de budget pour ' + an, 'Fixez un objectif mensuel de chiffre d\'affaires et un plafond de dépenses par pôle : l\'application compare chaque mois le prévu et le réel.', ecrit ? btn('Établir le budget ' + an, 'bud-edit', 'btn-orange', 'plus', ' data-k="' + an + '"') : '') + '</div>');
+}
+function finComptable(k) {
+  const fac = S.data.factures.filter(f => f.type === 'facture'), parAn = {};
+  fac.forEach(f => { const m = /^FAC-(\d{4})-(\d+)$/.exec(f.numero || ''); if (m) (parAn[m[1]] = parAn[m[1]] || []).push(+m[2]); });
+  const controle = Object.entries(parAn).map(([a, l]) => { l.sort((x, y) => x - y); const trous = []; for (let i = 1; i <= l[l.length - 1]; i++) if (l.indexOf(i) < 0) trous.push(i); const doubles = l.filter((x, i) => l.indexOf(x) !== i); return { a, n: l.length, max: l[l.length - 1], trous, doubles }; });
+  const e = ent();
+  return '<div class="grille g2"><div class="carte carte-pad"><h2>Exports Excel pour le comptable</h2><p class="muet" style="margin-top:-6px">Un vrai fichier Excel (.xlsx) avec un onglet par journal, pour le mois choisi ou toute l\'année.</p>' +
+    '<div class="actions">' + btn('Dossier du mois (' + libMoisCourt(k) + ')', 'xl-mois', 'btn-orange', 'telecharger') + btn('Dossier de l\'année ' + k.split('-')[0], 'xl-an', 'btn-clair', 'telecharger') + '</div>' +
+    '<p class="muet" style="margin:12px 0 0">Onglets : ventes et avoirs, encaissements, dépenses, achats et dettes, trésorerie, résultat par pôle.</p></div>' +
+    '<div class="carte carte-pad"><h2>Contrôle de la numérotation des factures</h2>' + (controle.length ? controle.map(x => '<div class="ligne-liste" style="cursor:default"><div><b>' + x.a + '</b><div class="muet">' + x.n + ' facture(s), de FAC-' + x.a + '-0001 à FAC-' + x.a + '-' + String(x.max).padStart(4, '0') + '</div></div>' + (x.trous.length || x.doubles.length ? badge((x.trous.length ? x.trous.length + ' numéro(s) manquant(s)' : '') + (x.doubles.length ? ' doublon(s)' : ''), 'b-rouge') : badge('Continue, sans trou', 'b-vert')) + '</div>' + (x.trous.length ? '<p class="muet" style="margin:4px 0 8px">Manquants : ' + x.trous.slice(0, 20).map(n => 'FAC-' + x.a + '-' + String(n).padStart(4, '0')).join(', ') + '</p>' : '')).join('') : '<p class="muet" style="margin:0">Aucune facture émise.</p>') + '</div>' +
+    '<div class="carte carte-pad"><h2>Mentions légales des documents</h2><div class="detail-grille"><div><span>Raison sociale</span>' + esc(e.nom) + '</div><div><span>RCCM</span>' + esc(e.rccm || '—') + '</div><div><span>N° compte contribuable</span>' + esc(e.ncc || '—') + '</div><div><span>Régime fiscal</span>' + esc(e.regime || '—') + '</div><div><span>Banque / RIB</span>' + esc(e.banque || '—') + '</div><div><span>Mention fiscale</span>' + esc(e.mentionFiscale || '—') + '</div></div>' +
+    (estAdmin() ? btn('Modifier les mentions légales', 'mentions', 'btn-clair', 'modifier') : '') + '</div></div>';
+}
+
+/* ----- Formulaires de trésorerie, budget, dettes, mentions ----- */
+function formTresorerie(type) {
+  const titres = { transfert: 'Transfert entre comptes', apport: 'Apport de fonds', retrait: 'Retrait / prélèvement', init: 'Soldes de départ des comptes' };
+  const s = soldesComptes();
+  modal({ titre: titres[type],
+    corps: '<form id="f-tr">' + (type === 'init' ? '<div class="info">Saisissez ce qu\'il y avait sur chaque compte <b>avant</b> le premier encaissement enregistré dans l\'application.</div>' + COMPTES.map(c => champ(c, input('i_' + cleLieu(c), (S.data.tresorerie.find(t => t.type === 'init' && t.compte === c) || {}).montant || '', 'inputmode="numeric" placeholder="0"'))).join('') :
+      (type === 'transfert' ? '<div class="ligne-champs">' + champ('Depuis', select('de', COMPTES.map(c => ({ v: c, l: c + ' (' + fcfa(s[c].solde) + ')' })), 'Caisse espèces')) + champ('Vers', select('vers', COMPTES, 'Banque')) + '</div>' : champ('Compte', select('compte', COMPTES, type === 'apport' ? 'Banque' : 'Caisse espèces'))) +
+      '<div class="ligne-champs">' + champ('Montant (F)', input('montant', '', 'inputmode="numeric" required')) + champ('Date', input('date', isoJour(new Date()), 'type="date"')) + '</div>' +
+      champ('Motif', input('motif', '', 'placeholder="' + (type === 'transfert' ? 'Ex. : versement de la recette à la banque' : type === 'apport' ? 'Ex. : apport du PDG, prêt bancaire' : 'Ex. : prélèvement du gérant, remboursement d\'emprunt') + '"'))) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-tr">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-tr', el).onclick = async () => { const f = $('#f-tr', el);
+      if (type === 'init') { const b = db.batch(); COMPTES.forEach(c => b.set(db.collection('tresorerie').doc('init_' + cleLieu(c)), { type: 'init', compte: c, montant: num(v(f, 'i_' + cleLieu(c))), par: S.profil.nom, createdAt: now() })); await ecrire(b.commit(), 'Soldes de départ enregistrés'); journaliser('prix', 'Soldes de départ de trésorerie enregistrés'); fermer(); return; }
+      const d = { type, montant: num(v(f, 'montant')), date: v(f, 'date'), motif: v(f, 'motif'), par: S.profil.nom, createdAt: now() };
+      if (type === 'transfert') { d.de = v(f, 'de'); d.vers = v(f, 'vers'); if (d.de === d.vers) return toast('Choisissez deux comptes différents.', true); } else d.compte = v(f, 'compte');
+      if (!(d.montant > 0)) return toast('Indiquez le montant.', true);
+      await ecrire(db.collection('tresorerie').add(d), 'Mouvement enregistré'); journaliser('prix', titres[type] + ' · ' + fcfa(d.montant) + (d.motif ? ' · ' + d.motif : '')); fermer(); }; } });
+}
+function formBudget(an) {
+  const b = S.data.budgets.find(x => x.id === an) || { poles: {} };
+  modal({ titre: 'Budget mensuel ' + an, large: true,
+    corps: '<div class="info">Pour chaque pôle : l\'objectif de chiffre d\'affaires <b>par mois</b> et le plafond de dépenses <b>par mois</b>. Laissez à 0 les pôles pas encore actifs.</div><form id="f-bud">' + POLES.map(p => '<div class="ligne-champs"><div class="champ"><label>' + esc(p) + ' · CA par mois (F)</label>' + input('ca_' + cleLieu(p), ((b.poles || {})[p] || {}).ca || '', 'inputmode="numeric" placeholder="0"') + '</div><div class="champ"><label>Dépenses par mois (F)</label>' + input('dep_' + cleLieu(p), ((b.poles || {})[p] || {}).dep || '', 'inputmode="numeric" placeholder="0"') + '</div></div>').join('') + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-bud">' + I('ok') + 'Enregistrer le budget</button>',
+    ouvert: (el, fermer) => { $('#b-bud', el).onclick = async () => { const f = $('#f-bud', el), poles = {}; POLES.forEach(p => { poles[p] = { ca: num(v(f, 'ca_' + cleLieu(p))), dep: num(v(f, 'dep_' + cleLieu(p))) }; });
+      await ecrire(db.collection('budgets').doc(an).set({ annee: an, poles, par: S.profil.nom, updatedAt: now() }), 'Budget ' + an + ' enregistré'); journaliser('prix', 'Budget ' + an + ' mis à jour'); fermer(); }; } });
+}
+function formRegler(fournisseur) {
+  const l = dettes().filter(a => (a.fournisseur || 'Fournisseur non précisé') === fournisseur), tot = l.reduce((s, a) => s + num(a.montant), 0);
+  modal({ titre: 'Régler ' + fournisseur, corps: '<div class="info">' + l.length + ' achat(s) non payé(s) : <b>' + fcfa(tot) + '</b>.</div><form id="f-rg">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-rg">' + I('ok') + 'Enregistrer le règlement</button>',
+    ouvert: (el, fermer) => { $('#b-rg', el).onclick = async () => { const mode = v($('#f-rg', el), 'mode'), b = db.batch();
+      l.forEach(a => { b.update(db.collection('achats').doc(a.id), { paye: true, regle: true, regleLe: new Date().toISOString() }); b.set(db.collection('depenses').doc(), { libelle: 'Règlement fournisseur ' + fournisseur + ' · ' + a.articleNom, montant: num(a.montant), categorie: /encre|toner/i.test(a.articleNom || '') ? 'Encre & toner' : 'Papier & consommables', mode, achatId: a.id, date: TS.now(), par: S.profil.nom, createdAt: now() }); });
+      await ecrire(b.commit(), 'Fournisseur réglé'); fermer(); }; } });
+}
+function formMentions() {
+  const e = ent();
+  modal({ titre: 'Mentions légales', corps: '<form id="f-ml">' + champ('RCCM', input('rccm', e.rccm, 'placeholder="CI-ABJ-…"')) + champ('N° de compte contribuable (NCC)', input('ncc', e.ncc)) + champ('Régime fiscal', select('regime', ['', 'Taxe d\'État de l\'entreprenant (TEE)', 'Régime des microentreprises (RME)', 'Régime simplifié d\'imposition (RSI)', 'Régime normal d\'imposition (RNI)'], e.regime || '')) +
+    champ('Banque et RIB (affichés sur les factures)', input('banque', e.banque)) + champ('Mention fiscale sur les factures', input('mentionFiscale', e.mentionFiscale, 'placeholder="Ex. : TVA non applicable"')) + '</form><p class="muet">Vérifiez ces mentions avec votre comptable : elles dépendent de votre régime fiscal.</p>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ml">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-ml', el).onclick = async () => { const f = $('#f-ml', el), d = {}; ['rccm', 'ncc', 'regime', 'banque', 'mentionFiscale'].forEach(x => d[x] = v(f, x));
+      await ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true }), 'Mentions enregistrées'); S.params = Object.assign({}, S.params, d); fermer(); page(); }; } });
+}
+
+/* ============ Écriture d'un vrai fichier Excel (.xlsx) sans bibliothèque ============ */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(fichiers) {
+  const enc = new TextEncoder(), parts = [], cent = []; let off = 0;
+  const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  fichiers.forEach(([nom, txt]) => {
+    const nb = enc.encode(nom), data = enc.encode(txt), crc = crc32(data);
+    const loc = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)]);
+    parts.push(loc, nb, data);
+    cent.push(new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += loc.length + nb.length + data.length;
+  });
+  const tailleC = cent.reduce((s, p) => s + p.length, 0);
+  const fin = new Uint8Array([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(fichiers.length), ...u16(fichiers.length), ...u32(tailleC), ...u32(off), ...u16(0)]);
+  return new Blob(parts.concat(cent, [fin]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xe = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colL = i => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+/* feuilles : [{ nom, entetes, lignes, largeurs }] ; les nombres sont écrits en nombres (sommes possibles dans Excel) */
+function xlsx(nomFichier, feuilles) {
+  const sheet = f => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<cols>' + f.entetes.map((h, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + ((f.largeurs || [])[i] || Math.max(12, Math.min(45, h.length + 4))) + '" customWidth="1"/>').join('') + '</cols><sheetData>' +
+    [f.entetes].concat(f.lignes).map((l, r) => '<row r="' + (r + 1) + '">' + l.map((v_, c) => { const ref = colL(c) + (r + 1);
+      if (typeof v_ === 'number' && isFinite(v_)) return '<c r="' + ref + '" s="' + (r === 0 ? 1 : Number.isInteger(v_) ? 2 : 3) + '"><v>' + v_ + '</v></c>';
+      return '<c r="' + ref + '" t="inlineStr"' + (r === 0 ? ' s="1"' : '') + '><is><t xml:space="preserve">' + xe(v_) + '</t></is></c>'; }).join('') + '</row>').join('') +
+    '</sheetData>' + (f.lignes.length ? '<autoFilter ref="A1:' + colL(f.entetes.length - 1) + (f.lignes.length + 1) + '"/>' : '') + '</worksheet>';
+  const noms = feuilles.map((f, i) => xe(String(f.nom).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31)) || 'Feuille' + (i + 1));
+  const fichiers = [
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + feuilles.map((f, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + noms.map((n, i) => '<sheet name="' + n + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + feuilles.map((f, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (feuilles.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF111111"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']
+  ].concat(feuilles.map((f, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheet(f)]));
+  const blob = zipStore(fichiers), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomFichier; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  return blob;
+}
+/* Dossier comptable d'une période */
+function dossierComptable(d0, d1, lib) {
+  const dans = d => d && d >= d0 && d < d1, cmdById = {}; S.data.commandes.forEach(c => { cmdById[c.id] = c; });
+  const fac = S.data.factures.filter(f => dans(toDate(f.date || f.createdAt))).sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+  const pay = S.data.paiements.filter(p => dans(datePay(p))).sort((a, b) => datePay(a) - datePay(b));
+  const dep = S.data.depenses.filter(d => dans(dateDep(d))).sort((a, b) => dateDep(a) - dateDep(b));
+  const ach = S.data.achats.filter(a => dans(toDate(a.createdAt)));
+  const s = soldesComptes(d1), s0 = soldesComptes(d0);
+  const mois = []; for (let k = moisCle(d0); k < moisCle(d1); k = decalerMois(k, 1)) mois.push(chiffresMois(k));
+  const feuilles = [
+    { nom: 'Ventes et avoirs', entetes: ['Date', 'N° pièce', 'Type', 'Client', 'Commande', 'Pôle', 'Montant'], largeurs: [12, 16, 10, 32, 16, 22, 14],
+      lignes: fac.map(f => [dfmt(toDate(f.date || f.createdAt)), f.numero, f.type === 'avoir' ? 'Avoir' : 'Facture', f.clientNom, f.commandeNumero || '', f.pole || poleCmd(cmdById[f.commandeId]), f.type === 'avoir' ? -num(f.montant) : num(f.total)]) },
+    { nom: 'Encaissements', entetes: ['Date', 'Commande', 'Client', 'Pôle', 'Compte', 'Mode', 'Objet', 'Montant', 'Encaissé par'], largeurs: [16, 16, 30, 22, 16, 14, 30, 14, 20],
+      lignes: pay.map(p => [dhfmt(datePay(p)), p.numero, p.clientNom, poleCmd(cmdById[p.commandeId]), compteDe(p.mode), p.mode, p.note || '', num(p.montant), p.par || '']) },
+    { nom: 'Dépenses', entetes: ['Date', 'Libellé', 'Catégorie', 'Pôle', 'Compte', 'Mode', 'Montant', 'Saisi par'], largeurs: [16, 45, 22, 22, 16, 14, 14, 20],
+      lignes: dep.map(d => [dhfmt(dateDep(d)), d.libelle, d.categorie || '', poleDep(d), compteDe(d.mode), d.mode || '', num(d.montant), d.par || '']) },
+    { nom: 'Achats et dettes', entetes: ['Date', 'Article', 'Fournisseur', 'Quantité', 'Unité', 'Prix unitaire', 'Montant', 'Payé'], largeurs: [12, 32, 26, 10, 10, 14, 14, 8],
+      lignes: ach.map(a => [dfmt(toDate(a.createdAt)), a.articleNom, a.fournisseur || '', num(a.quantite), a.unite || '', num(a.prixUnitaire), num(a.montant), a.paye === false && !a.regle ? 'Non' : 'Oui']) },
+    { nom: 'Trésorerie', entetes: ['Compte', 'Solde au début', 'Solde à la fin', 'Variation'], largeurs: [20, 16, 16, 16], lignes: COMPTES.map(c => [c, s0[c].solde, s[c].solde, s[c].solde - s0[c].solde]).concat([['TOTAL', COMPTES.reduce((x, c) => x + s0[c].solde, 0), COMPTES.reduce((x, c) => x + s[c].solde, 0), COMPTES.reduce((x, c) => x + s[c].solde - s0[c].solde, 0)]]) },
+    { nom: 'Résultat par pôle', entetes: ['Mois', 'Pôle', 'Chiffre d\'affaires', 'Encaissé', 'Dépenses', 'Résultat'], largeurs: [12, 24, 16, 16, 16, 16],
+      lignes: mois.reduce((l, m) => l.concat(Object.entries(m.P).filter(([p, x]) => x.ca || x.enc || x.dep).map(([p, x]) => [libMoisCourt(m.k), p, x.ca, x.enc, x.dep, x.ca - x.dep])), []) }
+  ];
+  xlsx('DG-dossier-comptable-' + lib + '.xlsx', feuilles);
+  journaliser('facture', 'Export du dossier comptable ' + lib);
+}
+
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
@@ -2914,7 +3135,7 @@ function imprimer(type, c, p) {
   if (type === 'livraison') return imprimerLivraison(c);
   if (type === 'avoir') return imprimerAvoir(c);
   const titre = type === 'devis' ? 'DEVIS' : type === 'recu' ? 'REÇU DE PAIEMENT' : 'FACTURE';
-  const tete = '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>' + esc(e.rccm) : '') + '</div></div>';
+  const tete = '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>RCCM ' + esc(e.rccm) : '') + (e.ncc ? ' · NCC ' + esc(e.ncc) : '') + (e.regime ? '<br>' + esc(e.regime) : '') + '</div></div>';
   const ref = type === 'recu' ? 'Reçu n° R-' + String(p.id || '').slice(0, 6).toUpperCase() : 'N° ' + esc(c.numero);
   const date = type === 'recu' ? dhfmt(toDate(p.date)) : dfmt(toDate(c.createdAt) || new Date());
   let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + '</div>' +
@@ -2932,7 +3153,8 @@ function imprimer(type, c, p) {
       (type === 'devis' ? '<p style="margin-top:18px">' + (c.dateLivraison ? 'Devis valable jusqu\'au ' + dfmt(new Date(c.dateLivraison + 'T00:00')) + '. ' : 'Devis valable 30 jours. ') + 'Bon pour accord (date, signature et mention « lu et approuvé ») :</p>' : '') +
       '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(e.nom) + '</div></div>';
   }
-  $('#print-root').innerHTML = '<div class="doc">' + tete + corps + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
+  $('#print-root').innerHTML = '<div class="doc">' + tete + corps + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   setTimeout(() => window.print(), 150);
 }
 function imprimerLivraison(c) {
@@ -2951,7 +3173,7 @@ function imprimerAvoir(x) {
   setTimeout(() => window.print(), 150);
 }
 function texteTech(c) { const t = c.technique || {}; return [t.format, t.papier, t.impression, t.finitions].filter(Boolean).join(' · '); }
-const enteteDoc = () => { const e = ent(); return '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + '</div></div>'; };
+const enteteDoc = () => { const e = ent(); return '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>RCCM ' + esc(e.rccm) : '') + (e.ncc ? ' · NCC ' + esc(e.ncc) : '') + '</div></div>'; };
 function imprimerAtelier(c) {
   const t = c.technique || {}, case_ = '<span style="display:inline-block;width:13px;height:13px;border:1.5px solid #111;border-radius:3px;vertical-align:-2px;margin-right:6px"></span>';
   const ligneT = (l, v) => '<tr><td style="width:34%;color:#555">' + l + '</td><td><b>' + (v ? esc(v) : '') + '</b></td></tr>';
@@ -3024,6 +3246,17 @@ const ACT = {
   'nouvelle-commande': () => formCommande(null, 'commande'),
   aller: d => { location.hash = '#/' + d.r; },
   'pdg-t': d => { S.f.pdgT = d.k; page(); },
+  'fin-t': d => { S.f.finT = d.k; if (S.route !== 'finances') location.hash = '#/finances'; else page(); },
+  'fin-m': d => { S.f.finM = decalerMois(S.f.finM || moisCle(new Date()), +d.k); page(); },
+  'tr-transfert': () => formTresorerie('transfert'),
+  'tr-apport': () => formTresorerie('apport'),
+  'tr-retrait': () => formTresorerie('retrait'),
+  'tr-init': () => formTresorerie('init'),
+  'dette-regler': d => formRegler(d.k),
+  'bud-edit': d => formBudget(d.k),
+  'mentions': () => formMentions(),
+  'xl-mois': () => { const k = S.f.finM || moisCle(new Date()), [a, m] = k.split('-').map(Number); dossierComptable(new Date(a, m - 1, 1), new Date(a, m, 1), k); },
+  'xl-an': () => { const a = +(S.f.finM || moisCle(new Date())).split('-')[0]; dossierComptable(new Date(a, 0, 1), new Date(a + 1, 0, 1), String(a)); },
   'ecole-nouvelle': () => formEcole(),
   'cs-nouveau': () => formProjet(),
   'cs-voir': d => ficheProjet(d.id),

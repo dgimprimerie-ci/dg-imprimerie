@@ -103,7 +103,7 @@ h1,h2,h3{margin:0;line-height:1.2}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g-tableau{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-@media (max-width:900px){.g-tableau{grid-template-columns:1fr}}
+@media (max-width:900px){.g-tableau{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.g3,.g2{grid-template-columns:1fr}.g4{gap:10px}}
 
@@ -310,6 +310,7 @@ details.recette>summary{cursor:pointer;font-weight:700;padding:10px 0}
   .tab-pile td:first-child{flex:1 1 100%}
   .tab-pile td:last-child{margin-left:auto}
   .tab-pile td:empty{display:none}
+  .tab-pile td[data-l]::before{content:attr(data-l) " ";color:var(--gris);font-size:11px;font-weight:500}
 }
 
 /* ---------- Espace PDG, associés, lecture seule ---------- */
@@ -371,6 +372,23 @@ body.lecture .entete .actions,body.lecture .kb-b,body.lecture .cpt-actions,body.
 .cert-nom{font-size:26pt;font-weight:800;margin:14px 0;color:#9A5800}
 .cert-intitule{font-size:16pt;font-weight:700;margin:10px 0}
 .certificat .doc-sign{margin-top:50px;text-align:left}
+
+/* ---------- Finances ---------- */
+.mois-nav{display:inline-flex;align-items:center;gap:6px;background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:2px 4px}
+.mois-nav b{min-width:130px;text-align:center;text-transform:capitalize}
+.mois-nav .btn-icone[disabled]{opacity:.3;cursor:default}
+.compte-solde{font-size:24px;font-weight:800;margin:4px 0;font-variant-numeric:tabular-nums}
+.tab tr.total td{border-top:2px solid var(--noir);background:#FBFAF8}
+.barres{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:6px;overflow:hidden}
+.barre-m{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;min-width:0}
+.barre-g{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.barre-g i{width:30%;max-width:12px;border-radius:3px 3px 0 0;min-height:2px}
+.barre-m span{font-size:10px;color:var(--gris);white-space:nowrap}
+.b-ca{background:#164f96}.b-enc{background:var(--vert)}.b-dep{background:var(--orange)}
+.legende{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--gris)}
+.legende i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.doc-legal{font-size:9pt;color:#444;margin:14px 0 0;text-align:center}
+@media (max-width:640px){.barre-m span{font-size:8px;transform:rotate(-45deg)}.mois-nav b{min-width:96px;font-size:14px}}
 
 /* ---------- Tablettes et iPad ---------- */
 @media (min-width:901px) and (max-width:1200px){
