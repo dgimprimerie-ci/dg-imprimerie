@@ -908,7 +908,7 @@ PAGES.parametres = function () {
     '<label class="check" style="margin-top:14px"><input type="checkbox" data-aide-bascule' + (aideActive() ? ' checked' : '') + '> Afficher les points d\'aide « ? » à côté des mentions</label></div>' +
     '<div class="carte carte-pad"><h2>Installer l\'application</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Sur PC (Chrome ou Edge) : icône d\'installation dans la barre d\'adresse. Sur Android : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ».</p>' +
     (S.installPrompt ? btn('Installer maintenant', 'installer', 'btn-orange', 'installer') : '') + '</div>' +
-    (a ? '<div class="carte carte-pad"><h2>Calcul des prix</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Main-d\'œuvre ' + fcfa(tarif().tauxHoraire) + ' / h · frais généraux ' + fq(tarif().fraisPct) + ' % · marge ' + fq(tarif().margePct) + ' % · gâche ' + fq(tarif().gachePct) + ' % · arrondi ' + fcfa(tarif().arrondi) + '</p>' + btn('Modifier les paramètres de calcul', 'tarif', 'btn-clair', 'calcul') + '</div>' : '') +
+    (a ? '<div class="carte carte-pad"><h2>Calcul des prix</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Main-d\'œuvre ' + fcfa(tarif().tauxHoraire) + ' / h · frais généraux ' + fq(tarif().fraisPct) + ' % · marge ' + fq(tarif().margePct) + ' % · gâche ' + fq(tarif().gachePct) + ' % · arrondi ' + fcfa(tarif().arrondi) + '</p>' + '<div class="actions">' + btn('Modifier les paramètres de calcul', 'tarif', 'btn-clair', 'calcul') + btn('Remises spéciales et livraison', 'remises-zones', 'btn-clair', 'plus') + '</div></div>' : '') +
     (a ? '<div class="carte carte-pad"><h2>Sauvegarde</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Téléchargez une copie complète de vos données (à faire chaque mois et à garder sur clé USB ou Google Drive).</p>' + btn('Télécharger la sauvegarde', 'sauvegarde', 'btn-clair', 'telecharger') + '</div>' : '') + '</div></div>';
 };
 POST.parametres = c => {
@@ -922,15 +922,37 @@ PAGES.plus = function () {
 /* ============ LOT 1 · Moteur de prix ============ */
 const TARIF_DEF = { tauxHoraire: 1500, fraisPct: 10, margePct: 35, gachePct: 3, arrondi: 50, urgencePct: 25, acomptePct: 50, margeMinPct: 10 };
 const tarif = () => Object.assign({}, TARIF_DEF, S.tarif || {});
+const REMISES_DEF = [{ nom: 'Ancien client', pct: 10 }, { nom: 'École partenaire', pct: 15 }, { nom: 'Promotion du moment', pct: 5 }];
+const ZONES_DEF = [{ nom: 'Retrait sur place', prix: 0 }, { nom: 'Abobo', prix: 500 }, { nom: 'Adjamé, Anyama, Cocody', prix: 1000 }, { nom: 'Autres communes d\'Abidjan', prix: 2000 }];
+const remisesSpe = () => (S.tarif && Array.isArray(S.tarif.remises) ? S.tarif.remises : REMISES_DEF).filter(r => r && r.nom && num(r.pct) > 0);
+const zonesLiv = () => (S.tarif && Array.isArray(S.tarif.zones) ? S.tarif.zones : ZONES_DEF).filter(z => z && z.nom);
+const livOfferteDes = () => S.tarif && S.tarif.livOfferteDes != null ? num(S.tarif.livOfferteDes) : 50000;
+function formRemisesZones() {
+  const pdg = estPDG(), R = remisesSpe().concat([{}, {}, {}]).slice(0, Math.max(6, remisesSpe().length + 2)), Z = zonesLiv().concat([{}, {}]).slice(0, Math.max(6, zonesLiv().length + 2));
+  modal({
+    titre: 'Remises spéciales et livraison',
+    corps: '<form id="f-rz"><p class="lbl">Remises spéciales du directeur général</p><p class="muet" style="margin:-4px 0 10px;line-height:1.5">Le caissier les choisit au comptoir, sans demander d\'accord : elles sont autorisées d\'avance par vous.' + (pdg ? '' : ' Seul le PDG peut les modifier.') + '</p>' +
+      '<div class="paliers">' + R.map((r, i) => '<div class="rl"><input name="rn' + i + '" placeholder="Nom (ex. Ancien client)" value="' + esc(r.nom || '') + '"' + (pdg ? '' : ' disabled') + ' aria-label="Nom de la remise"><span class="muet">−</span><input name="rp' + i + '" inputmode="decimal" value="' + esc(r.pct || '') + '"' + (pdg ? '' : ' disabled') + ' aria-label="Pourcentage"><span class="muet">%</span></div>').join('') + '</div>' +
+      '<p class="lbl" style="margin-top:16px">Zones de livraison</p><div class="paliers">' + Z.map((z, i) => '<div class="rl"><input name="zn' + i + '" placeholder="Zone (ex. Abobo)" value="' + esc(z.nom || '') + '" aria-label="Zone"><input name="zp' + i + '" inputmode="numeric" value="' + esc(z.prix != null && z.nom ? z.prix : '') + '" aria-label="Prix"><span class="muet">F</span></div>').join('') + '</div>' +
+      champ('Livraison offerte à partir de (F) · 0 = jamais', input('livOfferteDes', livOfferteDes(), 'inputmode="numeric"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-rz">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-rz', el).onclick = () => { const f = $('#f-rz', el), d = {};
+      if (pdg) d.remises = R.map((_, i) => ({ nom: v(f, 'rn' + i), pct: num(v(f, 'rp' + i)) })).filter(r => r.nom && r.pct > 0 && r.pct < 100);
+      d.zones = Z.map((_, i) => ({ nom: v(f, 'zn' + i), prix: num(v(f, 'zp' + i)) })).filter(z => z.nom);
+      d.livOfferteDes = num(v(f, 'livOfferteDes'));
+      ecrire(db.collection('parametres').doc('tarif').set(d, { merge: true })); S.tarif = Object.assign({}, S.tarif, d);
+      journaliser('prix', 'Remises spéciales et zones de livraison modifiées'); fermer(); toast('Enregistré'); page(); }; }
+  });
+}
 const article = id => S.data.stock.find(a => a.id === id);
 const puArticle = a => !a ? 0 : (num(a.prixUnitaire) || num(a.prixAchat));
 /* Arrondi commercial : au pas choisi, mais à 5 F près pour les petits montants (une photocopie reste à 25 F, pas 50 F) */
 const arrondir = (x, pas) => { pas = num(pas) || 1; if (x < pas * 10) pas = Math.min(pas, x < 100 ? 5 : 25); return Math.ceil(Math.round(x * 100) / 100 / pas) * pas; };
 const fq = x => (Math.round(x * 100) / 100).toLocaleString('fr-FR');
 const aRecette = p => { const k = (p && p.calc) || {}; return !!((k.papiers || []).length || k.encreNB || k.encreCoul || (k.unites || []).length || num(k.minutes) || num(k.minutesFixe) || (k.options || []).length); };
-function prixPalier(p, q) {
-  let pu = num(p.prix);
-  (p.paliers || []).filter(x => num(x.min) > 0 && num(x.prix) > 0).sort((a, b) => num(a.min) - num(b.min)).forEach(x => { if (q >= num(x.min)) pu = num(x.prix); });
+function prixPalier(p, q, coul) {
+  let pu = num(coul ? p.prixCouleur : p.prix);
+  ((coul ? p.paliersCouleur : p.paliers) || []).filter(x => num(x.min) > 0 && num(x.prix) > 0).sort((a, b) => num(a.min) - num(b.min)).forEach(x => { if (q >= num(x.min)) pu = num(x.prix); });
   return pu;
 }
 function cfgDefaut(p) {
@@ -973,7 +995,7 @@ function calculer(p, cfg, cli) {
   const conseille = cout > 0 ? arrondir(cout * (1 + margePct / 100) * urg, T.arrondi) : 0;
   /* Prix public : au nombre de pages si le service se vend à la page ; le prix couleur est distinct du noir et blanc */
   const nbUnites = k.pagesVar && /page/i.test(p.unite || '') ? q * pages : q, bicolore = !!(k.encreNB && k.encreCoul);
-  const pub = (bicolore && cfg.couleur && num(p.prixCouleur) ? num(p.prixCouleur) : prixPalier(p, nbUnites)) * nbUnites * urg;
+  const pub = prixPalier(p, nbUnites, bicolore && cfg.couleur && num(p.prixCouleur) > 0) * nbUnites * urg;
   const base = pub > 0 ? pub : conseille;
   const remisePct = cli ? num(cli.remisePct) : 0;
   const remise = Math.round(base * remisePct / 100);
@@ -1029,7 +1051,7 @@ async function passerEtape(c, s) {
 
 /* ============ Comptoir ============ */
 function cptInit() {
-  if (!S.cpt) S.cpt = { clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false };
+  if (!S.cpt) S.cpt = { clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false };
   return S.cpt;
 }
 const cliDe = nom => nom ? S.data.clients.find(x => norm(x.nom) === norm(nom)) : null;
@@ -1105,19 +1127,30 @@ function cptRecalculer() {
   S.cpt.lignes = S.cpt.lignes.map(l => { const p = l.produitId && S.data.produits.find(x => x.id === l.produitId); return p && !l.prixManuel ? cptLigneDe(p, l.config) : l; });
 }
 const montantLigne = l => l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu);
+function cptTotaux() {
+  const k = S.cpt, st = k.lignes.reduce((s, l) => s + montantLigne(l), 0), r = remisesSpe()[k.remiseSpe === '' ? -1 : +k.remiseSpe], z = zonesLiv()[k.zone === '' ? -1 : +k.zone];
+  const remSpe = r ? arrondir(st * num(r.pct) / 100, 5) : 0, offerte = z && livOfferteDes() > 0 && st >= livOfferteDes(), liv = z && !offerte ? num(z.prix) : 0;
+  return { st, r, remSpe, z, liv, offerte, tot: Math.max(0, st - remSpe - num(k.remise) + liv) };
+}
+const cptTotauxHtml = t => '<div>Sous-total : <b>' + fcfa(t.st) + '</b></div>' + (t.remSpe ? '<div>Remise « ' + esc(t.r.nom) + ' » (−' + fq(t.r.pct) + ' %) : <b>−' + fcfa(t.remSpe) + '</b></div>' : '') + (num(S.cpt.remise) ? '<div>Remise : <b>−' + fcfa(num(S.cpt.remise)) + '</b></div>' : '') + (t.z ? '<div>Livraison ' + esc(t.z.nom) + ' : <b>' + (t.offerte ? 'offerte' : fcfa(t.liv)) + '</b></div>' : '') + '<div class="grand">Total : ' + fcfa(t.tot) + '</div>';
 function cptRendrePanier() {
   const el = $('#cpt-panier'); if (!el) return;
-  const k = S.cpt, st = k.lignes.reduce((s, l) => s + montantLigne(l), 0), tot = Math.max(0, st - num(k.remise)), T = tarif();
+  const k = S.cpt, T = tarif(), TT = cptTotaux(), tot = TT.tot, RS = remisesSpe(), ZL = zonesLiv();
   el.innerHTML = '<h2><span class="pas">4</span>Panier et validation</h2>' +
     (k.lignes.length ? '<div class="panier">' + k.lignes.map((l, i) => '<div class="pl"><div class="pl-t"><b>' + esc(l.designation) + '</b><div class="muet">' + fq(l.qte) + ' × ' + fcfa(l.pu) + (l.sousPlancher ? ' · <span style="color:var(--rouge)">sous le plancher</span>' : '') + '</div></div>' +
       '<div class="pl-m"><input aria-label="Montant de la ligne" inputmode="numeric" data-mt="' + i + '" value="' + Math.round(montantLigne(l)) + '"' + (estAdmin() || !l.produitId || l.prixManuel ? '' : ' readonly') + '><button class="btn-icone" data-act="cpt-suppr" data-i="' + i + '" aria-label="Retirer">' + I('x') + '</button></div></div>').join('') + '</div>'
       : '<p class="muet">Le panier est vide. Configurez un service puis appuyez sur « Ajouter ».</p>') +
-    '<div class="ligne-champs" style="margin-top:12px">' + champ('Remise globale (F)', '<input id="cpt-remise" inputmode="numeric" placeholder="0" value="' + esc(k.remise) + '">') + champ('Livraison promise', '<input id="cpt-liv" type="date" value="' + esc(k.dateLivraison) + '">') + '</div>' +
-    '<div class="totaux"><div>Sous-total : <b>' + fcfa(st) + '</b></div><div class="grand">Total : ' + fcfa(tot) + '</div></div>' +
+    '<div class="ligne-champs" style="margin-top:12px">' + (RS.length ? champ('Remise spéciale (accordée par le DG)', '<select id="cpt-rspe"><option value="">Aucune</option>' + RS.map((r, i) => '<option value="' + i + '"' + (String(i) === String(k.remiseSpe) ? ' selected' : '') + '>' + esc(r.nom) + ' · −' + fq(r.pct) + ' %</option>').join('') + '</select>') : '') +
+      champ('Remise globale (F)', '<input id="cpt-remise" inputmode="numeric" placeholder="0" value="' + esc(k.remise) + '">') + '</div>' +
+    '<div class="ligne-champs">' + (ZL.length ? champ('Livraison', '<select id="cpt-zone"><option value="">Pas de livraison</option>' + ZL.map((z, i) => '<option value="' + i + '"' + (String(i) === String(k.zone) ? ' selected' : '') + '>' + esc(z.nom) + (num(z.prix) ? ' · ' + fcfa(z.prix) : ' · gratuit') + '</option>').join('') + '</select>') : '') +
+      champ('Livraison promise', '<input id="cpt-liv" type="date" value="' + esc(k.dateLivraison) + '">') + '</div>' +
+    '<div class="totaux">' + cptTotauxHtml(TT) + '</div>' +
     '<div class="ligne-champs">' + champ('Acompte versé (F)', '<input id="cpt-acompte" inputmode="numeric" placeholder="' + (tot ? 'conseillé : ' + fcfa(arrondir(tot * num(T.acomptePct) / 100, T.arrondi)) : '0') + '" value="' + esc(k.acompte) + '">') + champ('Mode de paiement', '<select id="cpt-mode">' + MODES.map(m => '<option' + (m === k.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>') + '</div>' +
     champ('Consignes pour l\'atelier', '<textarea id="cpt-notes" placeholder="Fichier reçu par WhatsApp, couleurs, remarques…">' + esc(k.notes) + '</textarea>') +
     '<div class="cpt-actions">' + btn('Enregistrer le devis', 'cpt-devis', 'btn-clair', 'commandes') + btn('Valider la commande', 'cpt-commande', 'btn-orange', 'ok') + '</div>';
-  const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) { const t = Math.max(0, k.lignes.reduce((s, l) => s + montantLigne(l), 0) - num(k.remise)); const g = $('.totaux', el); if (g) g.innerHTML = '<div>Sous-total : <b>' + fcfa(k.lignes.reduce((s, l) => s + montantLigne(l), 0)) + '</b></div><div class="grand">Total : ' + fcfa(t) + '</div>'; } }; };
+  const majTot = () => { const g = $('.totaux', el); if (g) g.innerHTML = cptTotauxHtml(cptTotaux()); const a = $('#cpt-acompte', el), t = cptTotaux().tot; if (a) a.placeholder = t ? 'conseillé : ' + fcfa(arrondir(t * num(T.acomptePct) / 100, T.arrondi)) : '0'; };
+  const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) majTot(); }; };
+  [['#cpt-rspe', 'remiseSpe'], ['#cpt-zone', 'zone']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k[cle] = x.value; majTot(); }; });
   bind('#cpt-remise', 'remise', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-acompte', 'acompte'); bind('#cpt-notes', 'notes');
   const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; };
   $$('[data-mt]', el).forEach(x => x.oninput = () => { const l = k.lignes[+x.dataset.mt]; l.montant = num(x.value); l.pu = Math.round(l.montant / Math.max(1, num(l.qte)) * 100) / 100; l.prixManuel = true; bind('#cpt-remise', 'remise', true); $('#cpt-remise', el).dispatchEvent(new Event('input')); });
@@ -1144,12 +1177,14 @@ async function cptEnregistrer(type) {
   if (cli) { clientId = cli.id; if (tel && tel !== cli.tel) b.update(db.collection('clients').doc(clientId), { tel, whatsapp: tel }); }
   else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, { nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }); }
   const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null }));
-  const st = lignes.reduce((s, l) => s + l.montant, 0), rem = num(k.remise), total = Math.max(0, st - rem);
+  const TT = cptTotaux();
+  if (TT.z && (TT.liv > 0 || TT.offerte)) lignes.push({ designation: 'Livraison · ' + TT.z.nom + (TT.offerte ? ' (offerte)' : ''), qte: 1, pu: TT.liv, montant: TT.liv, produitId: '', config: null, cout: 0, conso: {}, technique: null });
+  const st = lignes.reduce((s, l) => s + l.montant, 0), rem = num(k.remise) + TT.remSpe, total = Math.max(0, st - rem);
   const tech = (k.lignes.find(l => l.technique) || {}).technique || {};
   const devis = type === 'devis', acompte = devis ? 0 : num(k.acompte);
   if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
   const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
-  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', accordPlancher: demandeAccord ? 'attente' : '',
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
     historique: [{ statut: devis ? 'en attente' : 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
   if (demandeAccord) envoyerDemande('plancher', 'Prix sous le plancher : ' + numero + ' · ' + nom + ' · ' + fcfa(total), { commandeId: ref.id, numero, total }, b);
   if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
@@ -1367,7 +1402,7 @@ PAGES.catalogue = function () {
           return '<tr' + (admin ? ' class="clic" data-act="modifier-produit" data-id="' + p.id + '"' : '') + '><td><div class="fort">' + esc(p.nom) + '</div><div class="muet">par ' + esc(p.unite || 'unité') + (p.calc && p.calc.format ? ' · ' + esc(p.calc.format) : '') + '</div></td>' +
             '<td>' + (aRecette(p) ? badge('Recette', 'b-bleu') : '') + (r && r.cout && num(p.prix) && num(p.prix) * 100 < r.cout ? ' ' + badge('Sous le coût', 'b-rouge') : '') + '</td>' +
             (admin ? '<td class="num muet">' + (r && r.cout ? 'coût ' + fcfa(r.cout / 100) : '') + '</td>' : '') +
-            '<td class="num">' + (num(p.prix) ? '<b>' + fcfa(p.prix) + '</b>' + ((p.paliers || []).length ? '<div class="muet">dégressif</div>' : '') : badge(aRecette(p) ? 'Prix calculé' : 'Prix à définir', aRecette(p) ? 'b-gris' : 'b-orange')) + '</td>' + (p.actif === false ? '<td>' + badge('Masqué') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>').join('')
+            '<td class="num">' + (num(p.prix) ? '<b>' + fcfa(p.prix) + '</b>' + ((p.paliers || []).length || (p.paliersCouleur || []).length ? '<div class="muet">dégressif</div>' : '') : badge(aRecette(p) ? 'Prix calculé' : 'Prix à définir', aRecette(p) ? 'b-gris' : 'b-orange')) + '</td>' + (p.actif === false ? '<td>' + badge('Masqué') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>').join('')
       : '<div class="carte">' + vide('catalogue', 'Catalogue vide', 'Installez les services DG avec leurs recettes, ou créez vos propres services.', admin ? btn('Installer les services DG', 'installer-depart', 'btn-orange', 'telecharger') : '') + '</div>');
 };
 POST.catalogue = c => { const q = $('#q-cat', c); if (q) q.oninput = () => { S.f.catQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-cat'); n.focus(); n.setSelectionRange(pos, pos); }; };
@@ -1377,7 +1412,7 @@ function formProduit(p) {
   const cats = Array.from(new Set(S.data.produits.map(x => x.categorie).filter(Boolean).concat(['Impression et photocopie', 'Cartes', 'Documents scolaires', 'Mémoires et rapports', 'Livres et brochures', 'Grand format', 'Finitions seules', 'Traitement de texte', 'Édition']))).sort();
   const arts = S.data.stock.slice().sort((a, b) => a.nom.localeCompare(b.nom));
   const optArt = sel => '<option value="">— Aucun —</option>' + arts.map(a => '<option value="' + a.id + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.nom) + ' · ' + fcfa(puArticle(a)) + ' / ' + esc(a.unite || 'u') + '</option>').join('');
-  const pal = (p.paliers || []).concat([{}, {}, {}]).slice(0, 3);
+  const pal = (p.paliers || []).concat([{}, {}, {}]).slice(0, 3), palC = (p.paliersCouleur || []).concat([{}, {}, {}]).slice(0, 3);
   const ck = (n, val, lib) => '<label class="check"><input type="checkbox" name="' + n + '"' + (val ? ' checked' : '') + '> ' + lib + '</label>';
   const rowsU = l => l.map(u => '<div class="rl" data-u><select data-k="articleId">' + optArt(u.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(u.qte == null ? 1 : u.qte) + '" aria-label="Quantité par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
   const rowsO = l => l.map(o => '<div class="rl ro" data-o><input data-k="nom" value="' + esc(o.nom || '') + '" placeholder="Nom (ex. Plastification)" aria-label="Nom de la finition"><select data-k="articleId">' + optArt(o.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(o.qte == null ? 1 : o.qte) + '" aria-label="Quantité par exemplaire"><input data-k="minutes" inputmode="decimal" value="' + esc(o.minutes || 0) + '" aria-label="Minutes par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
@@ -1386,6 +1421,7 @@ function formProduit(p) {
     '<div class="ligne-champs">' + champ('Famille', input('categorie', p.categorie, 'list="dl-cat"')) + champ('Unité de vente', input('unite', p.unite, 'placeholder="page, exemplaire, carte…"')) + '</div>' +
     '<div class="ligne-champs">' + champ('Prix public par unité (F) · vide = prix calculé', input('prix', p.prix || '', 'inputmode="numeric" placeholder="calculé"')) + champ('Prix couleur par unité (si différent)', input('prixCouleur', p.prixCouleur || '', 'inputmode="numeric" placeholder="calculé"')) + '</div><div class="ligne-champs">' + champ('Visible au comptoir', select('actif', [{ v: '1', l: 'Oui' }, { v: '0', l: 'Non (masqué)' }], p.actif === false ? '0' : '1')) + '</div>' +
     '<p class="lbl">Tarif dégressif (facultatif)</p><div class="paliers">' + pal.map((x, i) => '<div class="rl"><span class="muet">À partir de</span><input name="pmin' + i + '" inputmode="numeric" value="' + esc(x.min || '') + '" aria-label="Quantité minimum"><span class="muet">unités :</span><input name="ppx' + i + '" inputmode="numeric" value="' + esc(x.prix || '') + '" aria-label="Prix unitaire"><span class="muet">F</span></div>').join('') + '</div>' +
+    '<p class="lbl">Tarif dégressif couleur (facultatif)</p><div class="paliers">' + palC.map((x, i) => '<div class="rl"><span class="muet">À partir de</span><input name="pcmin' + i + '" inputmode="numeric" value="' + esc(x.min || '') + '" aria-label="Quantité minimum en couleur"><span class="muet">unités :</span><input name="pcpx' + i + '" inputmode="numeric" value="' + esc(x.prix || '') + '" aria-label="Prix unitaire en couleur"><span class="muet">F</span></div>').join('') + '</div>' +
     '<details class="recette"' + (aRecette(p) || !p.id ? ' open' : '') + '><summary>Recette et calcul du coût de revient</summary>' +
     '<div class="ligne-champs">' + champ('Format fini', input('format', k0.format, 'placeholder="A4, A5, 85 × 55 mm…"')) + champ('Exemplaires par feuille (poses)', input('poses', k0.poses || 1, 'inputmode="numeric"')) + '</div>' +
     '<div class="ligne-champs">' + champ('Coefficient page (1 = A4, 2 = A3)', input('coefFace', k0.coefFace || 1, 'inputmode="decimal"')) + champ('Marge spécifique % (vide = marge générale)', input('margePct', k0.margePct == null ? '' : k0.margePct, 'inputmode="decimal"')) + '</div>' +
@@ -1406,7 +1442,8 @@ function formProduit(p) {
       const lire = () => {
         const chk = n => f.querySelector('[name=' + n + ']').checked;
         const paliers = [0, 1, 2].map(i => ({ min: num(v(f, 'pmin' + i)), prix: num(v(f, 'ppx' + i)) })).filter(x => x.min > 0 && x.prix > 0);
-        return { nom: v(f, 'nom'), categorie: v(f, 'categorie') || 'Divers', unite: v(f, 'unite') || 'unité', prix: num(v(f, 'prix')), prixCouleur: num(v(f, 'prixCouleur')), actif: v(f, 'actif') === '1', paliers,
+        const paliersCouleur = [0, 1, 2].map(i => ({ min: num(v(f, 'pcmin' + i)), prix: num(v(f, 'pcpx' + i)) })).filter(x => x.min > 0 && x.prix > 0);
+        return { nom: v(f, 'nom'), categorie: v(f, 'categorie') || 'Divers', unite: v(f, 'unite') || 'unité', prix: num(v(f, 'prix')), prixCouleur: num(v(f, 'prixCouleur')), actif: v(f, 'actif') === '1', paliers, paliersCouleur,
           calc: { format: v(f, 'format'), poses: num(v(f, 'poses')) || 1, coefFace: num(v(f, 'coefFace')) || 1, margePct: v(f, 'margePct'), pagesVar: chk('pagesVar'), rv: chk('rv'), couleurDef: chk('couleurDef'),
             papiers: $$('[data-pap]', el).filter(x => x.checked).map(x => x.value), encreNB: v(f, 'encreNB'), encreCoul: v(f, 'encreCoul'), unites: lireU(), options: lireO(), minutes: num(v(f, 'minutes')), minutesFixe: num(v(f, 'minutesFixe')) } };
       };
@@ -3302,6 +3339,11 @@ const AIDE = [
   [['Demandes d\'accord'], 'Demandes d\'accord', '<p>Les actions de vos employés qui attendent votre décision : suppression, prix sous le plancher, avoir. Rien ne se fait tant que vous n\'avez pas accepté.</p>'],
   [['Sauvegarde'], 'Sauvegarde', '<p>Télécharge une copie de toutes vos données dans un fichier. Les données sont déjà en sécurité chez Google, mais une copie de temps en temps (une fois par mois) est une bonne précaution.</p>'],
 
+  [['Remise spéciale'], 'Remise spéciale', '<p>Une réduction <b>autorisée d\'avance par le directeur général</b> : ancien client, école partenaire, promotion…</p><p>Le caissier la choisit dans la liste : elle s\'applique en pourcentage sur le sous-total, sans demande d\'accord.</p><p>La liste se règle dans Paramètres → « Remises spéciales et livraison » (le PDG seul peut la modifier).</p>'],
+  [['Livraison'], 'Livraison', '<p>Choisissez la zone du client : les frais de livraison s\'ajoutent au total et apparaissent sur la facture.</p><p>Au-delà du montant fixé dans les réglages, la livraison est <b>offerte</b> automatiquement.</p><p>Les zones et les prix se règlent dans Paramètres → « Remises spéciales et livraison ».</p>', /#comptoir/],
+  [['Tarif dégressif couleur'], 'Tarif dégressif couleur', '<p>Comme le tarif dégressif, mais pour les impressions <b>en couleur</b>.</p><p class="ex">Exemple : 50 F la page couleur ; à partir de 51 pages : 40 F ; à partir de 151 : 30 F.</p><p>Il s\'applique seulement si un « prix couleur » est rempli.</p>'],
+  [['Remises spéciales du directeur général'], 'Remises spéciales', '<p>Les réductions que vous autorisez d\'avance. Donnez un nom clair et un pourcentage.</p><p class="ex">Exemple : « Ancien client » −10 %, « École partenaire » −15 %.</p><p>Au comptoir, le caissier n\'a qu\'à choisir dans la liste.</p>'],
+  [['Zones de livraison'], 'Zones de livraison', '<p>Les zones où vous livrez et le prix de chacune. Gardez « Retrait sur place » à 0 F.</p><p class="ex">Exemple : Abobo 500 F, communes voisines 1 000 F, autres communes 2 000 F.</p>'],
   /* ---------- Indicateurs ---------- */
   [['Reste à encaisser'], 'Reste à encaisser', '<p>Le total que les clients doivent encore payer sur leurs commandes.</p>'],
   [['Commandes en cours'], 'Commandes en cours', '<p>Les commandes reçues qui ne sont pas encore livrées.</p>'],
@@ -3603,6 +3645,7 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
+  'remises-zones': () => formRemisesZones(),
   'installer-depart': () => installerDepart(),
   achat: d => formAchat(d.id ? article(d.id) : null),
   'cpt-fam': d => { S.cpt.fam = d.k; cptRendreServices(); },
