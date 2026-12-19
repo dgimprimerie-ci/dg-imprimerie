@@ -1657,3 +1657,9 @@ img.acc-ph{object-position:50% 0}
 .hi-dos{margin:4px 0 14px}
 /* v39 : en arabe, chaque bloc garde l'ordre naturel de sa propre langue (montants et textes français non inversés) */
 [dir=rtl] .contenu *,[dir=rtl] .modal *{unicode-bidi:plaintext}
+/* ===== v40 : bouton retour ===== */
+.ent-t{display:flex;align-items:center;gap:12px;min-width:0}
+.ent-ret{flex-shrink:0;width:42px;height:42px;border-radius:13px;border:1px solid var(--bord);background:var(--carte);color:var(--texte);display:grid;place-items:center;cursor:pointer}
+.ent-ret svg{width:20px;height:20px}
+.ent-ret:active{transform:scale(.94)}
+[dir=rtl] .ent-ret svg{transform:scaleX(-1)}

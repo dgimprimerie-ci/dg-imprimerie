@@ -319,7 +319,16 @@ function modal(o) {
   el.innerHTML = '<div class="modal' + (o.large ? ' large' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.titre) + '">' +
     '<div class="modal-tete"><h2>' + esc(o.titre) + '</h2><button class="btn-icone" data-ferme aria-label="Fermer">' + I('x') + '</button></div>' +
     '<div class="modal-corps">' + o.corps + '</div>' + (o.pied ? '<div class="modal-pied">' + o.pied + '</div>' : '') + '</div>';
-  const fermer = () => { el.remove(); const i = pile.indexOf(fermer); if (i >= 0) pile.splice(i, 1); };
+  /* Bouton « retour » du téléphone : il ferme la fenêtre ouverte au lieu de quitter la page */
+  const prof = ((history.state && history.state.dgm) || 0) + 1, href = location.href; let viaRetour = false;
+  try { history.pushState({ dgm: prof }, '', href); } catch (e) { /* rien */ }
+  const fermer = () => {
+    const i = pile.indexOf(fermer); if (i >= 0) pile.splice(i, 1);
+    if (!el.isConnected) return;
+    el.remove();
+    if (!viaRetour) setTimeout(() => { if (history.state && history.state.dgm === prof && location.href === href) { retourIgnore++; history.back(); } }, 0);
+  };
+  fermer.retour = () => { viaRetour = true; fermer(); };
   el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-ferme]')) fermer(); });
   $('#modal-root').appendChild(el); pile.push(fermer);
   const premier = el.querySelector('input:not([type=hidden]),select,textarea');
@@ -328,6 +337,8 @@ function modal(o) {
   return fermer;
 }
 const fermerTout = () => { while (pile.length) pile[pile.length - 1](); };
+let retourIgnore = 0;
+window.addEventListener('popstate', () => { if (retourIgnore) { retourIgnore--; return; } if (pile.length) { const f = pile[pile.length - 1]; (f.retour || f)(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && pile.length) pile[pile.length - 1](); });
 function confirmer(msg, lib, danger) {
   return new Promise(res => {
@@ -560,6 +571,7 @@ function coque() {
 function allerA(r) {
   if (!S.profil) return;
   if (!peut(r) || (!PAGES[r])) r = 'tableau';
+  if (S.route && S.route !== r) S.navs = (S.navs || 0) + 1;
   S.route = r; if (r !== 'comptoir') S.cptVise = ''; noterVisite(r); document.body.dataset.page = r;
   if (location.hash !== '#/' + r) history.replaceState(null, '', '#/' + r);
   const enBas = !!$('.bottomnav [data-nav="' + r + '"]');
@@ -577,7 +589,8 @@ function page() {
   majCloche();
   if (POST[S.route]) POST[S.route](c);
 }
-const entete = (titre, sous, actions) => '<div class="entete"><div><h1>' + esc(titre) + '</h1>' + (sous ? '<div class="sous">' + sous + '</div>' : '') + '</div><div class="actions">' + (actions || '') + '</div></div>';
+/* Bouton retour à l'écran, sur toutes les pages sauf l'accueil */
+const entete = (titre, sous, actions) => '<div class="entete"><div class="ent-t">' + (S.route && S.route !== 'tableau' ? '<button class="ent-ret" data-act="retour" aria-label="Retour" title="Retour">' + I('fleche-g') + '</button>' : '') + '<div><h1>' + esc(titre) + '</h1>' + (sous ? '<div class="sous">' + sous + '</div>' : '') + '</div></div><div class="actions">' + (actions || '') + '</div></div>';
 const btn = (lib, act, cls, ic, extra) => '<button class="btn ' + (cls || 'btn-clair') + '" data-act="' + act + '"' + (extra || '') + '>' + (ic ? I(ic) : '') + esc(lib) + '</button>';
 const stat = (lib, val, det, ic, couleur) => '<div class="carte stat"><div class="lib"><i style="background:' + couleur[0] + ';color:' + couleur[1] + '">' + I(ic) + '</i>' + esc(lib) + '</div><div class="val">' + val + '</div><div class="det">' + det + '</div></div>';
 
@@ -5408,6 +5421,7 @@ const ACT = {
   'kb-move': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return;
     if (c.accordPlancher === 'attente' || c.accordPlancher === 'refuse') return toast(c.accordPlancher === 'attente' ? 'En attente de l\'accord du PDG ou de l\'administrateur (prix sous le plancher).' : 'Prix refusé : l\'administrateur doit corriger la commande.', true); if (d.s === 'livrée' && peut('livraisons')) formLivraison(c); else passerEtape(c, d.s); },
   'hx-module': d => historiqueModule(d.m),
+  retour: () => { if (S.navs > 0) { S.navs = Math.max(0, S.navs - 2); history.back(); } else location.hash = '#/tableau'; },
   'liv-onglet': d => { S.f.livOng = d.k; page(); },
   'liv-bon': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return; const ev = (c.livraisons || []).find(x => x.bl === d.bl); imprimerLivraison(c, ev); },
   livrer: d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) formLivraison(c); },
