@@ -74,6 +74,7 @@ const now = () => FV.serverTimestamp();
 
 /* ============ Icônes ============ */
 const P = {
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>',
   replier: '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
   mega: '<path d="M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 8.5a5 5 0 0 1 0 7"/>',
   crayon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -166,6 +167,7 @@ const NAV = [
   { id: 'livraisons', lib: 'Livraisons', ic: 'livraison', g: 'Opérations', roles: ['admin', 'caissier'] },
   { id: 'commandes', lib: 'Commandes et devis', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
   { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'realisations', lib: 'Réalisations', ic: 'image', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
   { id: 'catalogue', lib: 'Catalogue et tarifs', ic: 'catalogue', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'calculateur', lib: 'Calculateur', ic: 'calcul', g: 'Commercial', roles: ['admin'] },
   { id: 'facturation', lib: 'Facturation', ic: 'facture', g: 'Commercial', roles: ['admin', 'caissier'] },
@@ -383,6 +385,7 @@ function ecouter() {
     }, err => console.warn(c, err)));
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
@@ -411,7 +414,7 @@ const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); re
 document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
 
 /* ============ Coque & navigation ============ */
-const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', equipe: '#FFC078', parametres: '#CED4DA' };
+const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', equipe: '#FFC078', parametres: '#CED4DA' };
 const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
 function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
@@ -469,7 +472,7 @@ PAGES.tableau = function () {
   const h = new Date().getHours();
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    (peut('comptoir') ? btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + filHtml() + tuilesAccueil() + touchesHtml() +
+    (peut('comptoir') ? btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + (murHtml() ? '<div class="acc-haut">' + murHtml() + filHtml() + '</div>' : filHtml()) + tuilesAccueil() + touchesHtml() + railHtml() +
     cartePromotion() + carteDemandes() + encadreAbonnements(true) +
     '<div class="grille g4" style="margin-bottom:16px' + (acc().chiffres ? '' : ';display:none') + '">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
@@ -3413,6 +3416,8 @@ const AIDE = [
   [['Messages d\'accueil'], 'Messages d\'accueil', '<p>Les phrases qui défilent en permanence dans le bandeau : vos valeurs, vos promesses. Une phrase par ligne, courte de préférence.</p>'],
   [['Offres du moment'], 'Offres du moment', '<p>Vos promotions en cours. Elles défilent entre les messages d\'accueil, avec l\'étiquette « Offre ».</p>'],
   [['Choisir les touches rapides', 'Touches rapides du comptoir'], 'Touches rapides', '<p>De grosses touches, comme sur une caisse : un appui ouvre le comptoir avec le service déjà choisi. Il ne reste qu\'à indiquer la quantité.</p><p>Sans choix de votre part, ce sont vos services les plus vendus.</p>'],
+  [['Adresse du relais d'], 'Relais d\'images Google Drive', '<p>L\'adresse du petit programme qui range vos photos dans le Google Drive de l\'entreprise. Elle est remplie une fois pour toutes à l\'installation : n\'y touchez pas.</p>'],
+  [['Le client est d'], 'Accord du client', '<p>Cochez seulement si le client accepte que son nom apparaisse à côté du travail. Sinon, seul le type de travail est affiché.</p>'],
   /* ---------- Indicateurs ---------- */
   [['Reste à encaisser'], 'Reste à encaisser', '<p>Le total que les clients doivent encore payer sur leurs commandes.</p>'],
   [['Commandes en cours'], 'Commandes en cours', '<p>Les commandes reçues qui ne sont pas encore livrées.</p>'],
@@ -3461,6 +3466,7 @@ const AIDE_PAGES = {
   finances: ['Finances du groupe', '<p>La santé financière de tout le groupe : résultat par pôle, argent disponible dans chaque compte, ce qu\'on vous doit et ce que vous devez, budget, et fichier Excel pour le comptable.</p>'],
   rapports: ['Rapports', '<p>Les chiffres sur une période : ventes, travaux les plus vendus, meilleurs clients, dépenses par catégorie. Exportables vers Excel.</p>'],
   equipe: ['L\'équipe', '<p>Les comptes de vos employés. Chacun a son propre identifiant et un rôle qui limite ce qu\'il peut voir et faire.</p>'],
+  realisations: ['Réalisations', '<p>La bibliothèque d\'images de vos travaux terminés. Chaque photo est rangée dans le Google Drive de l\'entreprise.</p><p>Les travaux cochés « mur » défilent sur l\'accueil. « Copier le lien » et « WhatsApp » servent à montrer un travail à un client.</p><p>Ne montrez le nom d\'un client que s\'il est d\'accord.</p>'],
   messages: ['Messages et accueil', '<p>Ici, vous écrivez les messages qui défilent dans le bandeau de l\'accueil, vous réglez ce qui s\'affiche sur l\'accueil (bandeau, touches rapides, chiffres) et vous indiquez vos liens Facebook, TikTok et WhatsApp.</p>'],
   parametres: ['Paramètres', '<p>Les informations de l\'imprimerie imprimées sur vos documents, votre compte, l\'installation de l\'application et la sauvegarde.</p>']
 };
@@ -3583,11 +3589,12 @@ PAGES.messages = function () {
     '<div class="actions" style="margin-top:12px"><button type="submit" class="btn btn-orange">' + I('ok') + 'Publier dans le bandeau</button></div></form></div>' +
     '<div class="carte carte-pad"><h2>Messages publiés</h2>' + (M.length ? M.map(m => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + esc(m.t) + '</div><div class="muet">' + esc(CIBLES_MSG[m.cible] || CIBLES_MSG.tous) + ' · ' + (m.fin && m.fin < auj ? 'terminé le ' : 'jusqu\'au ') + esc((m.fin || '').split('-').reverse().join('/')) + (m.important ? ' · important' : '') + '</div></div><div style="display:flex;gap:6px;align-items:center">' + (m.fin && m.fin < auj ? badge('Terminé', 'b-gris') : badge('En cours', 'b-vert')) + '<button class="btn-icone" data-act="msg-suppr" data-id="' + esc(m.id) + '" aria-label="Retirer ce message">' + I('x') + '</button></div></div>').join('') : '<p class="muet" style="margin:0">Aucun message pour l\'instant. Le bandeau affiche vos messages d\'accueil.</p>') + '</div></div>' +
     '<div class="carte carte-pad"><h2>Réglages de l\'accueil</h2><form id="f-acc">' +
-    '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> Les chiffres du jour</label>' +
+    '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> Les chiffres du jour</label><label class="check"><input type="checkbox" name="mur"' + (A.mur !== false ? ' checked' : '') + '> Le mur des travaux (images qui défilent)</label>' +
     champ('Vitesse du bandeau', select('vitesse', [{ v: 'lente', l: 'Lente' }, { v: 'normale', l: 'Normale' }, { v: 'rapide', l: 'Rapide' }], A.vitesse)) +
     champ('Messages d\'accueil (un par ligne)', '<textarea name="slogans" style="min-height:150px">' + esc((A.slogans || []).join('\n')) + '</textarea>') +
     champ('Offres du moment (une par ligne)', '<textarea name="offres" placeholder="Ex. : Cartes de visite : 100 offertes pour 500 commandées">' + esc((A.offres || []).join('\n')) + '</textarea>') +
     '<p class="lbl">Vos réseaux (affichés en bas de l\'accueil)</p>' + champ('Page Facebook (adresse complète)', input('facebook', R.facebook, 'placeholder="https://www.facebook.com/…" inputmode="url"')) + champ('Compte TikTok (adresse complète)', input('tiktok', R.tiktok, 'placeholder="https://www.tiktok.com/@…" inputmode="url"')) + champ('Numéro WhatsApp de l\'imprimerie', input('whatsapp', R.whatsapp, 'placeholder="07 00 00 00 00" inputmode="tel"')) +
+    champ('Adresse du relais d\'images Google Drive', input('relaisUrl', A.relaisUrl, 'placeholder="https://script.google.com/macros/s/…/exec" inputmode="url"')) +
     '<details class="recette"><summary>Choisir les touches rapides (12 au maximum)</summary><p class="muet" style="margin:6px 0">Sans choix, l\'application affiche vos services les plus vendus.</p><div class="tk-choix">' + P0.map(p => '<label class="check"><input type="checkbox" data-tk value="' + p.id + '"' + (T.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.nom) + '</label>').join('') + '</div></details>' +
     '<div class="actions" style="margin-top:14px"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer les réglages</button></div></form></div></div>';
 };
@@ -3599,7 +3606,76 @@ POST.messages = c => {
   g.onsubmit = e => { e.preventDefault(); const lignes = n => v(g, n).split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 20), ck = n => g.querySelector('[name=' + n + ']').checked;
     const fb = v(g, 'facebook'), tt = v(g, 'tiktok'); if ((fb && !lienSur(fb)) || (tt && !lienSur(tt))) return toast('Les adresses Facebook et TikTok doivent commencer par https://', true);
     const touches = $$('[data-tk]', g).filter(x => x.checked).map(x => x.value); if (touches.length > 12) return toast('12 touches rapides au maximum (' + touches.length + ' cochées).', true);
-    sauverAccueil({ fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
+    const rel = v(g, 'relaisUrl'); if (rel && !/^https:\/\/script\.google\.com\/macros\/s\/[-\w]+\/exec$/.test(rel)) return toast('L\'adresse du relais doit ressembler à https://script.google.com/macros/s/…/exec', true);
+    sauverAccueil({ relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
+};
+
+/* ============ Bibliothèque des réalisations (images sur le Google Drive de l'entreprise) et mur des travaux ============ */
+const FAMILLES_REAL = ['Documents scolaires', 'Cartes et badges', 'Livres et mémoires', 'Affiches et flyers', 'Carnets et factures', 'Autres travaux'];
+const reals = () => ((S.realisations || {}).items || []).filter(x => x && (x.drive || x.url));
+const idDrive = u => { const m = /(?:\/d\/|[?&]id=)([-\w]{20,})/.exec(String(u || '')); return m ? m[1] : ''; };
+const srcReal = (x, w) => x.drive ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(x.drive) + '&sz=w' + (w || 600) : lienSur(x.url);
+const lienReal = x => x.drive ? 'https://drive.google.com/file/d/' + encodeURIComponent(x.drive) + '/view' : lienSur(x.url);
+const imgReal = (x, w) => '<img loading="lazy" decoding="async" alt="' + esc(x.titre || 'Réalisation') + '" src="' + esc(srcReal(x, w)) + '" referrerpolicy="no-referrer" onerror="this.onerror=null;this.closest(\'figure,div\').classList.add(\'img-ko\')">';
+const tuileReal = (x, w) => '<figure class="rl-t">' + imgReal(x, w) + '<figcaption><b>' + esc(x.titre || '') + '</b>' + (x.client && x.clientOk ? '<span>' + esc(x.client) + '</span>' : '<span>' + esc(x.famille || '') + '</span>') + '</figcaption></figure>';
+function murHtml() {
+  const L = reals().filter(x => x.mur !== false).slice(0, 30); if (!L.length || acc().mur === false) return '';
+  const cols = [[], [], []]; L.forEach((x, i) => cols[i % 3].push(x));
+  return '<section class="mur" aria-label="Nos derniers travaux"><div class="mur-t"><span>Nos derniers travaux</span><a href="#/realisations">Voir tout</a></div><div class="mur-c">' +
+    cols.map((c, j) => { if (!c.length) return '<div></div>'; let p = c.slice(); while (p.length < 4) p = p.concat(c); const h = p.map(x => tuileReal(x, 400)).join('');
+      return '<div class="mur-p" style="animation-duration:' + (p.length * (7 + j * 1.5)) + 's">' + h + '<span aria-hidden="true" style="display:contents">' + h + '</span></div>'; }).join('') + '</div><div class="mur-f"></div></section>';
+}
+const railHtml = () => { const L = reals().filter(x => x.mur !== false).slice(0, 12); return L.length && acc().mur !== false ? '<section class="rail-z"><div class="rail-h"><h2 class="tk-h" style="margin:0">Nos derniers travaux</h2><a href="#/realisations">Voir tout</a></div><div class="rail">' + L.map(x => tuileReal(x, 300)).join('') + '</div></section>' : ''; };
+function compresserImage(file) {
+  return new Promise((ok, ko) => { const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .82)); };
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('Image illisible')); }; im.src = u; });
+}
+async function envoyerImageDrive(file, nom) {
+  const url = lienSur(acc().relaisUrl); if (!url) throw new Error('La banque d\'images Google Drive n\'est pas encore reliée.');
+  const data = await compresserImage(file), jeton = S.user.getIdToken ? await S.user.getIdToken() : '';
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'image', jeton, nom: String(nom || 'realisation').slice(0, 80), data }) });
+  const j = await r.json(); if (!j || !j.ok || !j.id) throw new Error((j && j.erreur) || 'Envoi refusé'); return j.id;
+}
+const sauverReals = (items, msg) => { S.realisations = { items }; return ecrire(db.collection('parametres').doc('realisations').set({ items }, { merge: false }), msg); };
+function formReal(x) {
+  const nv = !x; x = x || { mur: true, famille: FAMILLES_REAL[0] }; const relie = !!lienSur(acc().relaisUrl);
+  modal({
+    titre: nv ? 'Ajouter un travail à la bibliothèque' : 'Modifier le travail',
+    corps: '<form id="f-real">' + (nv ? '<div class="champ"><label>Photo du travail</label><input type="file" name="photo" accept="image/*"><span class="muet" style="font-size:12.5px">' + (relie ? 'La photo est réduite puis rangée dans le Google Drive de l\'entreprise.' : 'La banque Google Drive n\'est pas encore reliée : collez le lien d\'une image déjà dans votre Drive.') + '</span></div>' +
+      champ('ou lien d\'une image de votre Google Drive', input('lien', '', 'placeholder="https://drive.google.com/file/d/…" inputmode="url"')) : '<div class="rl-apercu">' + imgReal(x, 400) + '</div>') +
+      champ('Titre', input('titre', x.titre, 'required maxlength="60" placeholder="Ex. : Bulletins scolaires A5"')) +
+      '<div class="ligne-champs">' + champ('Famille', select('famille', FAMILLES_REAL, x.famille)) + champ('Client (facultatif)', input('client', x.client, 'maxlength="60"')) + '</div>' +
+      '<label class="check"><input type="checkbox" name="clientOk"' + (x.clientOk ? ' checked' : '') + '> Le client est d\'accord pour que son nom soit affiché</label>' +
+      '<label class="check"><input type="checkbox" name="mur"' + (x.mur !== false ? ' checked' : '') + '> Montrer sur le mur de l\'accueil</label></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-real">' + I('ok') + (nv ? 'Ajouter' : 'Enregistrer') + '</button>',
+    ouvert: (el, fermer) => { const f = $('#f-real', el), b = $('#b-real', el);
+      b.onclick = async () => { const titre = v(f, 'titre'); if (!titre) return toast('Donnez un titre au travail.', true);
+        const d = { titre, famille: v(f, 'famille'), client: v(f, 'client'), clientOk: f.querySelector('[name=clientOk]').checked, mur: f.querySelector('[name=mur]').checked };
+        if (!nv) { sauverReals(((S.realisations || {}).items || []).map(y => y.id === x.id ? Object.assign({}, y, d) : y), 'Travail modifié'); fermer(); page(); return; }
+        const file = f.querySelector('[name=photo]').files[0], lien = v(f, 'lien');
+        if (!file && !lien) return toast('Choisissez une photo ou collez un lien.', true);
+        if (file && !/^image\//.test(file.type)) return toast('Ce fichier n\'est pas une image.', true);
+        b.disabled = true; b.textContent = 'Envoi en cours…';
+        try {
+          if (file && lienSur(acc().relaisUrl)) d.drive = await envoyerImageDrive(file, titre);
+          else if (file) throw new Error('La banque Google Drive n\'est pas encore reliée : collez plutôt le lien d\'une image.');
+          else if (idDrive(lien)) d.drive = idDrive(lien); else if (lienSur(lien)) d.url = lienSur(lien); else throw new Error('Ce lien n\'est pas valable (il doit commencer par https://).');
+          Object.assign(d, { id: Date.now().toString(36), le: new Date().toISOString(), par: S.profil.nom });
+          sauverReals([d].concat((S.realisations || {}).items || []).slice(0, 300), 'Travail ajouté à la bibliothèque'); journaliser('realisation', 'Réalisation ajoutée : ' + titre); fermer(); page();
+        } catch (e) { b.disabled = false; b.textContent = 'Ajouter'; toast(e.message || 'Envoi impossible.', true); }
+      }; }
+  });
+}
+PAGES.realisations = function () {
+  const L = reals(), f = S.f.realF || '', fams = FAMILLES_REAL.filter(x => L.some(y => y.famille === x)), V = L.filter(x => !f || x.famille === f), a = estAdmin();
+  return entete('Réalisations', L.length + ' travail(aux) dans la bibliothèque · images rangées dans le Google Drive de l\'entreprise', a ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') +
+    (a && !lienSur(acc().relaisUrl) ? '<div class="info">La banque d\'images Google Drive n\'est pas encore reliée. En attendant, vous pouvez ajouter un travail en collant le lien d\'une image de votre Drive (partagée « toute personne disposant du lien »).</div>' : '') +
+    (fams.length > 1 ? '<div class="puces" style="margin-bottom:14px">' + [''].concat(fams).map(x => '<button class="puce' + (f === x ? ' actif' : '') + '" data-act="real-f" data-k="' + esc(x) + '">' + esc(x || 'Tous') + '</button>').join('') + '</div>' : '') +
+    (V.length ? '<div class="rl-g">' + V.map(x => '<div class="rl-c">' + tuileReal(x, 600) + '<div class="rl-a"><button class="btn btn-clair btn-petit" data-act="real-copier" data-id="' + esc(x.id) + '">Copier le lien</button><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((x.titre || 'Notre travail') + ' · DG Imprimerie\n' + lienReal(x)) + '">WhatsApp</a>' +
+      (a ? '<button class="btn-icone" data-act="real-modifier" data-id="' + esc(x.id) + '" aria-label="Modifier">' + I('crayon') + '</button><button class="btn-icone" data-act="real-suppr" data-id="' + esc(x.id) + '" aria-label="Retirer">' + I('x') + '</button>' : '') + '</div>' + (x.mur === false ? '<span class="rl-off">hors du mur</span>' : '') + '</div>').join('') + '</div>'
+      : '<div class="carte">' + vide('catalogue', 'Aucune réalisation pour l\'instant', 'À chaque travail terminé, ajoutez-en une photo : elle défilera sur le mur de l\'accueil et vous pourrez envoyer son lien à vos clients.', a ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') + '</div>');
 };
 
 /* ============ Effet au clic : onde et éclat ============ */
@@ -3807,6 +3883,11 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
+  'real-nouveau': () => formReal(),
+  'real-modifier': d => formReal(((S.realisations || {}).items || []).find(x => x.id === d.id)),
+  'real-f': d => { S.f.realF = d.k; page(); },
+  'real-copier': async d => { const x = reals().find(y => y.id === d.id); if (!x) return; try { await navigator.clipboard.writeText(lienReal(x)); toast('Lien copié : collez-le dans votre message au client'); } catch (e) { modal({ titre: 'Lien du travail', corps: '<p class="muet">Copiez ce lien :</p><input readonly value="' + esc(lienReal(x)) + '" style="width:100%;min-height:44px;padding:8px" onfocus="this.select()">', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); } },
+  'real-suppr': async d => { if (!await confirmer('Retirer ce travail de la bibliothèque ? L\'image reste dans votre Google Drive.', 'Retirer', true)) return; sauverReals(((S.realisations || {}).items || []).filter(x => x.id !== d.id), 'Travail retiré'); page(); },
   'menu-bascule': () => appliquerMenu(!menuReduit()),
   touche: d => { const p = S.data.produits.find(x => x.id === d.id); if (!p) return; cptInit(); S.cpt.serviceId = p.id; S.cpt.cfg = cfgDefaut(p); S.cpt.q = ''; S.cpt.fam = ''; location.hash = '#/comptoir'; setTimeout(() => { const z = $('#cpt-config'); if (z && window.innerWidth < 1100) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = $('#cpt-qte'); if (q && window.innerWidth >= 900) { q.focus(); q.select(); } }, 250); },
   'msg-suppr': async d => { if (!await confirmer('Retirer ce message du bandeau ?', 'Retirer', true)) return; sauverAccueil({ messages: (acc().messages || []).filter(m => m.id !== d.id) }, 'Message retiré'); page(); },
