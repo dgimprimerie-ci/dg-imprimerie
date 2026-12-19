@@ -702,3 +702,12 @@ body.lecture .aide-q{pointer-events:auto}
 @media (max-width:900px){.acc-haut{display:block}.acc-haut .mur{display:none}.acc-haut .fil{height:128px;margin-bottom:12px}.acc-haut .fil-p p{font-size:17px}.rail-z{display:block}.rl-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
 @media (prefers-reduced-motion:reduce){.mur-p{animation:none}}
 [data-aff=verre] .rail-h h2{color:#fff}
+/* Vitrine en ligne (page de réglage) */
+.vit-lien{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--ligne,#e4e0d8);border-radius:10px;background:var(--champ,#fff);color:inherit;font:inherit;font-size:14px}
+.vit-qr{display:flex;gap:16px;align-items:center}
+.vit-qr canvas{width:132px;height:132px;border-radius:10px;border:1px solid var(--ligne,#e4e0d8);background:#fff;flex:none}
+.vit-svc{max-height:560px;overflow:auto;border:1px solid var(--ligne,#e4e0d8);border-radius:12px}
+.vit-l{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--ligne,#e4e0d8)}
+.vit-l:last-child{border-bottom:0}
+.vit-l select{min-height:40px;border-radius:9px;border:1px solid var(--ligne,#e4e0d8);background:var(--champ,#fff);color:inherit;font:inherit;font-size:14px;padding:6px 8px;flex:none;width:140px}
+@media (max-width:600px){.vit-qr{align-items:flex-start}.vit-qr canvas{width:104px;height:104px}}

@@ -75,6 +75,7 @@ const now = () => FV.serverTimestamp();
 /* ============ Icônes ============ */
 const P = {
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>',
+  vitrine: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/>',
   replier: '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
   mega: '<path d="M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 8.5a5 5 0 0 1 0 7"/>',
   crayon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -168,6 +169,7 @@ const NAV = [
   { id: 'commandes', lib: 'Commandes et devis', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
   { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
   { id: 'realisations', lib: 'Réalisations', ic: 'image', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
+  { id: 'vitrine', lib: 'Vitrine en ligne', ic: 'vitrine', g: 'Commercial', roles: ['admin'] },
   { id: 'catalogue', lib: 'Catalogue et tarifs', ic: 'catalogue', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'calculateur', lib: 'Calculateur', ic: 'calcul', g: 'Commercial', roles: ['admin'] },
   { id: 'facturation', lib: 'Facturation', ic: 'facture', g: 'Commercial', roles: ['admin', 'caissier'] },
@@ -368,7 +370,7 @@ async function demarrer(u) {
 
 function ecouter() {
   let attente = null;
-  const rafraichir = () => { clearTimeout(attente); attente = setTimeout(() => { if (enSaisie()) { S.aRafraichir = true; return; } page(); }, 60); };
+  const rafraichir = () => { vitrineSuivre(); clearTimeout(attente); attente = setTimeout(() => { if (enSaisie()) { S.aRafraichir = true; return; } page(); }, 60); };
   const opts = { serverTimestamps: 'estimate' };
   const acces = estAssocie() ? (S.profil.acces || {}) : null;
   COLL.forEach(c => {
@@ -387,6 +389,9 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
+  S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (estAdmin()) suivre(db.collection('demandes').orderBy('createdAt', 'desc').limit(200), 'demandes');
@@ -414,7 +419,7 @@ const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); re
 document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
 
 /* ============ Coque & navigation ============ */
-const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', equipe: '#FFC078', parametres: '#CED4DA' };
+const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', vitrine: '#3DD6C4', equipe: '#FFC078', parametres: '#CED4DA' };
 const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
 function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
@@ -3446,6 +3451,7 @@ const AIDE = [
 
 /* Aide de chaque page (bouton « ? » à côté du titre) */
 const AIDE_PAGES = {
+  vitrine: ['La vitrine en ligne', '<p>C\'est la page publique de l\'imprimerie : n\'importe qui peut l\'ouvrir avec le lien ou le QR code, sans mot de passe.</p><p>Elle montre vos travaux (la bibliothèque des réalisations), vos services avec les prix que vous choisissez d\'afficher, vos livres en diffusion et un bouton « Commander » qui ouvre WhatsApp sur le numéro de l\'imprimerie.</p><p>Elle se met à jour toute seule quand un responsable ajoute un travail ou change un prix. Vos coûts, vos marges et les noms des clients qui n\'ont pas donné leur accord ne sont jamais publiés.</p>'],
   tableau: ['L\'accueil', '<p>Le résumé de la journée : argent encaissé, travaux en cours, ce qui reste à payer, alertes de stock et demandes en attente.</p><p>Les cadres oranges ou rouges signalent ce qui demande votre attention.</p>'],
   comptoir: ['Le comptoir', '<p>C\'est ici qu\'on reçoit le client, en trois temps :</p><ol><li><b>Client</b> : cherchez-le ou créez-le (le nom et le téléphone suffisent).</li><li><b>Service</b> : choisissez le travail, la quantité, le papier, la couleur, les finitions. Le prix se calcule tout seul.</li><li><b>Panier</b> : ajoutez, indiquez l\'acompte et la date promise, puis validez.</li></ol><p>La commande part directement à l\'atelier et le reçu peut être imprimé ou envoyé par WhatsApp.</p>'],
   production: ['L\'atelier', '<p>Tous les travaux à réaliser, rangés en colonnes selon leur étape (reçue, maquette, BAT validé, impression, finition, prête).</p><p>Appuyez sur un travail pour le faire avancer. Quand il est « prêt », le caissier peut prévenir le client par WhatsApp.</p>'],
@@ -3673,9 +3679,85 @@ PAGES.realisations = function () {
   return entete('Réalisations', L.length + ' travail(aux) dans la bibliothèque · images rangées dans le Google Drive de l\'entreprise', a ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') +
     (a && !lienSur(acc().relaisUrl) ? '<div class="info">La banque d\'images Google Drive n\'est pas encore reliée. En attendant, vous pouvez ajouter un travail en collant le lien d\'une image de votre Drive (partagée « toute personne disposant du lien »).</div>' : '') +
     (fams.length > 1 ? '<div class="puces" style="margin-bottom:14px">' + [''].concat(fams).map(x => '<button class="puce' + (f === x ? ' actif' : '') + '" data-act="real-f" data-k="' + esc(x) + '">' + esc(x || 'Tous') + '</button>').join('') + '</div>' : '') +
-    (V.length ? '<div class="rl-g">' + V.map(x => '<div class="rl-c">' + tuileReal(x, 600) + '<div class="rl-a"><button class="btn btn-clair btn-petit" data-act="real-copier" data-id="' + esc(x.id) + '">Copier le lien</button><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((x.titre || 'Notre travail') + ' · DG Imprimerie\n' + lienReal(x)) + '">WhatsApp</a>' +
+    (V.length ? '<div class="rl-g">' + V.map(x => '<div class="rl-c">' + tuileReal(x, 600) + '<div class="rl-a"><button class="btn btn-clair btn-petit" data-act="real-copier" data-id="' + esc(x.id) + '">Copier le lien</button><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((x.titre || 'Notre travail') + ' · DG Imprimerie\n' + lienPublic(x)) + '">WhatsApp</a>' +
       (a ? '<button class="btn-icone" data-act="real-modifier" data-id="' + esc(x.id) + '" aria-label="Modifier">' + I('crayon') + '</button><button class="btn-icone" data-act="real-suppr" data-id="' + esc(x.id) + '" aria-label="Retirer">' + I('x') + '</button>' : '') + '</div>' + (x.mur === false ? '<span class="rl-off">hors du mur</span>' : '') + '</div>').join('') + '</div>'
       : '<div class="carte">' + vide('catalogue', 'Aucune réalisation pour l\'instant', 'À chaque travail terminé, ajoutez-en une photo : elle défilera sur le mur de l\'accueil et vous pourrez envoyer son lien à vos clients.', a ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') + '</div>');
+};
+
+/* ============ Vitrine en ligne : page publique (vitrine.html) alimentée par le document vitrine/public ============ */
+const VIT_PRIX_RE = /photocopie|impression|reliure|plastification/i;
+const vit = () => Object.assign({ on: true, livres: true, accroche: 'La qualité, au prix le plus bas.', sous: 'Choisissez, commandez sur WhatsApp, on s\'occupe du reste.', horaires: '', choix: {} }, S.vitrine || {});
+const vitUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'vitrine.html';
+const vitActive = () => vit().on !== false && !!S.vitPub && S.vitPub.ok === true;
+/* Le prix le plus bas d'un service (prix de base ou meilleur palier) : c'est le « à partir de » affiché au public */
+const prixMini = p => { const L = [num(p.prix)].concat((p.paliers || []).map(x => num(x.prix))).filter(x => x > 0); return L.length ? Math.min.apply(null, L) : 0; };
+const vitChoix = p => { const c = (vit().choix || {})[p.id]; return c === 'prix' || c === 'devis' || c === 'non' ? (c === 'prix' && !prixMini(p) ? 'devis' : c) : (prixMini(p) && VIT_PRIX_RE.test(p.nom) ? 'prix' : 'devis'); };
+const lienPublic = x => vitActive() ? vitUrl() + '#t=' + encodeURIComponent(x.id) : lienReal(x);
+/* Ce que le public voit, et rien d'autre : ni coûts, ni marges, ni noms de clients sans leur accord */
+function vitrineContenu() {
+  const V = vit(), e = ent(), A = acc(), R = A.reseaux || {};
+  if (V.on === false) return { v: 1, off: true, nom: e.nom };
+  const court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  return {
+    v: 1, nom: court(e.nom, 60), adresse: court(e.adresse, 120), tel: court(R.whatsapp || e.tel, 30),
+    wa: lienWa(R.whatsapp || e.tel).replace('https://wa.me/', ''), fb: lienSur(R.facebook), tt: lienSur(R.tiktok),
+    accroche: court(V.accroche, 80), sous: court(V.sous, 160), horaires: court(V.horaires, 120), offres: (A.offres || []).map(x => court(x, 140)).filter(Boolean).slice(0, 8),
+    travaux: reals().slice(0, 200).map(x => { const o = { id: String(x.id), t: court(x.titre, 60), f: court(x.famille, 40) }; if (x.drive) o.d = String(x.drive); else o.u = lienSur(x.url); if (x.client && x.clientOk) o.c = court(x.client, 60); return o; }),
+    prix: S.data.produits.filter(p => p.actif !== false && vitChoix(p) !== 'non').sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom))
+      .map(p => { const o = { n: court(p.nom, 70), g: court(p.categorie || 'Autres services', 40) }; if (vitChoix(p) === 'prix') { o.p = prixMini(p); o.u = court(p.unite || 'unité', 20); } return o; }),
+    livres: V.livres === false ? [] : S.data.titres.filter(t => t.etape === 'diffusion').sort((a, b) => String(a.titre).localeCompare(String(b.titre))).slice(0, 60).map(t => { const o = { t: court(t.titre, 80), a: court(t.auteurNom, 60) }; if (num(t.prixPublic) > 0) o.p = num(t.prixPublic); return o; })
+  };
+}
+const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu());
+/* Publie la vitrine si elle a changé. manuel = true : on prévient l'utilisateur du résultat. */
+async function publierVitrine(manuel) {
+  if (!estAdmin() || !S.vitPub) return false;
+  const j = JSON.stringify(vitrineContenu());
+  if (S.vitPub.ok === true && S.vitPub.j === j) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
+  try { await db.collection('vitrine').doc('public').set({ j, maj: new Date().toISOString() }); S.vitPub = { ok: true, j }; if (manuel) toast('Vitrine mise à jour'); return true; }
+  catch (e) { S.vitPub = { ok: false, j: '' }; if (manuel) toast('La vitrine n\'est pas encore ouverte au public (autorisation à activer).', true); return false; }
+}
+let vitMinuterie = 0;
+/* Après une modification faite par un responsable, la vitrine se met à jour toute seule (jamais pendant le chargement des données) */
+function vitrineSuivre() {
+  if (!estAdmin() || !S.vitPub || S.vitPub.ok !== true || !S.vitPret) return;
+  clearTimeout(vitMinuterie); vitMinuterie = setTimeout(() => { if (S.data.produits.length && !vitAJour()) publierVitrine(false); }, 2500);
+}
+function dessinerQR(cv, texte) {
+  const dessiner = () => { const q = window.qrcode(0, 'M'); q.addData(texte); q.make(); const n = q.getModuleCount(), m = 4, k = Math.floor(cv.width / (n + m * 2)), o = Math.floor((cv.width - k * n) / 2), g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(o + c * k, o + r * k, k, k); };
+  if (window.qrcode) return dessiner();
+  const s = document.createElement('script'); s.src = 'qrcode.js'; s.onload = dessiner; document.head.appendChild(s);
+}
+const sauverVitrine = d => { S.vitrine = Object.assign({}, S.vitrine, d); return ecrire(db.collection('parametres').doc('vitrine').set(d, { merge: true })); };
+PAGES.vitrine = function () {
+  const V = vit(), u = vitUrl(), P = S.data.produits.filter(p => p.actif !== false).sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom));
+  const ok = S.vitPub && S.vitPub.ok === true, wa = lienWa((acc().reseaux || {}).whatsapp || ent().tel), n = reals().length;
+  const etat = !S.vitPub ? badge('Vérification…', 'b-gris') : !ok ? badge('Pas encore ouverte au public', 'b-rouge') : V.on === false ? badge('Fermée', 'b-gris') : vitAJour() ? badge('En ligne et à jour', 'b-vert') : badge('En ligne · mise à jour en attente', 'b-orange');
+  return entete('Vitrine en ligne', 'La page publique que vous envoyez à vos clients : vos travaux, vos prix, le bouton « Commander »', ok ? btn('Mettre à jour la vitrine', 'vit-publier', 'btn-orange', 'ok') : '') +
+    (S.vitPub && !ok ? '<div class="info">La vitrine est prête, mais son accès au public n\'est pas encore activé dans la sécurité de l\'application. Tant que ce n\'est pas fait, les clients ne voient rien.</div>' : '') +
+    (ok && !wa ? '<div class="info">Aucun numéro WhatsApp n\'est enregistré : le bouton « Commander » ne peut pas fonctionner. <a href="#/messages">Ajoutez le numéro de l\'imprimerie</a>.</div>' : '') +
+    (ok && !n ? '<div class="info">Votre bibliothèque est vide : <a href="#/realisations">ajoutez des photos de vos travaux</a> pour remplir la vitrine.</div>' : '') +
+    '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Le lien de votre vitrine</h2><p style="margin:0 0 10px">' + etat + '</p>' +
+    '<input readonly class="vit-lien" value="' + esc(u) + '" onfocus="this.select()" aria-label="Lien de la vitrine">' +
+    '<div class="actions" style="margin:10px 0 14px;flex-wrap:wrap"><button class="btn btn-clair" data-act="vit-copier">Copier le lien</button><a class="btn btn-vert" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Découvrez nos travaux et nos prix · ' + ent().nom + '\n' + u) + '">Envoyer par WhatsApp</a><a class="btn btn-clair" target="_blank" rel="noopener" href="' + esc(u) + '">Voir la vitrine</a></div>' +
+    '<div class="vit-qr"><canvas id="vit-qr" width="440" height="440" aria-label="QR code de la vitrine"></canvas><div><p class="fort" style="margin:0 0 4px">QR code de la vitrine</p><p class="muet" style="margin:0 0 10px">À imprimer sur vos affiches, vos reçus, vos cartes ou la vitre du magasin : le client le scanne avec son téléphone et arrive sur la vitrine.</p><button class="btn btn-clair btn-petit" data-act="vit-qr">Télécharger l\'image</button></div></div></div>' +
+    '<div class="carte carte-pad"><h2>Textes de la vitrine</h2><form id="f-vit">' +
+    '<label class="check"><input type="checkbox" name="on"' + (V.on !== false ? ' checked' : '') + '> Vitrine ouverte au public</label><label class="check"><input type="checkbox" name="livres"' + (V.livres !== false ? ' checked' : '') + '> Montrer les livres de DG Éditions en diffusion</label>' +
+    champ('Phrase d\'accroche', input('accroche', V.accroche, 'maxlength="80" required')) + champ('Phrase d\'explication', input('sous', V.sous, 'maxlength="160"')) +
+    champ('Horaires d\'ouverture', input('horaires', V.horaires, 'maxlength="120" placeholder="Ex. : tous les jours de 8 h à 3 h du matin, le vendredi dès 13 h 30"')) +
+    '<p class="muet" style="margin:0 0 12px">Le numéro WhatsApp, Facebook, TikTok et les offres du moment se règlent dans <a href="#/messages">Messages et accueil</a>. L\'adresse vient des informations de l\'entreprise.</p>' +
+    '<div class="actions"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form></div></div>' +
+    '<div class="carte carte-pad"><h2>Services et prix montrés au public</h2><p class="muet" style="margin:0 0 10px">« Prix affiché » montre le prix le plus bas, sous la forme « à partir de ». « Sur devis » montre le service sans son prix. Vos coûts et vos marges ne sont jamais publiés.</p>' +
+    '<div class="vit-svc">' + P.map(p => { const c = vitChoix(p), m = prixMini(p); return '<div class="vit-l"><div><div class="fort">' + esc(p.nom) + '</div><div class="muet">' + esc(p.categorie || 'Autres services') + (m ? ' · à partir de ' + fcfa(m) + ' / ' + esc(p.unite || 'unité') : ' · prix calculé') + '</div></div><select data-vit="' + esc(p.id) + '" aria-label="Affichage de ' + esc(p.nom) + '">' + (m ? '<option value="prix"' + (c === 'prix' ? ' selected' : '') + '>Prix affiché</option>' : '') + '<option value="devis"' + (c === 'devis' ? ' selected' : '') + '>Sur devis</option><option value="non"' + (c === 'non' ? ' selected' : '') + '>Masqué</option></select></div>'; }).join('') + '</div>' +
+    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>';
+};
+POST.vitrine = c => {
+  const f = $('#f-vit', c), cv = $('#vit-qr', c); if (cv) dessinerQR(cv, vitUrl());
+  f.onsubmit = async e => { e.preventDefault(); const ck = n => f.querySelector('[name=' + n + ']').checked;
+    await sauverVitrine({ on: ck('on'), livres: ck('livres'), accroche: v(f, 'accroche'), sous: v(f, 'sous'), horaires: v(f, 'horaires') }); journaliser('vitrine', ck('on') ? 'Textes de la vitrine modifiés' : 'Vitrine fermée au public');
+    if (!await publierVitrine(false)) toast('Réglages enregistrés'); else toast('Vitrine mise à jour'); page(); };
 };
 
 /* ============ Effet au clic : onde et éclat ============ */
@@ -3886,8 +3968,12 @@ const ACT = {
   'real-nouveau': () => formReal(),
   'real-modifier': d => formReal(((S.realisations || {}).items || []).find(x => x.id === d.id)),
   'real-f': d => { S.f.realF = d.k; page(); },
-  'real-copier': async d => { const x = reals().find(y => y.id === d.id); if (!x) return; try { await navigator.clipboard.writeText(lienReal(x)); toast('Lien copié : collez-le dans votre message au client'); } catch (e) { modal({ titre: 'Lien du travail', corps: '<p class="muet">Copiez ce lien :</p><input readonly value="' + esc(lienReal(x)) + '" style="width:100%;min-height:44px;padding:8px" onfocus="this.select()">', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); } },
+  'real-copier': async d => { const x = reals().find(y => y.id === d.id); if (!x) return; try { await navigator.clipboard.writeText(lienPublic(x)); toast('Lien copié : collez-le dans votre message au client'); } catch (e) { modal({ titre: 'Lien du travail', corps: '<p class="muet">Copiez ce lien :</p><input readonly value="' + esc(lienPublic(x)) + '" style="width:100%;min-height:44px;padding:8px" onfocus="this.select()">', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); } },
   'real-suppr': async d => { if (!await confirmer('Retirer ce travail de la bibliothèque ? L\'image reste dans votre Google Drive.', 'Retirer', true)) return; sauverReals(((S.realisations || {}).items || []).filter(x => x.id !== d.id), 'Travail retiré'); page(); },
+  'vit-publier': async () => { await publierVitrine(true); page(); },
+  'vit-copier': async () => { try { await navigator.clipboard.writeText(vitUrl()); toast('Lien de la vitrine copié'); } catch (e) { const x = $('.vit-lien'); if (x) { x.focus(); x.select(); } toast('Sélectionnez le lien puis copiez-le.'); } },
+  'vit-qr': () => { const cv = $('#vit-qr'); if (!cv) return; const a = document.createElement('a'); a.download = 'QR-code-vitrine-DG-Imprimerie.png'; a.href = cv.toDataURL('image/png'); a.click(); },
+  'vit-choix': async () => { const choix = {}; $$('[data-vit]').forEach(x => { choix[x.dataset.vit] = x.value; }); await sauverVitrine({ choix }); journaliser('vitrine', 'Services et prix de la vitrine modifiés'); if (!await publierVitrine(false)) toast('Choix enregistrés'); else toast('Vitrine mise à jour'); page(); },
   'menu-bascule': () => appliquerMenu(!menuReduit()),
   touche: d => { const p = S.data.produits.find(x => x.id === d.id); if (!p) return; cptInit(); S.cpt.serviceId = p.id; S.cpt.cfg = cfgDefaut(p); S.cpt.q = ''; S.cpt.fam = ''; location.hash = '#/comptoir'; setTimeout(() => { const z = $('#cpt-config'); if (z && window.innerWidth < 1100) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = $('#cpt-qte'); if (q && window.innerWidth >= 900) { q.focus(); q.select(); } }, 250); },
   'msg-suppr': async d => { if (!await confirmer('Retirer ce message du bandeau ?', 'Retirer', true)) return; sauverAccueil({ messages: (acc().messages || []).filter(m => m.id !== d.id) }, 'Message retiré'); page(); },
