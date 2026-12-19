@@ -2026,3 +2026,18 @@ html[dir=rtl] #rap-zone{right:auto;left:16px}
   html.pc[data-pc=cockpit] .acc-haut .hx-qr{display:flex}
   html.pc[data-pc=cockpit] .acc-duo{grid-template-columns:minmax(0,1fr)}html.pc[data-pc=cockpit] .acc-duo>.rap-c{display:none}
 }
+
+
+/* ===== v46 — Compte des associés ===== */
+.cpa-s{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#111;color:#fff;border-radius:16px;padding:16px 18px}
+.cpa-s small{display:block;color:#bdb6aa;font-weight:600}.cpa-s b{display:block;font-size:30px;color:var(--orange,#F5A623);line-height:1.15}
+.cpa-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+.cpa-k div{background:var(--fond);border-radius:12px;padding:10px 12px}.cpa-k small{display:block;font-size:12px;color:var(--gris);font-weight:600}.cpa-k b{font-size:17px}
+.cpa-c{background:var(--orange-pale,#FFF4E0);border-radius:14px;padding:12px 14px;font-size:14px}
+.cpa-c div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.cpa-c .t{border-top:1px dashed color-mix(in srgb,var(--orange,#F5A623) 60%,transparent);margin-top:3px;padding-top:7px;font-weight:800}
+.cpa-h{font-size:15.5px;margin:18px 0 8px}
+.cpa-w{border:1px solid var(--orange,#F5A623);border-radius:14px;padding:10px 12px;margin-bottom:12px}
+.cpa-w>div{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bord);margin-top:6px;flex-wrap:wrap}
+.cpa-w span{flex:1;min-width:180px}.cpa-w small{display:block;color:var(--gris);font-size:12.5px}
+@media (max-width:640px){.cpa-k{grid-template-columns:1fr}.cpa-s b{font-size:25px}}
