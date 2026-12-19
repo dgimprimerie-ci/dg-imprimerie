@@ -973,7 +973,7 @@ function calculer(p, cfg, cli) {
   const conseille = cout > 0 ? arrondir(cout * (1 + margePct / 100) * urg, T.arrondi) : 0;
   /* Prix public : au nombre de pages si le service se vend à la page ; le prix couleur est distinct du noir et blanc */
   const nbUnites = k.pagesVar && /page/i.test(p.unite || '') ? q * pages : q, bicolore = !!(k.encreNB && k.encreCoul);
-  const pub = (bicolore && cfg.couleur ? num(p.prixCouleur) : prixPalier(p, nbUnites)) * nbUnites * urg;
+  const pub = (bicolore && cfg.couleur && num(p.prixCouleur) ? num(p.prixCouleur) : prixPalier(p, nbUnites)) * nbUnites * urg;
   const base = pub > 0 ? pub : conseille;
   const remisePct = cli ? num(cli.remisePct) : 0;
   const remise = Math.round(base * remisePct / 100);
