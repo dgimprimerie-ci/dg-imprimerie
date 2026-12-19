@@ -40,7 +40,7 @@ function appliquerCoul(k) {
 }
 const affActuel = () => { try { const a = localStorage.getItem('dg-aff'); return AFFICHAGES.some(x => x[0] === a) ? a : 'classique'; } catch (e) { return 'classique'; } };
 function appliquerAff(id) {
-  document.documentElement.dataset.aff = id;
+  document.documentElement.dataset.aff = id; majPc();
   try { localStorage.setItem('dg-aff', id); } catch (e) { /* stockage indisponible */ }
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = ({ nuit: '#121212', clair: '#ffffff', contraste: '#000000' })[id] || '#111111';
 }
@@ -58,7 +58,7 @@ function appliquerModele(k) {
   const r = document.documentElement, t = MODELES.find(x => x[0] === k);
   VARS_MODELE.forEach(v => r.style.removeProperty(v)); ['modele', 'crt', 'btn', 'nav', 'tbc'].forEach(x => delete r.dataset[x]);
   if (!t || k === 'i01') { if (k !== 'i01') appliquerCoul(coulActuelle()); return; }
-  r.dataset.modele = k; r.dataset.crt = t[15]; r.dataset.btn = t[16]; r.dataset.nav = t[17];
+  r.dataset.modele = k; r.dataset.crt = t[15]; r.dataset.btn = t[16]; r.dataset.nav = t[17]; majPc();
   if (clarte(t[3]) > 0.6) r.dataset.tbc = '1';
   const fonce = [t[3], t[10], t[8]].find(c => clarte(c) < 0.45) || '#111111', sp = (v, x) => r.style.setProperty(v, x);
   sp('--arr', t[18] + 'px'); sp('--ht', t[19]); sp('--nv', t[20]); sp('--nvo', t[21]); sp('--nva', t[22]); sp('--nvat', t[23]); sp('--abg', fonce); sp('--abt', '#fff');
@@ -552,22 +552,97 @@ const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', devis: '#4C9AFF', en
 const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
 function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
-function coque() {
-  const items = NAV.filter(n => peut(n.id));
-  const p = S.profil, groupes = [];
+/* v41 — affichage PC : favoris, rubriques repliables, recherche, compteurs, largeur réglable à la souris */
+function majPc() { const r = document.documentElement; r.classList.toggle('pc', ['haut', 'tuiles', 'icones'].indexOf(r.dataset.aff || 'classique') < 0 && !/^rail/.test(r.dataset.nav || '')); }
+const FAV_DEF = ['clients', 'catalogue', 'stock', 'caisse'];
+const favoris = () => { let l; try { l = JSON.parse(localStorage.getItem('dg-fav') || 'null'); } catch (e) { l = null; } return (Array.isArray(l) ? l : FAV_DEF).filter(id => NAV.find(n => n.id === id) && peut(id)).slice(0, 6); };
+const grpEtat = () => { try { return JSON.parse(localStorage.getItem('dg-grp') || '{}') || {}; } catch (e) { return {}; } };
+const largeurMenu = () => { try { const n = parseInt(localStorage.getItem('dg-menu-l'), 10); return n >= 200 && n <= 340 ? n : 256; } catch (e) { return 256; } };
+document.documentElement.style.setProperty('--sbw', largeurMenu() + 'px');
+const lienNav = (n, attr) => '<a href="#/' + n.id + '" ' + attr + '="' + n.id + '" title="' + esc(n.lib) + '"><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + n.lib + '</span><em class="nb" data-nb="' + n.id + '" hidden></em></a>';
+function navHtml() {
+  const items = NAV.filter(n => peut(n.id)), groupes = [], E = grpEtat(), pliable = items.length > 10, fav = pliable ? favoris() : [];
   items.forEach(n => { let g = groupes.find(x => x.g === n.g); if (!g) groupes.push(g = { g: n.g, l: [] }); g.l.push(n); });
+  return (fav.length ? '<div class="nfav"><p class="grp grp-f"><span>Favoris</span><button class="fav-ed" data-act="fav-editer" aria-label="Choisir mes favoris" title="Choisir mes favoris">' + I('crayon') + '</button></p>' + fav.map(id => lienNav(NAV.find(n => n.id === id), 'data-navf')).join('') + '</div>' : '') +
+    groupes.map(g => { const ferme = pliable && (E[g.g] === undefined ? g.g !== 'Opérations' : !E[g.g]);
+      return '<div class="ngrp' + (ferme ? ' ferme' : '') + '" data-g="' + esc(g.g) + '">' + (pliable ? '<button class="grp" data-act="grp-bascule" data-g="' + esc(g.g) + '" aria-expanded="' + !ferme + '"><span>' + esc(g.g) + '</span><small>' + g.l.length + '</small>' + I('chevron') + '</button>' : '<p class="grp">' + esc(g.g) + '</p>') + g.l.map(n => lienNav(n, 'data-nav')).join('') + '</div>'; }).join('');
+}
+function majBadges() {
+  if (!S.profil || !S.data) return;
+  const C = S.data.commandes || [], cours = C.filter(enCours);
+  const N = { encaissements: C.reduce((s, c) => s + (c.preuvesAttente || []).length, 0), commandes: cours.length, livraisons: cours.filter(c => c.statut === 'prête').length, devis: C.filter(c => (c.type === 'devis' || c.devisNumero) && aRelancer(c)).length };
+  $$('.nav [data-nb]').forEach(e => { const n = N[e.dataset.nb] || 0; e.textContent = n > 99 ? '99+' : String(n); e.hidden = !n; });
+}
+function marquerNav(r) {
+  $$('.nav [data-nav],.nav [data-navf]').forEach(a => a.classList.toggle('actif', (a.dataset.nav || a.dataset.navf) === r));
+  const a = $('.nav [data-nav="' + r + '"]'), g = a && a.closest('.ngrp.ferme'); if (g) { g.classList.remove('ferme'); const b = g.querySelector('.grp'); if (b) b.setAttribute('aria-expanded', 'true'); }
+  const n = NAV.find(x => x.id === r), t = $('.tb-titre');
+  if (t) t.innerHTML = r === 'tableau' || !n ? esc(libPage(r)) + '<small>' + esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</small>' : '<small class="tb-rub">' + esc(n.g) + ' ›</small>' + esc(n.lib);
+}
+function coque() {
+  const p = S.profil;
   const bas = ['tableau', 'commandes', 'clients', 'production', 'stock'].filter(peut).slice(0, 3);
   const court = { tableau: 'Accueil', comptoir: 'Comptoir', production: 'Atelier', caisse: 'Caisse', stock: 'Stock', commandes: 'Commandes', clients: 'Clients' };
-  $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo"><span class="logo-n">' + logoSVG(true) + '</span><span class="logo-c">' + logoSVG(false) + '</span><button class="btn-icone sb-bascule" data-act="menu-bascule" aria-label="Réduire ou agrandir le menu" title="Réduire ou agrandir le menu">' + I('replier') + '</button></div><nav class="nav" aria-label="Menu principal">' +
-    groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '" title="' + esc(n.lib) + '"><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + n.lib + '</span></a>').join('')).join('') +
+  const nouv = actionsAccueil();
+  majPc();
+  $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo"><span class="logo-n">' + logoSVG(true) + '</span><span class="logo-c">' + logoSVG(false) + '</span><button class="btn-icone sb-bascule" data-act="menu-bascule" aria-label="Réduire ou agrandir le menu" title="Réduire ou agrandir le menu">' + I('replier') + '</button></div>' +
+    '<div class="sb-q">' + I('loupe') + '<input type="search" class="nav-q" placeholder="Rechercher une page…" aria-label="Rechercher une page dans le menu" autocomplete="off"></div><nav class="nav" aria-label="Menu principal">' + navHtml() +
     '</nav><div class="moi"><a class="moi-l" href="#/moi" title="Mon espace"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div></a>' +
-    '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
-    '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><span class="tb-sp"></span><button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></header>' +
+    '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div><div class="sb-poignee" role="separator" aria-orientation="vertical" aria-label="Largeur du menu" title="Glisser pour élargir ou réduire le menu · double-clic : icônes seules"></div></aside>' +
+    '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><div class="tb-titre"></div><span class="tb-sp"></span>' +
+    '<div class="tb-rech">' + I('loupe') + '<input type="search" class="tb-q" placeholder="Client, commande, devis, n°…" aria-label="Rechercher un client, une commande ou une page" autocomplete="off"><kbd>Ctrl K</kbd><div class="tb-res" hidden></div></div>' +
+    '<button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button>' +
+    (nouv.length ? '<div class="tb-nv"><button class="tb-nouv" data-act="tb-nouveau" aria-haspopup="true">' + I('plus') + '<span>Nouveau</span></button><div class="tb-nv-m" hidden>' + nouv.map(a => '<button data-act="tb-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span></button>').join('') + (peut('clients') ? '<button data-act="tb-client">' + I('clients') + '<span>Nouveau client</span></button>' : '') + '</div></div>' : '') + '</header>' +
     '<main class="contenu" id="contenu"></main></div>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
     bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
     '<a href="#/plus" data-nav="plus">' + I('points') + '<span>Plus</span></a></nav></div>';
+  brancherPc();
 }
+/* Recherche dans le menu, recherche générale, poignée de largeur, raccourcis clavier */
+function rechercheGenerale(q) {
+  q = norm(q); if (q.length < 2) return [];
+  const R = [];
+  NAV.filter(n => peut(n.id) && norm(n.lib).indexOf(q) >= 0).slice(0, 4).forEach(n => R.push('<a href="#/' + n.id + '">' + I(n.ic) + '<span><b>' + esc(n.lib) + '</b><small>Page · ' + esc(n.g) + '</small></span></a>'));
+  if (peut('commandes') || peut('devis')) (S.data.commandes || []).filter(c => norm([c.numero, c.devisNumero, c.clientNom, c.clientTel, resumeLignes(c)].join(' ')).indexOf(q) >= 0).sort((a, z) => (toDate(z.createdAt) || 0) - (toDate(a.createdAt) || 0)).slice(0, 6)
+    .forEach(c => R.push('<button data-act="voir-commande" data-id="' + c.id + '">' + I(c.type === 'devis' ? 'devis' : 'commandes') + '<span><b>' + esc(c.clientNom || '—') + '</b><small>' + esc((c.type === 'devis' ? 'Devis ' : 'Commande ') + (c.devisNumero || c.numero || '')) + ' · ' + fcfa(c.total) + '</small></span></button>'));
+  if (peut('clients')) (S.data.clients || []).filter(c => norm([c.nom, c.tel].join(' ')).indexOf(q) >= 0).slice(0, 4)
+    .forEach(c => R.push('<button data-act="voir-client" data-id="' + c.id + '">' + I('clients') + '<span><b>' + esc(c.nom) + '</b><small>Client' + (c.tel ? ' · ' + esc(c.tel) : '') + '</small></span></button>'));
+  return R;
+}
+function brancherPc() {
+  const nq = $('.nav-q'), tq = $('.tb-q'), res = $('.tb-res'), sb = $('.sidebar'), pg = $('.sb-poignee');
+  if (nq) nq.addEventListener('input', () => { const q = norm(nq.value), nav = $('.nav'); nav.classList.toggle('cherche', !!q);
+    $$('.nav .ngrp a').forEach(a => { a.hidden = !!q && norm(a.textContent).indexOf(q) < 0; });
+    $$('.nav .ngrp').forEach(g => { g.hidden = !!q && !g.querySelector('a:not([hidden])'); }); });
+  if (nq) nq.addEventListener('keydown', e => { if (e.key === 'Enter') { const a = $('.nav .ngrp a:not([hidden])'); if (a) { location.hash = a.getAttribute('href'); nq.value = ''; nq.dispatchEvent(new Event('input')); nq.blur(); } } else if (e.key === 'Escape') { nq.value = ''; nq.dispatchEvent(new Event('input')); } });
+  if (tq) {
+    const montrer = () => { const R = rechercheGenerale(tq.value); res.innerHTML = R.length ? R.join('') : (norm(tq.value).length >= 2 ? '<p class="tb-res-v">Aucun résultat</p>' : ''); res.hidden = !res.innerHTML; };
+    tq.addEventListener('input', montrer); tq.addEventListener('focus', montrer);
+    tq.addEventListener('keydown', e => { if (e.key === 'Enter') { const x = res.querySelector('a,button'); if (x) x.click(); } else if (e.key === 'Escape') { tq.value = ''; res.hidden = true; tq.blur(); } });
+    tq.addEventListener('blur', () => setTimeout(() => { res.hidden = true; }, 180));
+    res.addEventListener('click', () => { setTimeout(() => { tq.value = ''; res.hidden = true; }, 0); });
+  }
+  if (pg && sb) {
+    pg.addEventListener('dblclick', () => appliquerMenu(!menuReduit()));
+    pg.addEventListener('pointerdown', e => {
+      e.preventDefault(); pg.setPointerCapture(e.pointerId); document.documentElement.classList.add('sb-glisse');
+      const rtl = document.documentElement.dir === 'rtl', w0 = getComputedStyle(document.documentElement).getPropertyValue('--sbw');
+      const bouge = ev => { const w = rtl ? window.innerWidth - ev.clientX : ev.clientX;
+        if (w < 140) { if (!menuReduit()) appliquerMenu(true); document.documentElement.style.setProperty('--sbw', w0); } else { if (menuReduit()) appliquerMenu(false); document.documentElement.style.setProperty('--sbw', Math.max(200, Math.min(340, Math.round(w))) + 'px'); } };
+      const fin = () => { pg.removeEventListener('pointermove', bouge); pg.removeEventListener('pointerup', fin); pg.removeEventListener('pointercancel', fin); document.documentElement.classList.remove('sb-glisse');
+        try { localStorage.setItem('dg-menu-l', parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sbw'), 10) || 256); } catch (er) { /* rien */ } };
+      pg.addEventListener('pointermove', bouge); pg.addEventListener('pointerup', fin); pg.addEventListener('pointercancel', fin);
+    });
+  }
+}
+document.addEventListener('keydown', e => {
+  if (!S.profil || !document.documentElement.classList.contains('pc') || window.innerWidth <= 900) return;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { const q = $('.tb-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } return; }
+  const t = e.target, saisie = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  if (!saisie && !pile.length && e.key === '[' && !e.ctrlKey && !e.altKey) { e.preventDefault(); appliquerMenu(!menuReduit()); }
+});
+document.addEventListener('click', e => { const m = $('.tb-nv-m'); if (m && !m.hidden && !e.target.closest('.tb-nv')) m.hidden = true; });
 function allerA(r) {
   if (!S.profil) return;
   if (!peut(r) || (!PAGES[r])) r = 'tableau';
@@ -575,7 +650,7 @@ function allerA(r) {
   S.route = r; if (r !== 'comptoir') S.cptVise = ''; noterVisite(r); document.body.dataset.page = r;
   if (location.hash !== '#/' + r) history.replaceState(null, '', '#/' + r);
   const enBas = !!$('.bottomnav [data-nav="' + r + '"]');
-  $$('.nav [data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === r));
+  marquerNav(r);
   $$('.bottomnav [data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === r || (!enBas && a.dataset.nav === 'plus')));
   page(); window.scrollTo(0, 0);
 }
@@ -670,7 +745,7 @@ function notifications() {
   if (bas && peut('stock')) L.push({ ic: 'stock', t: bas + ' article(s) à racheter', s: 'Voir le stock', h: '#/stock', c: 'orange' });
   return L;
 }
-function majCloche() { const n = S.profil ? notifications().length : 0; $$('.tb-nb').forEach(e => { e.textContent = n > 9 ? '9+' : String(n); e.hidden = !n; }); }
+function majCloche() { majBadges(); const n = S.profil ? notifications().length : 0; $$('.tb-nb').forEach(e => { e.textContent = n > 9 ? '9+' : String(n); e.hidden = !n; }); }
 const actionsAccueil = () => ACTIONS_ACC.filter(a => peut(a.page) && !(a.argent && estTerrain())).slice(0, 4);
 /* Trois modèles d'accueil : mêmes informations, habillage différent */
 const MODELES_ACC = [['b', 'Noir et or (conseillé)'], ['a', 'Clair et doux'], ['c', 'Compact']];
@@ -742,11 +817,12 @@ PAGES.tableau = function () {
   if (alertes.length) AL.push(['#/stock', 'stock', alertes.length + ' article(s) à racheter', 'orange']);
   if (voirArgent && nbImp) AL.push(['#/commandes', 'argent', nbImp + ' commande(s) non soldée(s) · ' + fcfa(impayes) + ' à encaisser', 'orange', 'impayees']);
   const M = modeleAcc();
-  return '<div class="acc-m acc-m-' + M + '">' + enteteHtml() +
+  const TK = touchesHtml();
+  return '<div class="acc-m acc-m-' + M + '"><div class="acc-haut">' + enteteHtml() + coteAccHtml(AL) + '</div>' +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
     carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') +
-    '<div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' +
-    tuilesAccueil() + touchesHtml() + murHtml() + railHtml() +
+    '<div class="acc-duo' + (TK ? '' : ' solo') + '"><div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' + TK + '</div>' +
+    tuilesAccueil() + murHtml() + railHtml() +
     cartePromotion() + encadreAbonnements(true) + '<div class="grille">' +
     '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/production">Voir l\'atelier</a></div>' +
     (aLivrer.length ? '<div class="tableau-wrap"><table class="tab"><tbody>' + aLivrer.map(c => {
@@ -756,6 +832,16 @@ PAGES.tableau = function () {
     }).join('') + '</tbody></table></div>' : vide('ok', 'Aucun travail en cours', 'Les nouvelles commandes apparaîtront ici.')) + '</div>' +
     '</div>' + reseauxHtml() + '</div>';
 };
+/* v41 — colonne de droite de l'accueil sur ordinateur : QR Wave et « À traiter » (cachée sur téléphone et tablette) */
+function coteAccHtml(AL) {
+  let w = '';
+  if (peut('comptoir')) {
+    if (lienWave()) { majWaveQr(); w = '<div class="carte cote-w"><button class="cote-qr" data-act="wave-qr" aria-label="Afficher le QR code Wave en grand"><img class="wave-qr-mini" alt="QR code Wave Business" src="' + (S.waveQrMini || '') + '"></button><div><b>Payer par Wave</b><span>Montrez ce QR au client</span><button class="puce cote-pg" data-act="wave-qr">' + I('qr') + 'Afficher en grand</button></div></div>'; }
+    else if (estAdmin()) w = '<a class="carte cote-w cote-w0" href="#/parametres">' + I('qr') + '<div><b>QR code Wave</b><span>Ajoutez-le dans Paramètres pour l\'afficher ici</span></div></a>';
+  }
+  return '<aside class="acc-cote">' + w + '<div class="carte cote-al"><div class="cote-t"><h2>À traiter</h2>' + (AL.length ? '<em>' + AL.length + '</em>' : '') + '</div>' +
+    (AL.length ? AL.map(x => '<a class="al-' + x[3] + '" href="' + x[0] + '"' + (x[4] ? ' data-act="acc-filtre" data-k="' + x[4] + '"' : '') + '>' + I(x[1]) + '<span>' + esc(x[2]) + '</span>' + I('chevron') + '</a>').join('') : '<p class="cote-ok">' + I('ok') + 'Rien d\'urgent pour le moment.</p>') + '</div></aside>';
+}
 const resumeLignes = c => (c.lignes || []).map(l => l.designation).filter(Boolean).join(', ').slice(0, 60) || '—';
 
 /* ----- Commandes ----- */
@@ -5355,6 +5441,19 @@ const ACT = {
   'vit-qr': () => { const cv = $('#vit-qr'); if (!cv) return; const a = document.createElement('a'); a.download = 'QR-code-vitrine-DG-Imprimerie.png'; a.href = cv.toDataURL('image/png'); a.click(); },
   'vit-choix': async () => { const choix = {}; $$('[data-vit]').forEach(x => { choix[x.dataset.vit] = x.value; }); await sauverVitrine({ choix }); journaliser('vitrine', 'Services et prix de la vitrine modifiés'); if (!await publierVitrine(false)) toast('Choix enregistrés'); else toast('Vitrine mise à jour'); page(); },
   'menu-bascule': () => appliquerMenu(!menuReduit()),
+  'grp-bascule': (d, el) => { const g = el.closest('.ngrp'); if (!g) return; const ouvert = g.classList.toggle('ferme') === false; el.setAttribute('aria-expanded', String(ouvert)); const E = grpEtat(); E[d.g] = ouvert; try { localStorage.setItem('dg-grp', JSON.stringify(E)); } catch (e) { /* rien */ } },
+  'tb-action': d => { const m = $('.tb-nv-m'); if (m) m.hidden = true; ACT['acc-action'](d); },
+  'tb-client': () => { const m = $('.tb-nv-m'); if (m) m.hidden = true; formClient(); },
+  'tb-nouveau': () => { const m = $('.tb-nv-m'); if (m) m.hidden = !m.hidden; },
+  'fav-editer': () => { const f = favoris(), L = NAV.filter(n => peut(n.id));
+    modal({ titre: 'Mes favoris dans le menu', corps: '<p class="muet" style="margin-top:0">Cochez jusqu\'à 6 pages : elles s\'affichent en haut du menu, toujours visibles.</p><div class="fav-l">' + L.map(n => '<label class="fav-c"><input type="checkbox" value="' + n.id + '"' + (f.indexOf(n.id) >= 0 ? ' checked' : '') + '><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + esc(n.lib) + '</span></label>').join('') + '</div>', pied: '<button class="btn btn-clair" data-fav-def>Par défaut</button><button class="btn btn-orange" data-fav-ok>Enregistrer</button>', ouvert: box => {
+    const cks = () => Array.from(box.querySelectorAll('.fav-c input'));
+    box.addEventListener('change', () => { const n = cks().filter(c => c.checked).length; cks().forEach(c => { c.disabled = !c.checked && n >= 6; }); });
+    box.dispatchEvent(new Event('change'));
+    const fin = l => { try { localStorage.setItem('dg-fav', JSON.stringify(l)); } catch (e) { /* rien */ } fermerTout(); const nav = $('.nav'); if (nav) { nav.innerHTML = navHtml(); marquerNav(S.route); majBadges(); } toast('Favoris enregistrés'); };
+    box.querySelector('[data-fav-ok]').addEventListener('click', () => fin(cks().filter(c => c.checked).map(c => c.value)));
+    box.querySelector('[data-fav-def]').addEventListener('click', () => fin(FAV_DEF.slice())); } });
+  },
   touche: d => { const p = S.data.produits.find(x => x.id === d.id); if (!p) return; cptInit(); S.cpt.serviceId = p.id; S.cpt.cfg = cfgDefaut(p); S.cpt.q = ''; S.cpt.fam = ''; location.hash = '#/comptoir'; setTimeout(() => { const z = $('#cpt-config'); if (z && window.innerWidth < 1100) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = $('#cpt-qte'); if (q && window.innerWidth >= 900) { q.focus(); q.select(); } }, 250); },
   'msg-suppr': async d => { if (!await confirmer('Retirer ce message du bandeau ?', 'Retirer', true)) return; sauverAccueil({ messages: (acc().messages || []).filter(m => m.id !== d.id) }, 'Message retiré'); page(); },
   coul: d => { appliquerModele(''); appliquerCoul(d.k); page(); toast('Couleurs « ' + (COULEURS.find(x => x[0] === d.k) || [])[1] + ' » appliquées sur cet appareil'); },
