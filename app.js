@@ -517,6 +517,8 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; majWaveQr(); rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('graphique').onSnapshot(d => { S.graphique = d.exists ? d.data() : { items: [] }; rafraichir(); }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('rappels').onSnapshot(d => { S.rappelsP = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
+  if (!estAssocie()) S.unsub.push(db.collection('lectures').doc(S.user.uid).onSnapshot(d => { S.mesRappels = d.exists ? (d.data().rappels || []) : []; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.pointageCharge = false;
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
@@ -793,6 +795,8 @@ function suiviHtml(cours, duJour, AL, modele) {
   return '<div class="carte carte-pad suivi"><div class="cj-t"><i class="s-ic">' + I('atelier') + '</i><h2>Suivi quotidien des commandes</h2>' + (peut('production') ? '<a href="#/production" aria-label="Voir l\'atelier">' + I('chevrons') + '</a>' : '') + '</div>' +
     (modele !== 'a' ? '<div class="suivi-c">' + [['Reçues aujourd\'hui', duJour.length, '#6A2FA8']].concat(G).map(g => '<div style="--c:' + g[2] + '"><b>' + g[1] + '</b><span>' + g[0] + '</span></div>').join('') + '</div>'
       : anneauCommandes(cours) + '<p class="suivi-j">' + I('commandes') + '<span>Reçues aujourd\'hui</span><b>' + duJour.length + '</b></p>') +
+    (L3 => L3.length ? '<div class="suivi-tr">' + L3.map(c => { const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, auj = debutJour(new Date()), ret = d && d < auj, j0 = d && d.getTime() === auj.getTime();
+      return '<button data-act="voir-commande" data-id="' + c.id + '"><span><b>' + esc(c.clientNom || '—') + '</b><small>' + esc(c.numero || '') + ' · ' + esc(resumeLignes(c)) + '</small></span>' + badge(c.statut) + '<em class="' + (ret ? 'r' : j0 ? 'j' : '') + '">' + (d ? (ret ? 'en retard' : j0 ? 'auj.' : dcourt(d)) : '—') + '</em></button>'; }).join('') + '</div>' : '')(cours.slice().sort((a, b) => (a.dateLivraison || '9999').localeCompare(b.dateLivraison || '9999')).slice(0, 4)) +
     (AL.length ? '<div class="acc-al">' + AL.map(x => '<a class="al-' + x[3] + '" href="' + x[0] + '"' + (x[4] ? ' data-act="acc-filtre" data-k="' + x[4] + '"' : '') + '>' + I(x[1]) + '<span>' + esc(x[2]) + '</span>' + I('chevron') + '</a>').join('') + '</div>' : '<p class="muet" style="margin:10px 0 0">Aucune alerte : rien n\'est en retard.</p>') + '</div>';
 }
 function anneauCommandes(cours) {
@@ -828,9 +832,9 @@ PAGES.tableau = function () {
   return '<div class="acc-m acc-m-' + M + '"><div class="acc-haut">' + enteteHtml() + coteAccHtml(AL) + '</div>' +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
     carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') +
-    '<div class="acc-duo' + (TK ? '' : ' solo') + '"><div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' + TK + '</div>' +
+    (RP => '<div class="acc-duo' + (RP ? '' : ' solo') + '"><div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' + RP + '</div>')(rappelsCarteHtml()) + TK +
     tuilesAccueil() + murHtml() + railHtml() +
-    cartePromotion() + encadreAbonnements(true) + '<div class="grille">' +
+    cartePromotion() + encadreAbonnements(true) + '<div class="grille acc-trav">' +
     '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/production">Voir l\'atelier</a></div>' +
     (aLivrer.length ? '<div class="tableau-wrap"><table class="tab"><tbody>' + aLivrer.map(c => {
       const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, retard = d && d < auj;
@@ -2194,7 +2198,7 @@ function cptBarre() {
   b.innerHTML = '<div class="cb-t"><small>' + n + ' prestation(s)</small><b>' + fcfa(cptTotaux().tot) + '</b></div><button class="btn btn-clair btn-petit" data-act="cpt-voir">Détails</button>' + btn(dv ? 'Enregistrer le devis' : 'Valider', dv ? 'cpt-devis' : 'cpt-commande', 'btn-orange btn-petit', 'ok');
   b.hidden = !n && !S.cpt.clientNom;
 }
-POST.tableau = () => { majCloche(); lancerDiapo(); setTimeout(alerteMessages, 400); if (acc().fil) setTimeout(marquerLus, 1500); };
+POST.tableau = () => { majCloche(); lancerDiapo(); lancerMur(); setTimeout(alerteMessages, 400); if (acc().fil) setTimeout(marquerLus, 1500); };
 POST.comptoir = c => {
   cptRendreClient(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
   const nom = $('#cpt-nom', c), tel = $('#cpt-tel', c), q = $('#cpt-q', c);
@@ -2609,6 +2613,102 @@ function stockImages(l, gere) {
       '<div class="st-b">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '<span>' + (gere ? '<button class="btn-icone" data-act="achat" data-id="' + a.id + '" aria-label="Achat" title="Achat">' + I('entree') + '</button>' : '') + '<button class="btn-icone" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock" title="Sortie">' + I('sortieStock') + '</button></span></div></div>'; }).join('') + '</div>';
 }
 /* Retire un fond uni : remplissage depuis les bords, puis l'article est centré sur un carré blanc avec une ombre douce */
+/* v44 — Rappels : ce que l'application surveille seule, plus les rendez-vous et tâches saisis ; alertes répétées, avec un son */
+const RAP_TYPES = [['liv', 'Livraisons promises', 'La veille, le jour même chaque heure, puis toutes les 30 min en cas de retard', 'livraison', '#FDECEC'], ['stock', 'Stock sous le seuil', 'Chaque matin, tant que l\'article n\'est pas racheté', 'stock', '#FFF4E0'], ['impaye', 'Commandes livrées non soldées', 'Tous les 3 jours, avec le montant restant', 'argent', '#E5F5EC'],
+  ['devis', 'Devis sans réponse', 'Après 3 jours, puis tous les 3 jours', 'devis', '#E8F0FC'], ['preuve', 'Paiements à vérifier', 'Toutes les heures, pour la caisse', 'ok', '#F1ECFB'], ['perso', 'Rendez-vous et tâches saisis', 'À l\'heure choisie, répété jusqu\'à « C\'est fait »', 'cal', '#F3F1EC']];
+const lsJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+const rapCfg = () => Object.assign({ son: true, off: {} }, lsJ('dg-rap-cfg', {}));
+const rapEtat = () => lsJ('dg-rap', {});
+function rapNoter(id, o) { const E = rapEtat(), lim = Date.now() - 12 * 864e5; Object.keys(E).forEach(k => { if ((E[k].t || 0) < lim) delete E[k]; }); E[id] = Object.assign({}, E[id], o, { t: Date.now() }); try { localStorage.setItem('dg-rap', JSON.stringify(E)); } catch (e) { /* rien */ } }
+function rappelsAuto() {
+  if (!S.profil || estAssocie()) return [];
+  const R = [], auj = debutJour(new Date()), j = isoJour(auj), dem = isoJour(new Date(auj.getTime() + 864e5)), n3 = Math.floor(auj.getTime() / (3 * 864e5)), C = S.data.commandes || [], cours = C.filter(enCours), off = rapCfg().off;
+  const noms = l => l.slice(0, 3).map(c => c.clientNom || c.numero).join(', ') + (l.length > 3 ? '…' : '');
+  if (!off.liv && (peut('commandes') || peut('livraisons'))) {
+    const ret = cours.filter(c => c.dateLivraison && c.dateLivraison < j), auJ = cours.filter(c => c.dateLivraison === j), dm = cours.filter(c => c.dateLivraison === dem);
+    if (ret.length) R.push({ id: 'liv-retard:' + j, type: 'liv', ic: 'alerte', titre: ret.length + ' commande(s) en retard de livraison', sous: noms(ret), lien: '#/commandes', niv: 'rouge', lib: 'en retard', repete: 30 });
+    if (auJ.length) R.push({ id: 'liv-jour:' + j, type: 'liv', ic: 'livraison', titre: auJ.length + ' livraison(s) promise(s) aujourd\'hui', sous: noms(auJ), lien: peut('livraisons') ? '#/livraisons' : '#/commandes', niv: 'rouge', lib: 'aujourd\'hui', repete: 60 });
+    if (dm.length) R.push({ id: 'liv-demain:' + j, type: 'liv', ic: 'livraison', titre: dm.length + ' livraison(s) promise(s) demain', sous: noms(dm), lien: '#/commandes', niv: 'orange', lib: 'demain', repete: 0 });
+  }
+  if (!off.stock && peut('stock')) { const a = (S.data.stock || []).filter(x => num(x.quantite) <= num(x.seuil)); if (a.length) R.push({ id: 'stock:' + j, type: 'stock', ic: 'stock', titre: a.length + ' article(s) à racheter', sous: a.slice(0, 3).map(x => x.nom).join(', ') + (a.length > 3 ? '…' : ''), lien: '#/stock', niv: 'orange', lib: 'à faire', repete: 0 }); }
+  if (!off.impaye && peut('encaissements')) { const l = C.filter(c => c.type === 'commande' && c.statut === 'livrée' && reste(c) > 0); if (l.length) R.push({ id: 'impaye:' + n3, type: 'impaye', ic: 'argent', titre: l.length + ' commande(s) livrée(s) non soldée(s)', sous: fcfa(l.reduce((t, c) => t + reste(c), 0)) + ' à encaisser · ' + noms(l), lien: '#/encaissements', niv: 'orange', lib: 'à encaisser', repete: 0 }); }
+  if (!off.devis && peut('devis')) { const l = C.filter(c => (c.type === 'devis' || c.devisNumero) && aRelancer(c)); if (l.length) R.push({ id: 'devis:' + n3, type: 'devis', ic: 'devis', titre: l.length + ' devis sans réponse à relancer', sous: noms(l), lien: '#/devis', niv: 'gris', lib: 'à relancer', repete: 0 }); }
+  if (!off.preuve && peut('encaissements')) { const n = C.reduce((t, c) => t + (c.preuvesAttente || []).length, 0); if (n) R.push({ id: 'preuve:' + j, type: 'preuve', ic: 'ok', titre: n + ' paiement(s) à vérifier', sous: 'Captures ou SMS reçus, à confirmer', lien: '#/encaissements', niv: 'orange', lib: 'à vérifier', repete: 60 }); }
+  return R;
+}
+const RAP_POUR = [['moi', 'Moi seulement'], ['tous', 'Toute l\'équipe'], ['caisse', 'La caisse'], ['atelier', 'L\'atelier']];
+const rapPourMoi = x => x.pour === 'tous' || (x.pour === 'caisse' && (role() === 'caissier' || estAdmin())) || (x.pour === 'atelier' && (['operateur', 'pao'].indexOf(role()) >= 0 || estAdmin())) || x.par === (S.user && S.user.uid);
+function rappelsPerso() {
+  if (!S.profil || estAssocie() || rapCfg().off.perso) return [];
+  const E = rapEtat(), now = Date.now();
+  return ((S.rappelsP || {}).items || []).filter(rapPourMoi).map(x => Object.assign({ src: 'p' }, x)).concat((S.mesRappels || []).map(x => Object.assign({ src: 'm' }, x)))
+    .filter(x => x.id && x.titre && !(E[x.id] || {}).fait).map(x => { const q = new Date(x.quand), du = q.getTime() <= now, h = Math.round((q.getTime() - now) / 36e5);
+      return { id: x.id, type: 'perso', perso: true, src: x.src, ic: 'cal', titre: x.titre, sous: dhfmt(q) + (num(x.repete) ? ' · rappel toutes les ' + (num(x.repete) >= 1440 ? '24 h' : num(x.repete) + ' min') : '') + (x.src === 'p' && x.parNom ? ' · ' + x.parNom : ''), quand: q, du, niv: du ? 'rouge' : h < 24 ? 'orange' : 'gris', lib: du ? 'maintenant' : h < 1 ? 'dans moins d\'1 h' : h < 24 ? 'dans ' + h + ' h' : dcourt(q), repete: num(x.repete), son: x.son !== false }; })
+    .sort((a, b) => a.quand - b.quand);
+}
+const rappelsTous = () => rappelsPerso().concat(rappelsAuto());
+function rappelsCarteHtml() {
+  if (!S.profil || estAssocie()) return '';
+  const E = rapEtat(), L = rappelsTous().filter(r => !(E[r.id] || {}).fait).filter(r => !r.perso || r.du || r.quand.getTime() - Date.now() < 7 * 864e5).slice(0, 6);
+  return '<section class="carte carte-pad suivi rap-c"><div class="cj-t"><i class="s-ic">' + I('cloche') + '</i><h2>Rappels et rendez-vous</h2><button class="btn-icone" data-act="rap-reglages" aria-label="Régler les rappels et le son" title="Régler les rappels">' + I('reglages') + '</button><button class="btn-icone rap-plus" data-act="rap-nouveau" aria-label="Nouveau rappel" title="Nouveau rappel">' + I('plus') + '</button></div><div class="rap-l">' +
+    (L.length ? L.map(r => '<div class="rap-i n-' + r.niv + '">' + (r.lien ? '<a href="' + r.lien + '">' : '<span class="rap-a">') + '<i>' + I(r.ic) + '</i><span><b>' + esc(r.titre) + '</b><small>' + esc(r.sous || '') + '</small></span><em>' + esc(r.lib) + '</em>' + (r.lien ? '</a>' : '</span>') + '<button class="btn-icone" data-act="rap-fait" data-id="' + esc(r.id) + '" aria-label="C\'est fait" title="C\'est fait">' + I('ok') + '</button></div>').join('')
+      : '<p class="rap-v">' + I('ok') + 'Aucun rappel : tout est à jour.</p>') + '</div></section>';
+}
+/* Son court, sans fichier : deux notes. Sans geste préalable de l'utilisateur, le navigateur reste muet. */
+function rapSon() { try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const a = rapSon.a || (rapSon.a = new A()); if (a.state === 'suspended') a.resume().catch(() => {});
+  [[880, 0], [1175, 0.18], [880, 0.5], [1175, 0.68]].forEach(([f, t]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, a.currentTime + t); g.gain.exponentialRampToValueAtTime(0.25, a.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t + 0.16); o.connect(g); g.connect(a.destination); o.start(a.currentTime + t); o.stop(a.currentTime + t + 0.18); }); } catch (e) { /* rien */ } }
+function rapAlerter(r) {
+  let z = $('#rap-zone'); if (!z) { z = document.createElement('div'); z.id = 'rap-zone'; z.setAttribute('role', 'alert'); document.body.appendChild(z); }
+  Array.from(z.children).forEach(c => { if (c.dataset.rid === r.id) c.remove(); });
+  while (z.children.length >= 2) z.firstChild.remove();
+  const c = document.createElement('div'); c.className = 'rap-al n-' + r.niv; c.dataset.rid = r.id;
+  c.innerHTML = '<div class="rap-al-t"><i>' + I('cloche') + '</i><b>' + esc(r.titre) + '</b><button class="btn-icone" data-act="rap-fermer" aria-label="Fermer">' + I('x') + '</button></div>' + (r.sous ? '<p>' + esc(r.sous) + '</p>' : '') +
+    '<div class="rap-al-b">' + (r.lien ? '<button class="b1" data-act="rap-voir" data-l="' + r.lien + '">Voir</button>' : '') + '<button class="b2" data-act="rap-report" data-id="' + esc(r.id) + '">Dans 15 min</button><button class="b3" data-act="rap-fait" data-id="' + esc(r.id) + '">C\'est fait</button></div>';
+  z.appendChild(c); setTimeout(() => { if (c.isConnected) c.remove(); }, 25000);
+  if (rapCfg().son && r.son !== false) rapSon();
+}
+function rapTic() {
+  if (!S.profil || estAssocie() || !S.route) return;
+  const E = rapEtat(), now = Date.now(); let n = 0;
+  rappelsTous().forEach(r => { const e = E[r.id] || {}; if (e.fait || (r.perso && !r.du) || (e.report && now < e.report) || n >= 2) return;
+    if (!e.vu || (e.report && e.report > e.vu) || (r.repete && now - e.vu >= r.repete * 60000)) { rapAlerter(r); rapNoter(r.id, { vu: now }); n++; } });
+}
+setInterval(rapTic, 30000);
+function rapRetirer(id) {
+  const P = ((S.rappelsP || {}).items || []), M = S.mesRappels || [];
+  if (M.some(x => x.id === id)) { S.mesRappels = M.filter(x => x.id !== id); db.collection('lectures').doc(S.user.uid).set({ uid: S.user.uid, rappels: S.mesRappels }, { merge: true }).catch(() => {}); }
+  else if (P.some(x => x.id === id) && estAdmin()) { S.rappelsP = { items: P.filter(x => x.id !== id) }; db.collection('parametres').doc('rappels').set(S.rappelsP).catch(() => {}); }
+}
+function formRappel() {
+  const d = new Date(Date.now() + 36e5), p2 = n => String(n).padStart(2, '0');
+  modal({ titre: 'Nouveau rappel', corps: '<form id="f-rap">' + champ('Quoi', input('titre', '', 'required maxlength="90" placeholder="Ex. : appeler le fournisseur de papier"')) +
+      '<div class="ligne-champs">' + champ('Le', input('jour', isoJour(d), 'type="date" required')) + champ('À', input('heure', p2(d.getHours()) + ':00', 'type="time" required')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Répéter l\'alerte', select('repete', [{ v: '0', l: 'Une seule fois' }, { v: '15', l: 'Toutes les 15 min' }, { v: '30', l: 'Toutes les 30 min' }, { v: '60', l: 'Toutes les heures' }, { v: '1440', l: 'Chaque jour' }], '30')) +
+      champ('Pour qui', select('pour', (estAdmin() ? RAP_POUR : RAP_POUR.slice(0, 1)).map(x => ({ v: x[0], l: x[1] })), 'moi')) + '</div>' +
+      '<label class="check"><input type="checkbox" name="son" checked> Avec un son</label><p class="muet" style="font-size:12.5px;margin:8px 0 0">L\'alerte revient jusqu\'à ce que quelqu\'un touche « C\'est fait ». Elle s\'affiche quand l\'application est ouverte.</p></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-rap">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-rap', el).onclick = async () => { const f = $('#f-rap', el), titre = v(f, 'titre'); if (!titre) return toast('Écrivez ce qu\'il faut rappeler.', true);
+      const q = new Date(v(f, 'jour') + 'T' + (v(f, 'heure') || '08:00')); if (isNaN(q)) return toast('Date ou heure incorrecte.', true);
+      const x = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titre, quand: q.toISOString(), repete: num(v(f, 'repete')), son: f.querySelector('[name=son]').checked, pour: v(f, 'pour'), par: S.user.uid, parNom: S.profil.nom };
+      if (x.pour === 'moi') { S.mesRappels = (S.mesRappels || []).concat([x]); await ecrire(db.collection('lectures').doc(S.user.uid).set({ uid: S.user.uid, rappels: S.mesRappels }, { merge: true }), 'Rappel enregistré'); }
+      else { S.rappelsP = { items: ((S.rappelsP || {}).items || []).concat([x]) }; await ecrire(db.collection('parametres').doc('rappels').set(S.rappelsP), 'Rappel enregistré pour ' + (RAP_POUR.find(y => y[0] === x.pour) || [])[1].toLowerCase()); }
+      rapSon(); fermer(); page(); }; } });
+}
+/* v44 — Mur des travaux sur ordinateur : à droite, le descriptif du travail, qui change toutes les 9 secondes */
+const pcLarge = () => document.documentElement.classList.contains('pc') && window.innerWidth >= 1180;
+const SPEC_REAL = [['format', 'Format'], ['interieur', 'Intérieur'], ['couverture', 'Couverture'], ['reliure', 'Reliure et finition'], ['pao', 'Mise en page'], ['delai', 'Délai moyen']];
+function murDescHtml(x) {
+  const sp = SPEC_REAL.filter(k => x[k[0]]);
+  return '<div class="md-h">' + imgReal(x, 300) + '<div><span class="md-f">' + esc(x.famille || 'Réalisation') + '</span><h3>' + esc(x.titre || '') + '</h3>' + (x.client && x.clientOk ? '<small>Réalisé pour ' + esc(x.client) + '</small>' : '') + '</div></div>' +
+    (x.desc ? '<p class="md-p">' + esc(x.desc) + '</p>' : '') + (sp.length ? '<div class="md-s">' + sp.map(k => '<div><small>' + k[1] + '</small>' + esc(x[k[0]]) + '</div>').join('') + '</div>' : '') +
+    (!x.desc && !sp.length ? '<p class="md-v">' + (peut('realisations') ? 'Ce travail n\'a pas encore de descriptif. Ouvrez-le dans <a href="#/realisations">Réalisations</a> pour indiquer le format, le papier, la couverture, la reliure et le délai.' : 'Un travail réalisé par DG Imprimerie.') + '</p>' : '') +
+    (peut('comptoir') ? '<button class="md-b" data-act="acc-action" data-k="commande">Commander le même travail' + I('chevron') + '</button>' : '');
+}
+function lancerMur() {
+  clearInterval(S.murT); const el = $('#mur-d'); if (!el) return;
+  const L = reals().filter(x => x.mur !== false).slice(0, 30); if (L.length < 2) return; let i = 0;
+  S.murT = setInterval(() => { const z = $('#mur-d'); if (!z) return clearInterval(S.murT); if (z.matches(':hover')) return; i = (i + 1) % L.length; z.classList.add('sort'); setTimeout(() => { z.innerHTML = murDescHtml(L[i]); z.classList.remove('sort'); }, 260); }, 9000);
+}
 /* v42 — logo DG apposé en bas à droite de chaque photo d'article ou de service */
 function tamponLogo(src) {
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
@@ -4690,9 +4790,10 @@ function touchesHtml() {
 const lienWa = n => { let x = String(n || '').replace(/\D/g, ''); if (x.length === 10 && x[0] === '0') x = '225' + x; return x ? 'https://wa.me/' + x : ''; };
 const lienSur = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
 function reseauxHtml() {
-  const R = acc().reseaux || {}, L = [['Facebook', lienSur(R.facebook), 'r-fb'], ['TikTok', lienSur(R.tiktok), 'r-tt'], ['WhatsApp', lienWa(R.whatsapp), 'r-wa']].filter(x => x[1]);
+  const R = acc().reseaux || {}, T = [['Facebook', lienSur(R.facebook), 'r-fb', 'f'], ['WhatsApp', lienWa(R.whatsapp), 'r-wa', '✆'], ['TikTok', lienSur(R.tiktok), 'r-tt', '♪'], ['Instagram', lienSur(R.instagram), 'r-ig', '◎'], ['YouTube', lienSur(R.youtube), 'r-yt', '▶']], L = T.filter(x => x[1]);
   if (!L.length) return estAdmin() ? '<p class="res-vide"><a href="#/messages">Ajoutez vos liens Facebook, TikTok et WhatsApp</a> : ils apparaîtront ici.</p>' : '';
-  return '<section class="res"><span>Suivez DG Imprimerie</span>' + L.map(([n, u, c]) => '<a class="' + c + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + n + '</a>').join('') + '</section>';
+  return '<section class="res"><span>Suivez DG Imprimerie</span>' + L.map(([n, u, c, g]) => '<a class="' + c + '" href="' + esc(u) + '" target="_blank" rel="noopener"><i aria-hidden="true">' + g + '</i>' + n + '</a>').join('') +
+    (estAdmin() ? T.filter(x => !x[1]).map(x => '<a class="r-0" href="#/messages" title="Ajouter le lien ' + x[0] + '"><i aria-hidden="true">+</i>' + x[0] + '</a>').join('') : '') + '</section>';
 }
 function alerteMessages() {
   let vus = []; try { vus = JSON.parse(localStorage.getItem('dg-msg-vus') || '[]'); } catch (e) { /* rien */ }
@@ -4721,6 +4822,7 @@ PAGES.messages = function () {
     champ('Messages d\'accueil (un par ligne)', '<textarea name="slogans" style="min-height:150px">' + esc((A.slogans || []).join('\n')) + '</textarea>') +
     champ('Offres du moment (une par ligne)', '<textarea name="offres" placeholder="Ex. : Cartes de visite : 100 offertes pour 500 commandées">' + esc((A.offres || []).join('\n')) + '</textarea>') +
     '<p class="lbl">Vos réseaux (affichés en bas de l\'accueil)</p>' + champ('Page Facebook (adresse complète)', input('facebook', R.facebook, 'placeholder="https://www.facebook.com/…" inputmode="url"')) + champ('Compte TikTok (adresse complète)', input('tiktok', R.tiktok, 'placeholder="https://www.tiktok.com/@…" inputmode="url"')) + champ('Numéro WhatsApp de l\'imprimerie', input('whatsapp', R.whatsapp, 'placeholder="07 00 00 00 00" inputmode="tel"')) +
+    '<div class="ligne-champs">' + champ('Compte Instagram (adresse complète)', input('instagram', R.instagram, 'placeholder="https://www.instagram.com/…" inputmode="url"')) + champ('Chaîne YouTube (adresse complète)', input('youtube', R.youtube, 'placeholder="https://www.youtube.com/@…" inputmode="url"')) + '</div>' +
     '<p class="lbl">Images du bandeau d\'accueil (8 au maximum)</p><p class="muet" style="margin:0 0 8px">Elles défilent en haut de l\'accueil, derrière le « Bonjour ». Format conseillé : image large (3 fois plus large que haute), sujet à droite, partie gauche claire et vide. Sans image, l\'application montre ses propres dessins.</p>' +
     '<div class="bd-l">' + (A.bandeau || []).map((id, i) => '<div class="bd-i"><img alt="Image ' + (i + 1) + ' du bandeau" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w400"><button type="button" class="btn-icone" data-act="bandeau-retirer" data-i="' + i + '" aria-label="Retirer cette image">' + I('x') + '</button></div>').join('') + ((A.bandeau || []).length < 8 ? '<label class="bd-a">' + I('plus') + '<span>Ajouter une image</span><input type="file" accept="image/*" id="bd-fichier" hidden></label>' : '') + '</div>' +
     champ('Adresse du relais d\'images Google Drive', input('relaisUrl', A.relaisUrl, 'placeholder="https://script.google.com/macros/s/…/exec" inputmode="url"')) +
@@ -4737,10 +4839,10 @@ POST.messages = c => {
     const m = { id: Date.now().toString(36), t, cible: v(f, 'cible') || 'tous', fin: v(f, 'fin') || jourISO(), important: f.querySelector('[name=important]').checked, par: S.profil.nom, parUid: S.user.uid, le: new Date().toISOString() };
     sauverAccueil({ messages: (acc().messages || []).filter(x => !x.fin || x.fin >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)).concat([m]).slice(-40) }, 'Message publié dans le bandeau'); journaliser('message', 'Message au personnel : ' + t.slice(0, 80)); page(); };
   g.onsubmit = e => { e.preventDefault(); const lignes = n => v(g, n).split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 20), ck = n => g.querySelector('[name=' + n + ']').checked;
-    const fb = v(g, 'facebook'), tt = v(g, 'tiktok'); if ((fb && !lienSur(fb)) || (tt && !lienSur(tt))) return toast('Les adresses Facebook et TikTok doivent commencer par https://', true);
+    const fb = v(g, 'facebook'), tt = v(g, 'tiktok'), ig = v(g, 'instagram'), yt = v(g, 'youtube'); if ([fb, tt, ig, yt].some(u => u && !lienSur(u))) return toast('Les adresses Facebook, TikTok, Instagram et YouTube doivent commencer par https://', true);
     const touches = $$('[data-tk]', g).filter(x => x.checked).map(x => x.value); if (touches.length > 12) return toast('12 touches rapides au maximum (' + touches.length + ' cochées).', true);
     const rel = v(g, 'relaisUrl'); if (rel && !/^https:\/\/script\.google\.com\/macros\/s\/[-\w]+\/exec$/.test(rel)) return toast('L\'adresse du relais doit ressembler à https://script.google.com/macros/s/…/exec', true);
-    sauverAccueil({ modele: v(g, 'modele') || 'b', entete: v(g, 'entete') || 'e', fond: v(g, 'fond') || 'ondes', trans: v(g, 'trans') || 'gauche', bilan: v(g, 'bilan') || 'a', relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
+    sauverAccueil({ modele: v(g, 'modele') || 'b', entete: v(g, 'entete') || 'e', fond: v(g, 'fond') || 'ondes', trans: v(g, 'trans') || 'gauche', bilan: v(g, 'bilan') || 'a', relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp'), instagram: ig, youtube: yt } }, 'Réglages de l\'accueil enregistrés'); page(); };
 };
 
 /* ============ Bibliothèque des réalisations (images sur le Google Drive de l'entreprise) et mur des travaux ============ */
@@ -4753,10 +4855,10 @@ const imgReal = (x, w) => '<img loading="lazy" decoding="async" alt="' + esc(x.t
 const tuileReal = (x, w) => '<figure class="rl-t">' + imgReal(x, w) + '<figcaption><b>' + esc(x.titre || '') + '</b>' + (x.client && x.clientOk ? '<span>' + esc(x.client) + '</span>' : '<span>' + esc(x.famille || '') + '</span>') + '</figcaption></figure>';
 function murHtml() {
   const L = reals().filter(x => x.mur !== false).slice(0, 30); if (!L.length || acc().mur === false) return '';
-  const cols = [[], [], []]; L.forEach((x, i) => cols[i % 3].push(x));
-  return '<section class="mur" aria-label="Nos derniers travaux"><div class="mur-t"><span>Nos derniers travaux</span><a href="#/realisations">Voir tout</a></div><div class="mur-c">' +
+  const pc = pcLarge(), nc = pc ? Math.min(2, L.length) : 3, cols = Array.from({ length: nc }, () => []); L.forEach((x, i) => cols[i % nc].push(x));
+  return '<section class="mur' + (pc ? ' mur-pc mur-n' + nc : '') + '" aria-label="Nos derniers travaux"><div class="mur-t"><span>Nos derniers travaux</span><a href="#/realisations">Voir tout</a></div><div class="mur-c">' +
     cols.map((c, j) => { if (!c.length) return '<div></div>'; let p = c.slice(); while (p.length < 4) p = p.concat(c); const h = p.map(x => tuileReal(x, 400)).join('');
-      return '<div class="mur-p" style="animation-duration:' + (p.length * (7 + j * 1.5)) + 's">' + h + '<span aria-hidden="true" style="display:contents">' + h + '</span></div>'; }).join('') + '</div><div class="mur-f"></div></section>';
+      return '<div class="mur-p" style="animation-duration:' + (p.length * (7 + j * 1.5)) + 's">' + h + '<span aria-hidden="true" style="display:contents">' + h + '</span></div>'; }).join('') + (pc ? '<aside class="mur-d" id="mur-d">' + murDescHtml(L[0]) + '</aside>' : '') + '</div><div class="mur-f"></div></section>';
 }
 const railHtml = () => { const L = reals().filter(x => x.mur !== false).slice(0, 12); return L.length && acc().mur !== false ? '<section class="rail-z"><div class="rail-h"><h2 class="tk-h" style="margin:0">Nos derniers travaux</h2><a href="#/realisations">Voir tout</a></div><div class="rail">' + L.map(x => tuileReal(x, 300)).join('') + '</div></section>' : ''; };
 function compresserImage(file) {
@@ -4781,11 +4883,17 @@ function formReal(x) {
       champ('Titre', input('titre', x.titre, 'required maxlength="60" placeholder="Ex. : Bulletins scolaires A5"')) +
       '<div class="ligne-champs">' + champ('Famille', select('famille', FAMILLES_REAL, x.famille)) + champ('Client (facultatif)', input('client', x.client, 'maxlength="60"')) + '</div>' +
       '<label class="check"><input type="checkbox" name="clientOk"' + (x.clientOk ? ' checked' : '') + '> Le client est d\'accord pour que son nom soit affiché</label>' +
-      '<label class="check"><input type="checkbox" name="mur"' + (x.mur !== false ? ' checked' : '') + '> Montrer sur le mur de l\'accueil</label></form>',
+      '<label class="check"><input type="checkbox" name="mur"' + (x.mur !== false ? ' checked' : '') + '> Montrer sur le mur de l\'accueil</label>' +
+      '<details class="recette"' + (x.desc || SPEC_REAL.some(k => x[k[0]]) ? ' open' : '') + '><summary>Descriptif du travail (affiché à l\'accueil sur ordinateur)</summary>' +
+      '<div class="champ"><label>Présentation en une ou deux phrases</label><textarea name="desc" rows="3" maxlength="400" placeholder="Ex. : manuel scolaire de 96 pages, mis en page par notre cellule PAO, couverture souple pelliculée.">' + esc(x.desc || '') + '</textarea></div>' +
+      '<div class="ligne-champs">' + champ('Format', input('format', x.format, 'maxlength="60" placeholder="17 × 24 cm"')) + champ('Intérieur', input('interieur', x.interieur, 'maxlength="80" placeholder="96 pages couleur, papier 80 g"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Couverture', input('couverture', x.couverture, 'maxlength="80" placeholder="Carte 250 g, pelliculage brillant"')) + champ('Reliure et finition', input('reliure', x.reliure, 'maxlength="80" placeholder="Dos carré collé"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Mise en page', input('pao', x.pao, 'maxlength="80" placeholder="DG Éditions (PAO)"')) + champ('Délai moyen', input('delai', x.delai, 'maxlength="60" placeholder="5 jours pour 200 exemplaires"')) + '</div></details></form>',
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-real">' + I('ok') + (nv ? 'Ajouter' : 'Enregistrer') + '</button>',
     ouvert: (el, fermer) => { const f = $('#f-real', el), b = $('#b-real', el);
       b.onclick = async () => { const titre = v(f, 'titre'); if (!titre) return toast('Donnez un titre au travail.', true);
-        const d = { titre, famille: v(f, 'famille'), client: v(f, 'client'), clientOk: f.querySelector('[name=clientOk]').checked, mur: f.querySelector('[name=mur]').checked };
+        const d = { titre, famille: v(f, 'famille'), client: v(f, 'client'), clientOk: f.querySelector('[name=clientOk]').checked, mur: f.querySelector('[name=mur]').checked, desc: v(f, 'desc') };
+        SPEC_REAL.forEach(k => { d[k[0]] = v(f, k[0]); });
         if (!nv) { sauverReals(((S.realisations || {}).items || []).map(y => y.id === x.id ? Object.assign({}, y, d) : y), 'Travail modifié'); fermer(); page(); return; }
         const file = f.querySelector('[name=photo]').files[0], lien = v(f, 'lien');
         if (!file && !lien) return toast('Choisissez une photo ou collez un lien.', true);
@@ -5472,6 +5580,14 @@ const ACT = {
   'grp-bascule': (d, el) => { const g = el.closest('.ngrp'); if (!g) return; const ouvert = g.classList.toggle('ferme') === false; el.setAttribute('aria-expanded', String(ouvert)); const E = grpEtat(); E[d.g] = ouvert; try { localStorage.setItem('dg-grp', JSON.stringify(E)); } catch (e) { /* rien */ } },
   'tb-action': d => { const m = $('.tb-nv-m'); if (m) m.hidden = true; ACT['acc-action'](d); },
   'tb-client': () => { const m = $('.tb-nv-m'); if (m) m.hidden = true; formClient(); },
+  'rap-nouveau': () => formRappel(),
+  'rap-fermer': (d, el) => { const c = el.closest('.rap-al'); if (c) c.remove(); },
+  'rap-voir': (d, el) => { const c = el.closest('.rap-al'); if (c) c.remove(); location.hash = d.l; },
+  'rap-report': (d, el) => { rapNoter(d.id, { report: Date.now() + 15 * 60000 }); const c = el.closest('.rap-al'); if (c) c.remove(); toast('Rappel dans 15 minutes'); },
+  'rap-fait': (d, el) => { rapNoter(d.id, { fait: Date.now() }); rapRetirer(d.id); const c = el.closest('.rap-al'); if (c) c.remove(); toast('C\'est noté'); if (S.route === 'tableau') page(); },
+  'rap-reglages': () => { const C = rapCfg(); modal({ titre: 'Rappels automatiques', corps: '<p class="muet" style="margin-top:0">Ce que l\'application surveille toute seule. Réglage propre à cet appareil.</p><form id="f-rapc" class="rap-rg">' + RAP_TYPES.map(t => '<label><i style="background:' + t[4] + '">' + I(t[3]) + '</i><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span><input type="checkbox" name="t-' + t[0] + '"' + (C.off[t[0]] ? '' : ' checked') + '></label>').join('') +
+      '<label><i style="background:#FFE9BD">' + I('mega') + '</i><span><b>Alerte sonore</b><small>Un son court à chaque rappel, quand l\'application est ouverte</small></span><input type="checkbox" name="son"' + (C.son ? ' checked' : '') + '></label></form>', pied: '<button class="btn btn-clair" id="b-rap-son">' + I('mega') + 'Essayer le son</button><button class="btn btn-orange" id="b-rapc">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-rap-son', el).onclick = rapSon; $('#b-rapc', el).onclick = () => { const f = $('#f-rapc', el), off = {}; RAP_TYPES.forEach(t => { if (!f.querySelector('[name="t-' + t[0] + '"]').checked) off[t[0]] = 1; }); try { localStorage.setItem('dg-rap-cfg', JSON.stringify({ son: f.querySelector('[name=son]').checked, off })); } catch (e) { /* rien */ } fermer(); toast('Rappels réglés'); page(); }; } }); },
   'tb-nouveau': () => { const m = $('.tb-nv-m'); if (m) m.hidden = !m.hidden; },
   'fav-editer': () => { const f = favoris(), L = NAV.filter(n => peut(n.id));
     modal({ titre: 'Mes favoris dans le menu', corps: '<p class="muet" style="margin-top:0">Cochez jusqu\'à 6 pages : elles s\'affichent en haut du menu, toujours visibles.</p><div class="fav-l">' + L.map(n => '<label class="fav-c"><input type="checkbox" value="' + n.id + '"' + (f.indexOf(n.id) >= 0 ? ' checked' : '') + '><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + esc(n.lib) + '</span></label>').join('') + '</div>', pied: '<button class="btn btn-clair" data-fav-def>Par défaut</button><button class="btn btn-orange" data-fav-ok>Enregistrer</button>', ouvert: box => {
