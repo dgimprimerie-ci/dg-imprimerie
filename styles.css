@@ -858,3 +858,11 @@ body.lecture .aide-q{pointer-events:auto}
 .bd-a{aspect-ratio:3/1.200;border:1.5px dashed var(--bord);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;color:var(--gris);font-size:13px;font-weight:600;text-align:center;padding:4px}
 .bd-a svg{width:20px;height:20px}
 .bd-a.occupe{opacity:.6;pointer-events:none}
+/* Images du bandeau fournies par la direction : image entière, calée en bas à droite, fondue à gauche */
+.dia-photo{inset:auto 0 0 auto;height:100%;aspect-ratio:3/1;background-size:cover;background-position:right bottom}
+.dia-photo:after{background:linear-gradient(90deg,var(--carte) 0,transparent 30%)}
+@media (max-width:900px){
+  .acc-tete .acc-hero{min-height:222px;padding-bottom:110px}
+  .dia-photo{height:66%;background-size:cover;background-position:right bottom}
+  .dia-photo:after{background:linear-gradient(90deg,var(--carte) 0,transparent 20%)}
+}
