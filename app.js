@@ -756,7 +756,7 @@ PAGES.devis = function () {
     '<div class="bas"><span>' + badge(bd[0] + (e === 'acceptes' ? ' → ' + c.numero : ''), bd[1]) + (aRelancer(c) ? ' ' + badge('à relancer', 'b-orange') : '') + '</span><span>' + (e === 'expires' ? 'à dupliquer' : v && (e === 'attente' || e === 'envoyes') ? 'valable jusqu\'au ' + dcourt(new Date(v + 'T00:00')) : dcourt(toDate(c.createdAt))) + '</span></div></button>'; };
   const brouillon = b ? '<button class="item dv-i" data-act="devis-brouillon"><div class="haut"><div><div class="titre">' + esc(b.k.clientNom || 'Brouillon sans nom') + '</div><div class="muet">Enregistré automatiquement · ' + (b.k.lignes || []).length + ' prestation(s)</div></div><div class="fort num">' + fcfa((b.k.lignes || []).reduce((s, x) => s + montantLigne(x), 0)) + '</div></div><div class="bas"><span>' + badge('Brouillon', 'b-gris') + '</span><span>reprendre ›</span></div></button>' : '';
   const corps = ong === 'brouillons' ? (brouillon || '') : l.map(carte).join('');
-  return entete('Gestion des devis', tous.filter(c => etatDevis(c) !== 'archives').length + ' devis' + (nRel ? ' · ' + nRel + ' à relancer' : ''), btn('Nouveau devis', 'devis-neuf', 'btn-orange', 'plus')) +
+  return entete('Gestion des devis', tous.filter(c => etatDevis(c) !== 'archives').length + ' devis' + (nRel ? ' · ' + nRel + ' à relancer' : ''), btn('Historique', 'hx-module', 'btn-clair', 'horloge', ' data-m="devis"') + btn('Nouveau devis', 'devis-neuf', 'btn-orange', 'plus')) +
     '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-dv" type="search" placeholder="Rechercher : n°, client, prestation…" value="' + esc(S.f.dvQ || '') + '" aria-label="Rechercher un devis"></label></div>' +
     '<div class="puces onglets ong-n" style="margin-bottom:14px">' + ONGLETS_DEVIS.map(([k, lib]) => { const n = k === 'brouillons' ? (b ? 1 : 0) : tous.filter(c => dans(c, k)).length; return '<button class="puce' + (ong === k ? ' actif' : '') + '" data-act="devis-onglet" data-k="' + k + '">' + lib + (n ? '<em>' + n + '</em>' : '') + '</button>'; }).join('') + '</div>' +
     '<div id="liste-dv" class="dv-liste">' + (corps || '<div class="carte">' + vide('devis', ong === 'brouillons' ? 'Aucun brouillon' : 'Aucun devis ici', ong === 'brouillons' ? 'Un devis commencé et non enregistré apparaît ici.' : 'Créez un devis ou changez d\'onglet.', btn('Nouveau devis', 'devis-neuf', 'btn-orange', 'plus')) + '</div>') + '</div>';
@@ -765,7 +765,7 @@ POST.devis = c => { const q = $('#q-dv', c); let t; q.oninput = () => { clearTim
 
 PAGES.commandes = function () {
   return entete('Gestion des commandes', S.data.commandes.filter(enCours).length + ' commande(s) en cours',
-    (!estTerrain() ? (peut('devis') ? btn('Devis', 'aller', 'btn-clair', 'devis', ' data-r="devis"') : '') + btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Nouvelle commande', 'cmd-neuve', 'btn-orange', 'plus') : '')) +
+    (!estTerrain() ? (peut('devis') ? btn('Devis', 'aller', 'btn-clair', 'devis', ' data-r="devis"') : '') + btn('Historique', 'hx-module', 'btn-clair', 'horloge', ' data-m="commandes"') + btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Nouvelle commande', 'cmd-neuve', 'btn-orange', 'plus') : '')) +
     '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cmd" type="search" placeholder="Rechercher : n°, client, travail…" value="' + esc(S.f.cmdQ) + '" aria-label="Rechercher"></label></div>' +
     '<div class="puces onglets ong-n" style="margin-bottom:14px">' + FILTRES_CMD.map(x => { const n = S.data.commandes.filter(c => filtreCmd(c, x.k)).length; return '<button class="puce' + (S.f.cmdFiltre === x.k ? ' actif' : '') + '" data-act="filtre-cmd" data-k="' + x.k + '">' + x.l + (x.k !== 'toutes' ? '<em>' + n + '</em>' : '') + '</button>'; }).join('') + '</div>' +
     '<div id="liste-cmd">' + listeCommandes() + '</div>';
@@ -804,7 +804,8 @@ function formCommande(existant, type, clientPre) {
     '<datalist id="dl-format"><option value="A3"><option value="A4"><option value="A5"><option value="A6"><option value="9 x 5,5 cm"><option value="Format sur mesure"></datalist>' +
     '<datalist id="dl-papier"><option value="Papier 80 g"><option value="Couché 135 g"><option value="Couché 250 g"><option value="Carte 350 g"><option value="Bâche / vinyle"><option value="Autocollant"></datalist>' +
     '<datalist id="dl-fin"><option value="Pelliculage mat"><option value="Pelliculage brillant"><option value="Coupe"><option value="Agrafage"><option value="Reliure spirale"><option value="Plastification"><option value="Œillets"></datalist>' +
-    champ('Notes (détails, couleurs, remarques du client…)', '<textarea name="notes" placeholder="Ex. : logo fourni par le client, couleurs du drapeau">' + esc(c.notes || '') + '</textarea>') + '</form>';
+    champ('Notes (détails, couleurs, remarques du client…)', '<textarea name="notes" placeholder="Ex. : logo fourni par le client, couleurs du drapeau">' + esc(c.notes || '') + '</textarea>') +
+    (existant ? champ('Motif de la modification' + (dossierEngage(c) ? ' (obligatoire : ' + (num(c.paye) ? 'paiement reçu' : c.factureId ? 'facture émise' : c.statut === 'livrée' ? 'commande livrée' : 'devis envoyé') + ')' : ' (facultatif)'), input('motif', '', 'placeholder="Ex. : le client a changé la quantité"' + (dossierEngage(c) ? ' required' : ''))) : '') + '</form>';
   modal({
     titre: existant ? 'Modifier ' + (c.numero || '') : estDevis ? 'Nouveau devis' : 'Nouvelle commande', large: true, corps,
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-save-cmd">' + I('ok') + 'Enregistrer</button>',
@@ -838,7 +839,7 @@ function formCommande(existant, type, clientPre) {
         /* On garde les données du comptoir (consommation de stock, configuration) en les ajustant à la nouvelle quantité */
         const ls = lignes.filter(l => String(l.designation).trim()).map(l => {
           const q = num(l.qte) || 1, base = { designation: String(l.designation).trim(), qte: q, pu: num(l.pu), montant: Math.round(q * num(l.pu)) };
-          if (!l.conso) return base;
+          if (!l.conso) return Object.assign({}, l, base);
           const r = l.config && num(l.config.qte) ? q / num(l.config.qte) : 1, conso = {};
           Object.keys(l.conso).forEach(k => { conso[k] = Math.round(num(l.conso[k]) * r * 100) / 100; });
           return Object.assign({}, l, base, { conso, config: Object.assign({}, l.config || {}, { qte: q }) });
@@ -854,14 +855,18 @@ function formCommande(existant, type, clientPre) {
         const rem = num(v(f, 'remise')), total = Math.max(0, totalLignes(ls) - rem);
         const donnees = { clientId, clientNom: nom, clientTel: tel, lignes: ls, remise: rem, total, dateLivraison: v(f, 'dateLivraison'), notes: v(f, 'notes'), technique: { format: v(f, 't_format'), papier: v(f, 't_papier'), impression: v(f, 't_impression'), finitions: v(f, 't_finitions') }, responsable: estDevis ? (c.responsable || '') : v(f, 'responsable'), updatedAt: now() };
         if (existant) {
+          const motif = v(f, 'motif').trim();
+          if (dossierEngage(existant) && motif.length < 4) { b.disabled = false; return toast('Indiquez le motif de la modification : ce dossier est déjà engagé.', true); }
           if (estAdmin() && existant.accordPlancher) { donnees.accordPlancher = ''; donnees.accordPar = S.profil.nom; }
+          const diff = diffDossier(existant, donnees);
+          if (diff.length) { donnees.historique = FV.arrayUnion(H(existant.type === 'devis' ? 'devis' : 'commandes', 'Modification', { details: diff, motif })); tracer(existant.type === 'devis' ? 'devis' : 'commandes', 'Modification', existant.numero, diff, motif); }
           batch.update(db.collection('commandes').doc(existant.id), donnees);
           ecrire(batch.commit()); fermer(); toast('Modifications enregistrées'); return;
         }
         const numero = await prochainNumero(c.type);
         const ref = db.collection('commandes').doc();
         const acompte = estDevis ? 0 : num(v(f, 'acompte'));
-        batch.set(ref, Object.assign(donnees, { numero, type: c.type, statut: estDevis ? 'en attente' : 'reçue', paye: acompte, historique: [{ statut: estDevis ? 'en attente' : 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom }));
+        batch.set(ref, Object.assign(donnees, { numero, type: c.type, statut: estDevis ? 'en attente' : 'reçue', paye: acompte, historique: [H(estDevis ? 'devis' : 'commandes', estDevis ? 'Devis créé' : 'Commande créée', { statut: estDevis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] })], createdAt: now(), createdBy: S.profil.nom }));
         if (acompte > 0) batch.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: v(f, 'mode'), note: 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
         ecrire(batch.commit()); fermer(); toast((estDevis ? 'Devis ' : 'Commande ') + numero + ' créé' + (estDevis ? '' : 'e'));
         setTimeout(() => detailCommande(ref.id), 250);
@@ -870,6 +875,40 @@ function formCommande(existant, type, clientPre) {
   });
 }
 
+/* Un dossier est « engagé » quand de l'argent, une facture, une remise ou un envoi au client existe déjà */
+const dossierEngage = c => !!c && (num(c.paye) > 0 || !!c.factureId || c.statut === 'livrée' || (c.type === 'devis' && c.statut === 'envoyé') || (c.livraisons || []).length > 0);
+function diffDossier(a, b) {
+  const L = x => (x.lignes || []).map(l => fq(l.qte) + ' × ' + l.designation + ' = ' + fcfa(montantLigne(l))).join(' ; ');
+  const champs = [['Client', a.clientNom, b.clientNom], ['Téléphone', a.clientTel || '', b.clientTel || ''], ['Prestations', L(a), L(b)], ['Remise', fcfa(num(a.remise)), fcfa(num(b.remise))], ['Total', fcfa(num(a.total)), fcfa(num(b.total))], ['Livraison prévue', a.dateLivraison || '', b.dateLivraison || ''], ['Responsable', a.responsable || '', b.responsable || ''], ['Notes', a.notes || '', b.notes || '']];
+  return champs.filter(x => String(x[1]) !== String(x[2])).map(x => ({ champ: x[0], avant: String(x[1]).slice(0, 300), apres: String(x[2]).slice(0, 300) }));
+}
+/* Historique d'un dossier ou d'un module, rassemblé depuis les dossiers, les paiements et les remises */
+function evenements(cmds, module) {
+  const E = [];
+  cmds.forEach(c => {
+    (c.historique || []).forEach(h => E.push({ le: h.le, par: h.par, module: h.module || (c.type === 'devis' || /devis/i.test(h.statut || '') ? 'devis' : 'commandes'), ref: c.numero, client: c.clientNom, action: h.action || ('Statut : ' + (h.statut || '')), details: h.details || [], motif: h.motif || '', id: c.id }));
+    (c.livraisons || []).forEach(x => E.push({ le: x.le, par: x.par, module: 'livraisons', ref: c.numero, client: c.clientNom, action: (x.partielle ? 'Remise partielle ' : 'Remise ') + (x.bl || ''), details: (x.lignes || []).map(y => ({ champ: y.designation, avant: '', apres: fq(y.qte) + ' remis' })).concat([{ champ: 'Reçu par', avant: '', apres: x.recuPar + (x.signature ? ' (signé)' : '') }]), motif: x.commentaire || '', id: c.id }));
+    (c.preuvesAttente || []).forEach(w => E.push({ le: w.le, par: w.par, module: 'encaissements', ref: c.numero, client: c.clientNom, action: 'Paiement en attente de vérification', details: [{ champ: w.mode, avant: '', apres: fcfa(w.montant) + (w.reference ? ' · réf. ' + w.reference : '') }], motif: '', id: c.id }));
+    (c.preuvesRejetees || []).forEach(w => E.push({ le: w.rejetLe, par: w.rejetPar, module: 'encaissements', ref: c.numero, client: c.clientNom, action: 'Paiement rejeté', details: [{ champ: w.mode, avant: fcfa(w.montant), apres: 'rejeté' }], motif: w.rejetMotif, id: c.id }));
+  });
+  const ids = new Set(cmds.map(c => c.id));
+  S.data.paiements.filter(p => ids.has(p.commandeId)).forEach(p => {
+    const d = toDate(p.date) || toDate(p.createdAt) || new Date();
+    E.push({ le: d.toISOString(), par: p.par, module: 'encaissements', ref: p.numero, client: p.clientNom, action: num(p.montant) < 0 ? 'Annulation de paiement' : 'Paiement ' + (p.verifie ? 'vérifié' : 'reçu'), details: [{ champ: p.mode, avant: num(p.montant) < 0 ? fcfa(-num(p.montant)) : '', apres: num(p.montant) < 0 ? 'annulé' : fcfa(p.montant) + (p.reference ? ' · réf. ' + p.reference : '') }], motif: num(p.montant) < 0 ? String(p.note || '').replace(/^Annulation du paiement du [^·]*· /, '') : '', id: p.commandeId });
+  });
+  return E.filter(e => !module || e.module === module).sort((a, b) => String(b.le).localeCompare(String(a.le)));
+}
+const evtHtml = (e, avecRef) => '<div class="hi"><div class="hi-h"><b>' + esc(e.action) + '</b>' + badge(libModule(e.module), 'b-gris') + '</div><div class="muet">' + (e.le ? dhfmt(new Date(e.le)) : '') + ' · ' + esc(e.par || '') + (avecRef ? ' · <a href="#" data-hi-id="' + esc(e.id) + '">' + esc(e.ref) + '</a> · ' + esc(e.client || '') : '') + '</div>' +
+  ((e.details || []).length ? '<div class="hi-d">' + e.details.map(d => '<div><span>' + esc(d.champ) + '</span>' + (d.avant !== '' ? '<s>' + esc(d.avant) + '</s> → ' : '') + '<b>' + esc(d.apres === '' ? '—' : d.apres) + '</b></div>').join('') + '</div>' : '') + (e.motif ? '<div class="hi-m">Motif : ' + esc(e.motif) + '</div>' : '') + '</div>';
+function historiqueModule(module) {
+  const cmds = S.data.commandes.filter(c => module === 'devis' ? (c.type === 'devis' || c.devisNumero) : c.type === 'commande');
+  const tous = evenements(cmds, module);
+  const rendu = q => { const l = tous.filter(e => !q || norm([e.ref, e.client, e.action, e.par, e.motif, (e.details || []).map(d => d.champ + ' ' + d.avant + ' ' + d.apres).join(' ')].join(' ')).indexOf(norm(q)) >= 0).slice(0, 150); return l.length ? l.map(e => evtHtml(e, true)).join('') : '<p class="muet">Aucune opération.</p>'; };
+  modal({ titre: 'Historique · ' + libModule(module), large: true,
+    corps: '<p class="muet" style="margin-top:0">Qui a fait quoi, quand, avec l\'ancienne et la nouvelle valeur.' + (estPDG() ? ' Le journal complet, que personne ne peut effacer, est dans votre Espace PDG.' : '') + '</p><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="hi-q" type="search" placeholder="Client, numéro, action, personne…" aria-label="Rechercher"></label><div id="hi-l" class="hi-l">' + rendu('') + '</div>',
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button>',
+    ouvert: (el, fermer) => { const q = $('#hi-q', el); q.oninput = () => { $('#hi-l', el).innerHTML = rendu(q.value); }; el.addEventListener('click', e => { const a = e.target.closest('[data-hi-id]'); if (!a) return; e.preventDefault(); fermer(); setTimeout(() => detailCommande(a.dataset.hiId), 150); }); } });
+}
 function detailCommande(id) {
   const c = S.data.commandes.find(x => x.id === id);
   if (!c) return toast('Commande introuvable.', true);
@@ -895,6 +934,7 @@ function detailCommande(id) {
     ((c.fichiers || []).length ? '<div class="champ" style="margin:0 0 6px"><label>Documents du dossier</label></div><div class="pjs" style="margin-bottom:12px">' + fichiersHtml(c.fichiers) + '</div>' : '') +
     (c.notes ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     ((c.livraisons || []).length ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Remises :</b>' + c.livraisons.map(x => '<div>' + esc(x.bl || '') + ' · ' + dhfmt(new Date(x.le)) + ' · ' + x.lignes.map(y => fq(y.qte) + ' ' + esc(y.designation)).join(', ') + ' · reçu par ' + esc(x.recuPar) + (x.signature ? ' · signé' : '') + '</div>').join('') + '</div>' : '') +
+    '<details class="cpt-sec hi-dos"><summary><b>Historique du dossier</b><span>' + evenements([c]).length + ' opération(s)</span></summary><div class="cpt-sec-c hi-l">' + (evenements([c]).map(e => evtHtml(e, false)).join('') || '<p class="muet">Aucune opération.</p>') + '</div></details>' +
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + (p.reference ? ' · réf. ' + esc(p.reference) : '') + (p.annule ? ' · <b style="color:var(--rouge)">annulé</b>' : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + (p.preuve && p.preuve.id ? ' · <a href="' + lienDoc(p.preuve) + '" target="_blank" rel="noopener">preuve</a>' : '') + '</div></div><div style="display:flex;gap:4px">' + (num(p.montant) > 0 ? '<button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' : '') + (estAdmin() && num(p.montant) > 0 && !p.annule ? '<button class="btn-icone" data-annul-pay="' + p.id + '" aria-label="Annuler ce paiement" title="Annuler (avec motif)">' + I('x') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') +
       ((c.preuvesAttente || []).length ? '<div class="info" style="margin-top:10px"><b>En attente de vérification :</b>' + c.preuvesAttente.map(w => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span>' + fcfa(w.montant) + ' · ' + esc(w.mode) + (w.reference ? ' · réf. ' + esc(w.reference) : '') + '</span><span style="display:flex;gap:4px"><button class="btn btn-clair btn-petit" data-rej-w="' + esc(w.id) + '">Rejeter</button><button class="btn btn-vert btn-petit" data-conf-w="' + esc(w.id) + '">Confirmer</button></span></div>').join('') + '</div>' : '') : '');
   const pied = [];
@@ -944,16 +984,17 @@ function detailCommande(id) {
         else if (act === 'wa') whatsapp(c);
         else if (act === 'encaisser') { fermer(); formPaiement(c); }
         else if (act === 'dupliquer') { if (S.cpt && S.cpt.lignes.length && !await confirmer('Remplacer le panier en cours par une copie de ' + c.numero + ' ?', 'Remplacer')) return; fermer(); cptDepuis(c); S.cptVise = 'devis'; location.hash = '#/comptoir'; toast('Copie de ' + c.numero + ' au prix du jour : vérifiez puis enregistrez'); }
-        else if (act === 'envoye') { ecrire(db.collection('commandes').doc(id).update({ statut: 'envoyé', envoyeLe: new Date().toISOString(), updatedAt: now() })); fermer(); toast('Devis marqué envoyé'); }
-        else if (act === 'archiver') { ecrire(db.collection('commandes').doc(id).update({ archive: !c.archive, updatedAt: now() })); fermer(); toast(c.archive ? 'Devis désarchivé' : 'Devis archivé'); }
-        else if (act === 'refuser') { ecrire(db.collection('commandes').doc(id).update({ statut: 'refusé', updatedAt: now() })); fermer(); toast('Devis marqué refusé'); }
+        else if (act === 'envoye') { ecrire(db.collection('commandes').doc(id).update({ statut: 'envoyé', envoyeLe: new Date().toISOString(), updatedAt: now(), historique: FV.arrayUnion(H('devis', 'Marqué envoyé', { details: [{ champ: 'Statut', avant: c.statut || 'en attente', apres: 'envoyé' }] })) })); tracer('devis', 'Devis envoyé', c.numero); fermer(); toast('Devis marqué envoyé'); }
+        else if (act === 'archiver') { ecrire(db.collection('commandes').doc(id).update({ archive: !c.archive, updatedAt: now(), historique: FV.arrayUnion(H('devis', c.archive ? 'Désarchivé' : 'Archivé')) })); tracer('devis', c.archive ? 'Désarchivage' : 'Archivage', c.numero); fermer(); toast(c.archive ? 'Devis désarchivé' : 'Devis archivé'); }
+        else if (act === 'refuser') { ecrire(db.collection('commandes').doc(id).update({ statut: 'refusé', updatedAt: now(), historique: FV.arrayUnion(H('devis', 'Refusé par le client', { details: [{ champ: 'Statut', avant: c.statut || 'en attente', apres: 'refusé' }] })) })); tracer('devis', 'Devis refusé', c.numero); fermer(); toast('Devis marqué refusé'); }
         else if (act === 'convertir') {
           if (!await confirmer('Transformer ce devis en commande ? Il recevra un numéro de commande et partira en production.', 'Transformer')) return;
           const n = await prochainNumero('commande');
-          ecrire(db.collection('commandes').doc(id).update({ type: 'commande', devisNumero: c.numero, numero: n, statut: 'reçue', paye: num(c.paye), updatedAt: now(), historique: FV.arrayUnion({ statut: 'reçue', le: new Date().toISOString(), par: S.profil.nom }) }));
+          ecrire(db.collection('commandes').doc(id).update({ type: 'commande', devisNumero: c.numero, numero: n, statut: 'reçue', paye: num(c.paye), updatedAt: now(), historique: FV.arrayUnion(H('devis', 'Accepté → commande ' + n, { statut: 'reçue', details: [{ champ: 'Numéro', avant: c.numero, apres: n }] })) }));
+          tracer('devis', 'Devis accepté et transformé', c.numero, [{ champ: 'Numéro', avant: c.numero, apres: n }]);
           fermer(); toast('Commande ' + n + ' créée'); setTimeout(() => detailCommande(id), 300);
         } else if (act === 'annuler') {
-          if (await confirmer('Annuler la commande ' + c.numero + ' ? Elle restera visible dans le filtre « Annulées ».', 'Annuler la commande', true)) { ecrire(db.collection('commandes').doc(id).update({ statut: 'annulée', updatedAt: now() })); fermer(); toast('Commande annulée'); }
+          fermer(); demanderMotif('Annuler la commande ' + c.numero + ' (elle restera visible dans « Annulées »)', 'Ex. : le client a renoncé…', motif => { ecrire(db.collection('commandes').doc(id).update({ statut: 'annulée', updatedAt: now(), historique: FV.arrayUnion(H('commandes', 'Commande annulée', { statut: 'annulée', details: [{ champ: 'Statut', avant: c.statut || '', apres: 'annulée' }], motif })) })); tracer('commandes', 'Annulation de la commande', c.numero, [{ champ: 'Statut', avant: c.statut || '', apres: 'annulée' }], motif); toast('Commande annulée'); });
         } else if (act === 'supprimer') {
           supprimer({ libelle: (devis ? 'le devis ' : 'la commande ') + c.numero + (pays.length ? ' et ses ' + pays.length + ' paiement(s)' : ''), items: [{ col: 'commandes', id }].concat(pays.map(p => ({ col: 'paiements', id: p.id }))) }, fermer);
         }
@@ -1073,7 +1114,7 @@ function formPaiement(c, partage) {
         const p = { commandeId: c.id, numero: c.numero, clientNom: c.clientNom, montant: m, mode: st.mode, note, reference: ref, preuve, verifie: besoin ? true : null, date: TS.now(), par: S.profil.nom, createdAt: now() };
         b.set(pref, p); b.update(db.collection('commandes').doc(c.id), { paye: FV.increment(m), updatedAt: now() });
         ecrire(b.commit()); fermer(); toast('Paiement de ' + fcfa(m) + ' enregistré');
-        if (preuve) journaliser('paiement', 'Paiement ' + fcfa(m) + ' ' + st.mode + ' sur ' + c.numero + ' avec preuve' + (ref ? ' · réf. ' + ref : '') + ' · vérifié par ' + S.profil.nom);
+        tracer('encaissements', 'Paiement' + (preuve ? ' avec preuve vérifiée' : ''), c.numero, [{ champ: 'Payé', avant: fcfa(num(c.paye)), apres: fcfa(num(c.paye) + m) }, { champ: 'Mode', avant: '', apres: st.mode + (ref ? ' · réf. ' + ref : '') }]);
         if (await confirmer('Imprimer le reçu de paiement ?', 'Imprimer le reçu')) imprimer('recu', Object.assign({}, c, { paye: num(c.paye) + m }), Object.assign({ id: pref.id }, p, { date: new Date() }));
       };
     }
@@ -1087,12 +1128,12 @@ async function confirmerAttente(c, w) {
   b.set(pref, { commandeId: c.id, numero: c.numero, clientNom: c.clientNom, montant: num(w.montant), mode: w.mode, note: w.note || 'Paiement', reference: w.reference || '', preuve: w.preuve || null, verifie: true, saisiPar: w.par || '', date: TS.now(), par: S.profil.nom, createdAt: now() });
   b.update(db.collection('commandes').doc(c.id), { paye: FV.increment(num(w.montant)), preuvesAttente: (c.preuvesAttente || []).filter(x => x.id !== w.id), updatedAt: now() });
   ecrire(b.commit()); toast('Paiement confirmé et compté dans la caisse');
-  journaliser('paiement', 'Paiement ' + fcfa(w.montant) + ' ' + w.mode + ' sur ' + c.numero + ' confirmé par ' + S.profil.nom + (w.reference ? ' · réf. ' + w.reference : ''));
+  tracer('encaissements', 'Paiement en attente confirmé', c.numero, [{ champ: 'Payé', avant: fcfa(num(c.paye)), apres: fcfa(num(c.paye) + num(w.montant)) }, { champ: 'Mode', avant: '', apres: w.mode + (w.reference ? ' · réf. ' + w.reference : '') + ' (saisi par ' + (w.par || '') + ')' }]);
 }
 function rejeterAttente(c, w) {
   demanderMotif('Rejeter le paiement de ' + fcfa(w.montant) + ' sur ' + c.numero, 'Ex. : argent jamais arrivé, capture douteuse…', motif => {
     ecrire(db.collection('commandes').doc(c.id).update({ preuvesAttente: (c.preuvesAttente || []).filter(x => x.id !== w.id), preuvesRejetees: FV.arrayUnion(Object.assign({}, w, { rejetMotif: motif, rejetPar: S.profil.nom, rejetLe: new Date().toISOString() })), updatedAt: now() }));
-    toast('Paiement rejeté'); journaliser('paiement', 'Paiement ' + fcfa(w.montant) + ' sur ' + c.numero + ' rejeté par ' + S.profil.nom + ' · ' + motif);
+    toast('Paiement rejeté'); tracer('encaissements', 'Paiement rejeté', c.numero, [{ champ: w.mode, avant: fcfa(w.montant), apres: 'rejeté' }], motif);
   });
 }
 function demanderMotif(titre, aide, suite) {
@@ -1107,7 +1148,7 @@ function annulerPaiement(c, p) {
     b.update(db.collection('paiements').doc(p.id), { annule: true, annuleMotif: motif, annulePar: S.profil.nom, annuleLe: new Date().toISOString() });
     b.update(db.collection('commandes').doc(c.id), { paye: FV.increment(-m), updatedAt: now() });
     ecrire(b.commit()); toast('Paiement annulé (écriture inverse enregistrée)');
-    journaliser('paiement', 'Annulation du paiement de ' + fcfa(m) + ' sur ' + c.numero + ' par ' + S.profil.nom + ' · ' + motif);
+    tracer('encaissements', 'Annulation d\'un paiement', c.numero, [{ champ: 'Paiement du ' + dcourt(toDate(p.date)), avant: fcfa(m) + ' ' + p.mode, apres: 'annulé' }, { champ: 'Payé', avant: fcfa(num(c.paye)), apres: fcfa(num(c.paye) - m) }], motif);
   });
 }
 /* Choisir la commande à encaisser (les non soldées d'abord ; avec une preuve, celles du même montant en tête) */
@@ -1154,7 +1195,7 @@ PAGES.encaissements = function () {
   else if (ong === 'nonsoldees') corps = nons.map(carteNS).join('') || '<div class="carte">' + vide('ok', 'Tout est encaissé', '') + '</div>';
   else if (ong === 'averifier') corps = att.length ? att.map(({ c, w }) => '<div class="item enc-att"><div class="haut"><div><div class="titre">' + esc(c.clientNom) + ' · ' + fcfa(w.montant) + '</div><div class="muet">' + esc(c.numero) + ' · ' + esc(w.mode) + (w.reference ? ' · réf. ' + esc(w.reference) : '') + ' · saisi par ' + esc(w.par || '') + ' le ' + dhfmt(new Date(w.le)) + '</div>' + (w.preuve && w.preuve.id ? '<a href="' + lienDoc(w.preuve) + '" target="_blank" rel="noopener">Voir la capture</a>' : w.preuve && w.preuve.texte ? '<div class="muet enc-sms">« ' + esc(w.preuve.texte.slice(0, 160)) + ' »</div>' : '') + '</div>' + badge('à vérifier', 'b-orange') + '</div><div class="actions"><button class="btn btn-clair btn-petit" data-act="enc-rejeter" data-id="' + c.id + '" data-w="' + esc(w.id) + '">Rejeter</button><button class="btn btn-vert btn-petit" data-act="enc-confirmer" data-id="' + c.id + '" data-w="' + esc(w.id) + '">' + I('ok') + 'L\'argent est arrivé</button></div></div>').join('') : '<div class="carte">' + vide('ok', 'Rien à vérifier', 'Les paiements par capture ou SMS non encore vérifiés apparaissent ici.') + '</div>';
   else { const q = norm(S.f.encQ), l = S.data.paiements.filter(p => !q || norm([p.numero, p.clientNom, p.mode, p.reference].join(' ')).indexOf(q) >= 0).sort((a, b) => (toDate(b.date) || 0) - (toDate(a.date) || 0)).slice(0, 200); corps = '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-enc" type="search" placeholder="Client, n°, mode, référence…" value="' + esc(S.f.encQ || '') + '" aria-label="Rechercher un paiement"></label></div>' + (l.length ? '<div class="carte carte-pad">' + l.map(ligneP).join('') + '</div>' : '<div class="carte">' + vide('argent', 'Aucun paiement', '') + '</div>'); }
-  return entete('Encaissements', fcfa(totJ) + ' encaissés aujourd\'hui · ' + fcfa(totNS) + ' restent à encaisser', btn('Nouvel encaissement', 'enc-nouveau', 'btn-orange', 'plus')) +
+  return entete('Encaissements', fcfa(totJ) + ' encaissés aujourd\'hui · ' + fcfa(totNS) + ' restent à encaisser', btn('Historique', 'hx-module', 'btn-clair', 'horloge', ' data-m="encaissements"') + btn('Nouvel encaissement', 'enc-nouveau', 'btn-orange', 'plus')) +
     '<div class="puces onglets ong-n" style="margin-bottom:14px">' + ONGLETS_ENC.map(([k, lib]) => '<button class="puce' + (ong === k ? ' actif' : '') + '" data-act="enc-onglet" data-k="' + k + '">' + lib + (n[k] ? '<em>' + n[k] + '</em>' : '') + '</button>').join('') + '</div><div class="enc-z">' + corps + '</div>';
 };
 POST.encaissements = c => { const q = $('#q-enc', c); if (q) { let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.f.encQ = q.value; page(); const x = $('#q-enc'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 250); }; } traiterPartage(); };
@@ -1668,7 +1709,8 @@ const detailCout = r => '<table class="det"><tbody>' + r.det.map(x => '<tr><td>'
 /* ============ Statuts, stock automatique ============ */
 function changerStatut(c, s, extra) {
   const b = db.batch();
-  const maj = Object.assign({ statut: s, updatedAt: now(), historique: FV.arrayUnion({ statut: s, le: new Date().toISOString(), par: S.profil.nom }) }, extra || {});
+  const maj = Object.assign({ statut: s, updatedAt: now(), historique: FV.arrayUnion(H('commandes', 'Statut : ' + s, { statut: s, details: [{ champ: 'Statut', avant: c.statut || '', apres: s }] })) }, extra || {});
+  tracer('commandes', 'Changement de statut', c.numero, [{ champ: 'Statut', avant: c.statut || '', apres: s }]);
   if (!c.stockDeduit && ETAPES.indexOf(s) >= ETAPES.indexOf('impression')) {
     const tot = {};
     (c.lignes || []).forEach(l => Object.keys(l.conso || {}).forEach(id => { tot[id] = (tot[id] || 0) + num(l.conso[id]); }));
@@ -1692,7 +1734,8 @@ const avancementL = c => { const L = (c.lignes || []).filter(l => !LIGNE_HORS(l)
 function majStatutLigne(c, i, st) {
   const lignes = (c.lignes || []).map((l, j) => j === i ? Object.assign({}, l, { statut: st, statutLe: new Date().toISOString(), statutPar: S.profil.nom }) : l);
   const L = lignes.filter(l => !LIGNE_HORS(l)), rang = L.length ? Math.min(...L.map(l => RANG_L[statutL(l)] || 0)) : 0, cur = ETAPES.indexOf(c.statut);
-  ecrire(db.collection('commandes').doc(c.id).update({ lignes, updatedAt: now(), historique: FV.arrayUnion({ statut: (lignes[i].designation || 'prestation') + ' : ' + st, le: new Date().toISOString(), par: S.profil.nom }) }));
+  ecrire(db.collection('commandes').doc(c.id).update({ lignes, updatedAt: now(), historique: FV.arrayUnion(H('commandes', (lignes[i].designation || 'prestation') + ' : ' + st, { details: [{ champ: lignes[i].designation || 'Prestation', avant: statutL(c.lignes[i] || {}), apres: st }] })) }));
+  tracer('commandes', 'Statut d\'une prestation', c.numero, [{ champ: lignes[i].designation || 'Prestation', avant: statutL(c.lignes[i] || {}), apres: st }]);
   const c2 = Object.assign({}, c, { lignes });
   if (rang > cur && rang <= ETAPES.indexOf('prête') && c.accordPlancher !== 'attente' && c.accordPlancher !== 'refuse') setTimeout(() => passerEtape(c2, ETAPES[rang]), 120);
   else toast((lignes[i].designation || 'Prestation') + ' : ' + st);
@@ -2049,7 +2092,8 @@ async function cptEnregistrer(type) {
   const valJ = devis ? (num(k.validite) || num(tarif().validiteDevis) || 15) : 0;
   b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
     validiteJours: valJ, dateValidite: devis ? isoJour(new Date(Date.now() + valJ * 864e5)) : '', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
-    historique: [{ statut: devis ? 'en attente' : 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+    historique: [H(devis ? 'devis' : 'commandes', devis ? 'Devis créé' : 'Commande créée', { statut: devis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] })], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+  tracer(devis ? 'devis' : 'commandes', devis ? 'Création du devis' : 'Création de la commande', numero, [{ champ: 'Client', avant: '', apres: nom }, { champ: 'Montant', avant: '', apres: fcfa(total) }].concat(acompte ? [{ champ: 'Acompte', avant: '', apres: fcfa(acompte) + ' ' + k.mode }] : []));
   if (demandeAccord) envoyerDemande('plancher', 'Prix sous le plancher : ' + numero + ' · ' + nom + ' · ' + fcfa(total), { commandeId: ref.id, numero, total }, b);
   if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
   ecrire(b.commit()); S.cpt = null; cptOublier(); page();
@@ -2132,7 +2176,7 @@ PAGES.livraisons = function () {
   if (ong === 'bons') corps = bons.length ? '<div class="carte carte-pad">' + bons.slice(0, 60).map(({ c, x }) => '<div class="ligne-liste"><div data-act="voir-commande" data-id="' + c.id + '"><b>' + esc(x.bl || 'Bon') + '</b> <span class="muet">· ' + esc(c.clientNom) + ' · ' + esc(c.numero) + '</span><div class="muet">' + dhfmt(new Date(x.le)) + ' · reçu par ' + esc(x.recuPar || '') + (x.partielle ? ' · partielle' : '') + (x.signature ? ' · signé' : '') + '</div></div><button class="btn-icone" data-act="liv-bon" data-id="' + c.id + '" data-bl="' + esc(x.bl || '') + '" aria-label="Réimprimer le bon">' + I('imprimer') + '</button></div>').join('') + '</div>' : '<div class="carte">' + vide('livraison', 'Aucun bon de livraison', 'Chaque remise crée un bon numéroté.') + '</div>';
   else corps = listes[ong].length ? '<div class="grille g3">' + listes[ong].map(carte).join('') + '</div>' : '<div class="carte">' + vide('ok', ong === 'retard' ? 'Aucun retard' : 'Rien ici', ong === 'remettre' ? 'Les commandes prêtes ou en partie livrées apparaissent ici.' : '') + '</div>';
   const n = { remettre: listes.remettre.length, retard: listes.retard.length, partielles: listes.partielles.length, livrees: 0, bons: 0 };
-  return entete('Livraisons', listes.remettre.length + ' à remettre' + (listes.retard.length ? ' · ' + listes.retard.length + ' en retard' : '')) +
+  return entete('Livraisons', listes.remettre.length + ' à remettre' + (listes.retard.length ? ' · ' + listes.retard.length + ' en retard' : ''), btn('Historique', 'hx-module', 'btn-clair', 'horloge', ' data-m="livraisons"')) +
     '<div class="puces onglets ong-n" style="margin-bottom:14px">' + ONGLETS_LIV.map(([k, lib]) => '<button class="puce' + (ong === k ? ' actif' : '') + '" data-act="liv-onglet" data-k="' + k + '">' + lib + (n[k] ? '<em>' + n[k] + '</em>' : '') + '</button>').join('') + '</div>' + corps;
 };
 function formLivraison(c) {
@@ -2177,6 +2221,7 @@ function formLivraison(c) {
         const ev = { bl: blNum, le, par: S.profil.nom, recuPar, tel: v(f, 'tel'), qualite: v(f, 'qualite'), mode: v(f, 'mode'), adresse: v(f, 'mode') === 'Retrait à la boutique' ? '' : v(f, 'adresse'), commentaire: v(f, 'commentaire'), partielle: !complet, lignes: q.map(x => ({ i: x.i, designation: (c.lignes[x.i] || {}).designation || '', qte: x.q })), signature };
         if (complet) changerStatut(c, 'livrée', { lignes, livraisons: FV.arrayUnion(ev), livraison: { le, par: S.profil.nom, recuPar, bl: blNum } });
         else ecrire(db.collection('commandes').doc(c.id).update({ lignes, livraisons: FV.arrayUnion(ev), updatedAt: now(), historique: FV.arrayUnion({ statut: 'remise partielle ' + blNum, le, par: S.profil.nom }) }));
+        tracer('livraisons', complet ? 'Remise complète ' + blNum : 'Remise partielle ' + blNum, c.numero, q.map(x => ({ champ: (c.lignes[x.i] || {}).designation || '', avant: fq(num((c.lignes[x.i] || {}).livre)) + ' remis', apres: fq(num((c.lignes[x.i] || {}).livre) + x.q) + ' remis' })).concat([{ champ: 'Reçu par', avant: '', apres: recuPar + (signature ? ' (signé)' : '') }]));
         fermer(); toast(complet ? 'Commande remise au client · ' + blNum : 'Remise partielle enregistrée · ' + blNum);
         if (f.querySelector('[name=bon]').checked) imprimerLivraison(Object.assign({}, c, { lignes }), ev);
       };
@@ -2585,7 +2630,14 @@ function journaliser(type, texte, extra) {
   if (!S.user || !S.profil) return Promise.resolve();
   return db.collection('journal').add(Object.assign({ type, texte, uid: S.user.uid, par: S.profil.nom || '', role: role(), appareil: appareilId(), createdAt: now() }, extra || {})).catch(e => console.warn('journal', e));
 }
-const TYPES_J = { paiement: ['Paiement', 'b-orange'], connexion: ['Connexion', 'b-gris'], prix: ['Prix', 'b-orange'], facture: ['Facture', 'b-bleu'], avoir: ['Avoir', 'b-bleu'], suppression: ['Suppression', 'b-rouge'], restauration: ['Restauration', 'b-vert'], droits: ['Droits', 'b-violet'], demande: ['Demande', 'b-orange'], securite: ['Sécurité', 'b-noir'] };
+/* Traçabilité : une entrée dans le dossier (visible de l'équipe) + une ligne au journal du PDG (que personne ne peut modifier ni effacer) */
+const H = (module, action, o) => Object.assign({ module, action, statut: action, le: new Date().toISOString(), par: S.profil ? S.profil.nom : '' }, o || {});
+function tracer(module, action, ref, details, motif) {
+  const d = (details || []).filter(x => String(x.avant) !== String(x.apres));
+  journaliser('dossier', libModule(module) + ' · ' + action + (ref ? ' · ' + ref : '') + (d.length ? ' · ' + d.map(x => x.champ + ' : ' + (x.avant === '' ? '—' : x.avant) + ' → ' + (x.apres === '' ? '—' : x.apres)).join(' ; ') : '') + (motif ? ' · motif : ' + motif : ''), { module, action, ref: ref || '', details: d, motif: motif || '' });
+}
+const libModule = m => ({ devis: 'Devis', commandes: 'Commandes', encaissements: 'Encaissements', livraisons: 'Livraisons' })[m] || m;
+const TYPES_J = { dossier: ['Dossier', 'b-bleu'], paiement: ['Paiement', 'b-orange'], connexion: ['Connexion', 'b-gris'], prix: ['Prix', 'b-orange'], facture: ['Facture', 'b-bleu'], avoir: ['Avoir', 'b-bleu'], suppression: ['Suppression', 'b-rouge'], restauration: ['Restauration', 'b-vert'], droits: ['Droits', 'b-violet'], demande: ['Demande', 'b-orange'], securite: ['Sécurité', 'b-noir'] };
 
 /* ----- Connexion : contrôle de révocation, journal, appareils du PDG ----- */
 const tSec = () => Math.floor(Date.now() / 1000);
@@ -5323,6 +5375,7 @@ const ACT = {
   'prod-moi': d => { S.f.prodMoi = d.k; page(); },
   'kb-move': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return;
     if (c.accordPlancher === 'attente' || c.accordPlancher === 'refuse') return toast(c.accordPlancher === 'attente' ? 'En attente de l\'accord du PDG ou de l\'administrateur (prix sous le plancher).' : 'Prix refusé : l\'administrateur doit corriger la commande.', true); if (d.s === 'livrée' && peut('livraisons')) formLivraison(c); else passerEtape(c, d.s); },
+  'hx-module': d => historiqueModule(d.m),
   'liv-onglet': d => { S.f.livOng = d.k; page(); },
   'liv-bon': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return; const ev = (c.livraisons || []).find(x => x.bl === d.bl); imprimerLivraison(c, ev); },
   livrer: d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) formLivraison(c); },

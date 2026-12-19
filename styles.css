@@ -1643,3 +1643,15 @@ img.acc-ph{object-position:50% 0}
 .dic-p select{width:100%;min-height:38px}
 .dic-p small{color:var(--gris);font-size:11.5px}
 @media (max-width:560px){.cpt-assist button{font-size:10.5px;padding:9px 2px}.cpt-assist button svg{width:18px;height:18px}}
+/* ===== v38 : historique ===== */
+.hi-l{display:flex;flex-direction:column}
+.hi{padding:10px 0;border-bottom:1px solid var(--bord)}
+.hi:last-child{border-bottom:0}
+.hi-h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.hi-d{margin-top:5px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.hi-d span{color:var(--gris);margin-right:6px}
+.hi-d s{color:var(--rouge);opacity:.8}
+.hi-m{margin-top:4px;font-size:12.5px;background:var(--orange-pale);border-radius:8px;padding:4px 8px;display:inline-block}
+.hi-l .hi-l{max-height:none}
+#hi-l{max-height:60vh;overflow-y:auto}
+.hi-dos{margin:4px 0 14px}
