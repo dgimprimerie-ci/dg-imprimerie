@@ -97,6 +97,7 @@ const P = {
   modifier: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   supprimer: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   ok: '<path d="M20 6 9 17l-5-5"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4v-3"/>',
   argent: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
   alerte: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
   plusmenu: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -152,7 +153,7 @@ function marqueSVG() {
 const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'projets', 'stagiaires', 'formations', 'missions', 'partenaires', 'chantier', 'tresorerie', 'budgets', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [], tresorerie: [], budgets: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], pointages: [], lectures: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [], tresorerie: [], budgets: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
@@ -184,6 +185,7 @@ const NAV = [
   { id: 'finances', lib: 'Finances du groupe', ic: 'banque', g: 'Direction', roles: ['admin'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'messages', lib: 'Messages et accueil', ic: 'mega', g: 'Réglages', roles: ['admin'] },
+  { id: 'pointage', lib: 'Pointage et cartes', ic: 'horloge', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
   { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] }
 ];
@@ -334,7 +336,8 @@ auth.onAuthStateChanged(async u => {
   if (S.enSetup) return;
   S.unsub.forEach(f => f()); S.unsub = [];
   if (!u) {
-    S.user = null; S.profil = null;
+    S.user = null; S.profil = null; S.pointage = {}; S.vitPub = null; ['pointages', 'lectures'].forEach(k => { S.data[k] = []; });
+    const pr = document.getElementById('print-root'); if (pr) pr.innerHTML = ''; /* rien du compte précédent ne reste dans la page */
     let setupFait = true;
     try { const d = await db.collection('meta').doc('setup').get(); setupFait = d.exists; } catch (e) { setupFait = true; }
     ecranConnexion(setupFait ? 'login' : 'setup');
@@ -389,11 +392,18 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
+  S.pointageCharge = false;
+  S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
   S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
+  if (!estAssocie()) {
+    const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() - 1);
+    suivre(estAdmin() ? db.collection('pointages').where('jour', '>=', isoJour(d0)) : db.collection('pointages').where('uid', '==', S.user.uid), 'pointages');
+    if (estAdmin()) suivre(db.collection('lectures'), 'lectures');
+  }
   if (estAdmin()) suivre(db.collection('demandes').orderBy('createdAt', 'desc').limit(200), 'demandes');
   else if (!estAssocie()) suivre(db.collection('demandes').where('parUid', '==', S.user.uid), 'demandes');
   if (estPDG()) {
@@ -419,7 +429,7 @@ const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); re
 document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
 
 /* ============ Coque & navigation ============ */
-const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', vitrine: '#3DD6C4', equipe: '#FFC078', parametres: '#CED4DA' };
+const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', vitrine: '#3DD6C4', equipe: '#FFC078', pointage: '#7AD7F0', parametres: '#CED4DA' };
 const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
 function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
@@ -1225,7 +1235,7 @@ function cptRendrePanier() {
   const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; };
   $$('[data-mt]', el).forEach(x => x.oninput = () => { const l = k.lignes[+x.dataset.mt]; l.montant = num(x.value); l.pu = Math.round(l.montant / Math.max(1, num(l.qte)) * 100) / 100; l.prixManuel = true; bind('#cpt-remise', 'remise', true); $('#cpt-remise', el).dispatchEvent(new Event('input')); });
 }
-POST.tableau = () => { setTimeout(alerteMessages, 400); };
+POST.tableau = () => { setTimeout(alerteMessages, 400); if (acc().fil) setTimeout(marquerLus, 1500); };
 POST.comptoir = c => {
   cptRendreClient(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
   const nom = $('#cpt-nom', c), tel = $('#cpt-tel', c), q = $('#cpt-q', c);
@@ -3451,6 +3461,7 @@ const AIDE = [
 
 /* Aide de chaque page (bouton « ? » à côté du titre) */
 const AIDE_PAGES = {
+  pointage: ['Pointage et cartes professionnelles', '<p>Chaque employé a une carte professionnelle avec un QR code. À l\'arrivée et au départ, le responsable appuie sur « Scanner une carte » et présente la carte devant la caméra du téléphone ou du PC : l\'heure est enregistrée toute seule.</p><p>Sans caméra, tapez le matricule inscrit sur la carte. En cas d\'oubli, appuyez sur la ligne de l\'employé pour saisir l\'heure à la main.</p><p>La journée de travail se termine à 5 h du matin : un départ à 3 h compte pour la veille. Le retard se calcule à partir de l\'heure d\'arrivée prévue, après la tolérance.</p><p>Chaque employé voit sa propre carte et ses propres présences, jamais celles des autres.</p>'],
   vitrine: ['La vitrine en ligne', '<p>C\'est la page publique de l\'imprimerie : n\'importe qui peut l\'ouvrir avec le lien ou le QR code, sans mot de passe.</p><p>Elle montre vos travaux (la bibliothèque des réalisations), vos services avec les prix que vous choisissez d\'afficher, vos livres en diffusion et un bouton « Commander » qui ouvre WhatsApp sur le numéro de l\'imprimerie.</p><p>Elle se met à jour toute seule quand un responsable ajoute un travail ou change un prix. Vos coûts, vos marges et les noms des clients qui n\'ont pas donné leur accord ne sont jamais publiés.</p>'],
   tableau: ['L\'accueil', '<p>Le résumé de la journée : argent encaissé, travaux en cours, ce qui reste à payer, alertes de stock et demandes en attente.</p><p>Les cadres oranges ou rouges signalent ce qui demande votre attention.</p>'],
   comptoir: ['Le comptoir', '<p>C\'est ici qu\'on reçoit le client, en trois temps :</p><ol><li><b>Client</b> : cherchez-le ou créez-le (le nom et le téléphone suffisent).</li><li><b>Service</b> : choisissez le travail, la quantité, le papier, la couleur, les finitions. Le prix se calcule tout seul.</li><li><b>Panier</b> : ajoutez, indiquez l\'acompte et la date promise, puis validez.</li></ol><p>La commande part directement à l\'atelier et le reçu peut être imprimé ou envoyé par WhatsApp.</p>'],
@@ -3593,7 +3604,7 @@ PAGES.messages = function () {
     '<div class="ligne-champs">' + champ('Pour qui ?', select('cible', Object.keys(CIBLES_MSG).map(k => ({ v: k, l: CIBLES_MSG[k] })), 'tous')) + champ('Défile jusqu\'au', input('fin', dans7, 'type="date" min="' + auj + '"')) + '</div>' +
     '<label class="check"><input type="checkbox" name="important"> Message important : l\'afficher aussi en fenêtre à l\'ouverture</label>' +
     '<div class="actions" style="margin-top:12px"><button type="submit" class="btn btn-orange">' + I('ok') + 'Publier dans le bandeau</button></div></form></div>' +
-    '<div class="carte carte-pad"><h2>Messages publiés</h2>' + (M.length ? M.map(m => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + esc(m.t) + '</div><div class="muet">' + esc(CIBLES_MSG[m.cible] || CIBLES_MSG.tous) + ' · ' + (m.fin && m.fin < auj ? 'terminé le ' : 'jusqu\'au ') + esc((m.fin || '').split('-').reverse().join('/')) + (m.important ? ' · important' : '') + '</div></div><div style="display:flex;gap:6px;align-items:center">' + (m.fin && m.fin < auj ? badge('Terminé', 'b-gris') : badge('En cours', 'b-vert')) + '<button class="btn-icone" data-act="msg-suppr" data-id="' + esc(m.id) + '" aria-label="Retirer ce message">' + I('x') + '</button></div></div>').join('') : '<p class="muet" style="margin:0">Aucun message pour l\'instant. Le bandeau affiche vos messages d\'accueil.</p>') + '</div></div>' +
+    '<div class="carte carte-pad"><h2>Messages publiés</h2>' + (M.length ? M.map(m => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + esc(m.t) + '</div><div class="muet">' + esc(CIBLES_MSG[m.cible] || CIBLES_MSG.tous) + ' · ' + (m.fin && m.fin < auj ? 'terminé le ' : 'jusqu\'au ') + esc((m.fin || '').split('-').reverse().join('/')) + (m.important ? ' · important' : '') + '</div>' + lecteursHtml(m) + '</div><div style="display:flex;gap:6px;align-items:center">' + (m.fin && m.fin < auj ? badge('Terminé', 'b-gris') : badge('En cours', 'b-vert')) + '<button class="btn-icone" data-act="msg-suppr" data-id="' + esc(m.id) + '" aria-label="Retirer ce message">' + I('x') + '</button></div></div>').join('') : '<p class="muet" style="margin:0">Aucun message pour l\'instant. Le bandeau affiche vos messages d\'accueil.</p>') + '</div></div>' +
     '<div class="carte carte-pad"><h2>Réglages de l\'accueil</h2><form id="f-acc">' +
     '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> Les chiffres du jour</label><label class="check"><input type="checkbox" name="mur"' + (A.mur !== false ? ' checked' : '') + '> Le mur des travaux (images qui défilent)</label>' +
     champ('Vitesse du bandeau', select('vitesse', [{ v: 'lente', l: 'Lente' }, { v: 'normale', l: 'Normale' }, { v: 'rapide', l: 'Rapide' }], A.vitesse)) +
@@ -3638,10 +3649,10 @@ function compresserImage(file) {
       const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .82)); };
     im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('Image illisible')); }; im.src = u; });
 }
-async function envoyerImageDrive(file, nom) {
+async function envoyerImageDrive(file, nom, action) {
   const url = lienSur(acc().relaisUrl); if (!url) throw new Error('La banque d\'images Google Drive n\'est pas encore reliée.');
   const data = await compresserImage(file), jeton = S.user.getIdToken ? await S.user.getIdToken() : '';
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'image', jeton, nom: String(nom || 'realisation').slice(0, 80), data }) });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action || 'image', jeton, nom: String(nom || 'realisation').slice(0, 80), data }) });
   const j = await r.json(); if (!j || !j.ok || !j.id) throw new Error((j && j.erreur) || 'Envoi refusé'); return j.id;
 }
 const sauverReals = (items, msg) => { S.realisations = { items }; return ecrire(db.collection('parametres').doc('realisations').set({ items }, { merge: false }), msg); };
@@ -3675,13 +3686,13 @@ function formReal(x) {
   });
 }
 PAGES.realisations = function () {
-  const L = reals(), f = S.f.realF || '', fams = FAMILLES_REAL.filter(x => L.some(y => y.famille === x)), V = L.filter(x => !f || x.famille === f), a = estAdmin();
-  return entete('Réalisations', L.length + ' travail(aux) dans la bibliothèque · images rangées dans le Google Drive de l\'entreprise', a ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') +
+  const L = reals(), f = S.f.realF || '', fams = FAMILLES_REAL.filter(x => L.some(y => y.famille === x)), V = L.filter(x => !f || x.famille === f), a = estAdmin(), aj = a || role() === 'caissier';
+  return entete('Réalisations', L.length + ' travail(aux) dans la bibliothèque · images rangées dans le Google Drive de l\'entreprise', aj ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') +
     (a && !lienSur(acc().relaisUrl) ? '<div class="info">La banque d\'images Google Drive n\'est pas encore reliée. En attendant, vous pouvez ajouter un travail en collant le lien d\'une image de votre Drive (partagée « toute personne disposant du lien »).</div>' : '') +
     (fams.length > 1 ? '<div class="puces" style="margin-bottom:14px">' + [''].concat(fams).map(x => '<button class="puce' + (f === x ? ' actif' : '') + '" data-act="real-f" data-k="' + esc(x) + '">' + esc(x || 'Tous') + '</button>').join('') + '</div>' : '') +
     (V.length ? '<div class="rl-g">' + V.map(x => '<div class="rl-c">' + tuileReal(x, 600) + '<div class="rl-a"><button class="btn btn-clair btn-petit" data-act="real-copier" data-id="' + esc(x.id) + '">Copier le lien</button><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((x.titre || 'Notre travail') + ' · DG Imprimerie\n' + lienPublic(x)) + '">WhatsApp</a>' +
-      (a ? '<button class="btn-icone" data-act="real-modifier" data-id="' + esc(x.id) + '" aria-label="Modifier">' + I('crayon') + '</button><button class="btn-icone" data-act="real-suppr" data-id="' + esc(x.id) + '" aria-label="Retirer">' + I('x') + '</button>' : '') + '</div>' + (x.mur === false ? '<span class="rl-off">hors du mur</span>' : '') + '</div>').join('') + '</div>'
-      : '<div class="carte">' + vide('catalogue', 'Aucune réalisation pour l\'instant', 'À chaque travail terminé, ajoutez-en une photo : elle défilera sur le mur de l\'accueil et vous pourrez envoyer son lien à vos clients.', a ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') + '</div>');
+      (aj ? '<button class="btn-icone" data-act="real-modifier" data-id="' + esc(x.id) + '" aria-label="Modifier">' + I('crayon') + '</button>' : '') + (a ? '<button class="btn-icone" data-act="real-suppr" data-id="' + esc(x.id) + '" aria-label="Retirer">' + I('x') + '</button>' : '') + '</div>' + (x.mur === false ? '<span class="rl-off">hors du mur</span>' : '') + '</div>').join('') + '</div>'
+      : '<div class="carte">' + vide('catalogue', 'Aucune réalisation pour l\'instant', 'À chaque travail terminé, ajoutez-en une photo : elle défilera sur le mur de l\'accueil et vous pourrez envoyer son lien à vos clients.', aj ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') + '</div>');
 };
 
 /* ============ Vitrine en ligne : page publique (vitrine.html) alimentée par le document vitrine/public ============ */
@@ -3759,6 +3770,201 @@ POST.vitrine = c => {
     await sauverVitrine({ on: ck('on'), livres: ck('livres'), accroche: v(f, 'accroche'), sous: v(f, 'sous'), horaires: v(f, 'horaires') }); journaliser('vitrine', ck('on') ? 'Textes de la vitrine modifiés' : 'Vitrine fermée au public');
     if (!await publierVitrine(false)) toast('Réglages enregistrés'); else toast('Vitrine mise à jour'); page(); };
 };
+
+/* ============ Pointage du personnel et cartes professionnelles ============ */
+/* La journée de travail se termine à 5 h du matin : un départ à 3 h compte pour la veille */
+const jourTravail = d => isoJour(new Date((d || new Date()).getTime() - 5 * 36e5));
+const ptg = () => Object.assign({ libre: false, debut: '08:00', tolerance: 10, fiches: {} }, S.pointage || {});
+const ficheDe = uid => Object.assign({ mat: '', poste: '', tel: '', photo: '', debut: '' }, (ptg().fiches || {})[uid] || {});
+const personnel = () => (estAdmin() ? S.data.users.filter(u => u.actif) : [Object.assign({ id: S.user.uid }, S.profil)]).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
+const hm = d => d ? String(d.getHours()).padStart(2, '0') + ' h ' + String(d.getMinutes()).padStart(2, '0') : '—';
+const minutesHM = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : 480; };
+const prevuDe = uid => minutesHM(ficheDe(uid).debut || ptg().debut);
+/* Minutes écoulées depuis le début (minuit) de la journée de travail */
+const minutesDepuis = (jour, d) => Math.round((d.getTime() - new Date(jour + 'T00:00').getTime()) / 60000);
+const retardDe = p => { const a = toDate(p.arrivee); if (!a) return 0; const r = minutesDepuis(p.jour, a) - prevuDe(p.uid) - num(ptg().tolerance); return r > 0 ? r + num(ptg().tolerance) : 0; };
+const heuresDe = p => { const a = toDate(p.arrivee), d = toDate(p.depart); return a && d && d > a ? (d - a) / 36e5 : 0; };
+const hfmtD = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
+const retTxt = r => r >= 60 ? hfmtD(r / 60) : r + ' min';
+const pointageDe = (uid, jour) => S.data.pointages.find(p => p.id === uid + '_' + jour);
+const sauverPointage = d => { S.pointage = Object.assign({}, S.pointage, d); return ecrire(db.collection('parametres').doc('pointage').set(d, { merge: true })); };
+const validiteCarte = () => 'déc. ' + (new Date().getFullYear() + 1);
+const qrCarte = mat => 'DGI|' + mat;
+function etatJour(u, p, jour) {
+  if (p) { const r = retardDe(p); if (toDate(p.depart)) return badge(r ? 'Parti · ret. ' + retTxt(r) : 'Parti', r ? 'b-orange' : 'b-gris'); return badge(r ? 'Retard ' + retTxt(r) : 'Présent', r ? 'b-orange' : 'b-vert'); }
+  if (jour !== jourTravail()) return badge('Absent', 'b-rouge');
+  return minutesDepuis(jour, new Date()) > prevuDe(u.id) + num(ptg().tolerance) ? badge('Absent', 'b-rouge') : badge('Attendu', 'b-gris');
+}
+/* Enregistre une arrivée, puis un départ. L'heure est celle du serveur : elle ne dépend pas de l'horloge du téléphone. */
+async function pointer(uid, nom, mode) {
+  const j = jourTravail(), id = uid + '_' + j, ex = pointageDe(uid, j), ref = db.collection('pointages').doc(id);
+  if (!ex) { await ref.set({ uid, nom, jour: j, arrivee: now(), depart: null, mode, par: S.profil.nom, createdAt: now() }); return 'arrivee'; }
+  if (!toDate(ex.depart)) { if (Date.now() - toDate(ex.arrivee).getTime() < 30 * 60000) return 'deja'; await ref.update({ depart: now(), modeDepart: mode, parDepart: S.profil.nom }); return 'depart'; }
+  return 'complet';
+}
+const texteResultat = (r, nom) => r === 'arrivee' ? 'Arrivée enregistrée : ' + nom : r === 'depart' ? 'Départ enregistré : ' + nom : r === 'deja' ? nom + ' a déjà pointé son arrivée il y a moins de 30 minutes' : nom + ' a déjà pointé son arrivée et son départ aujourd\'hui';
+function chargerScript(src, cle) { return window[cle] ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('Chargement impossible')); document.head.appendChild(s); }); }
+async function qrImage(texte, taille) { await chargerScript('qrcode.js', 'qrcode'); const cv = document.createElement('canvas'); cv.width = cv.height = taille || 300; dessinerQR(cv, texte); return cv.toDataURL('image/png'); }
+function carteHtml(u, qr) {
+  const f = ficheDe(u.id), ph = f.photo ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.photo) + '&sz=w300' : '';
+  return '<div class="cpro"><div class="cpro-t"><b><i>DG</i> IMPRIMERIE</b><span>ABIDJAN</span></div><div class="cpro-c"><div class="cpro-ph">' + (ph ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(ph) + '">' : '<span>' + esc(initiales(u.nom)) + '</span>') + '</div>' +
+    '<div class="cpro-i"><b>' + esc(u.nom) + '</b><span>' + esc(f.poste || ROLES[u.role] || '') + '</span><span>Matricule ' + esc(f.mat || '—') + '</span>' + (f.tel ? '<span>' + esc(f.tel) + '</span>' : '') + '</div></div>' +
+    '<div class="cpro-b">' + (qr ? '<img class="cpro-qr" alt="QR code de la carte" src="' + qr + '">' : '<div class="cpro-qr"></div>') + '<div><b>Carte professionnelle</b><span>Valable jusqu\'en ' + validiteCarte() + '</span><span>' + esc(ent().nom) + '</span></div></div></div>';
+}
+/* Donne un matricule (DG-001, DG-002…) à chaque employé qui n'en a pas encore */
+function donnerMatricules() {
+  if (!estAdmin() || !S.pointageCharge) return;
+  const F = Object.assign({}, ptg().fiches), sans = S.data.users.filter(u => u.actif && !(F[u.id] || {}).mat); if (!sans.length) return;
+  let n = Object.keys(F).reduce((m, k) => Math.max(m, parseInt(String((F[k] || {}).mat).replace(/\D/g, ''), 10) || 0), 0);
+  sans.sort((a, b) => String(a.nom).localeCompare(String(b.nom))).forEach(u => { n++; F[u.id] = Object.assign({}, F[u.id], { mat: 'DG-' + String(n).padStart(3, '0') }); });
+  sauverPointage({ fiches: F });
+}
+PAGES.pointage = function () {
+  const j = jourTravail(), auj = new Date(), P = personnel(), moisC = j.slice(0, 7), dPrec = new Date(auj.getFullYear(), auj.getMonth() - 1, 15), moisP = isoJour(dPrec).slice(0, 7), mois = S.f.ptgMois === moisP ? moisP : moisC;
+  const nomMois = m => new Date(m + '-15T00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const duMois = S.data.pointages.filter(p => String(p.jour).slice(0, 7) === mois);
+  if (!estAdmin()) {
+    const u = P[0], p = pointageDe(u.id, j), miens = duMois.filter(x => x.uid === u.id).sort((a, b) => String(b.jour).localeCompare(String(a.jour))), libre = ptg().libre === true;
+    return entete('Ma carte et mon pointage', new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) +
+      '<div class="grille g2"><div><div id="ma-carte" data-uid="' + esc(u.id) + '">' + carteHtml(u, '') + '</div>' +
+      (libre ? (p && toDate(p.depart) ? '<div class="info" style="margin-top:12px">Journée terminée : arrivée et départ sont enregistrés.</div>' : '<button class="btn btn-orange ptg-gros" data-act="ptg-moi">' + I('horloge') + (p ? 'Pointer mon départ' : 'Pointer mon arrivée') + '</button>')
+        : '<div class="info" style="margin-top:12px">Pour pointer, présentez votre carte au responsable : il scanne le QR code à votre arrivée et à votre départ.</div>') +
+      '<div class="grille g3" style="margin-top:12px">' + stat('Arrivée', p ? hm(toDate(p.arrivee)) : '—', p && retardDe(p) ? 'retard de ' + retTxt(retardDe(p)) : '', 'horloge', ['#E5F5EC', '#1E8E4E']) + stat('Départ', p && toDate(p.depart) ? hm(toDate(p.depart)) : '—', '', 'horloge', ['#E8F0FC', '#164f96']) + stat('Ce mois', hfmtD(miens.reduce((s, x) => s + heuresDe(x), 0)), miens.length + ' jour(s)', 'rapports', ['#FFF4E0', '#8a4f00']) + '</div></div>' +
+      '<div class="carte carte-pad"><h2>Mes présences · ' + esc(nomMois(mois)) + '</h2>' + (miens.length ? miens.map(x => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + new Date(x.jour + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + '</div><div class="muet">' + hm(toDate(x.arrivee)) + ' → ' + (toDate(x.depart) ? hm(toDate(x.depart)) + ' · ' + hfmtD(heuresDe(x)) : 'départ non pointé') + '</div></div>' + (retardDe(x) ? badge('Retard ' + retTxt(retardDe(x)), 'b-orange') : badge('À l\'heure', 'b-vert')) + '</div>').join('') : '<p class="muet" style="margin:0">Aucune présence enregistrée ce mois-ci.</p>') + '</div></div>';
+  }
+  const Q = P.filter(u => u.role !== 'pdg'), duJour = Q.map(u => ({ u, p: pointageDe(u.id, j) })), presents = duJour.filter(x => x.p).length, retards = duJour.filter(x => x.p && retardDe(x.p)).length;
+  const absents = duJour.filter(x => !x.p && minutesDepuis(j, auj) > prevuDe(x.u.id) + num(ptg().tolerance)).length, G = ptg();
+  return entete('Pointage et cartes professionnelles', new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), btn('Imprimer les cartes', 'ptg-cartes', 'btn-clair', 'imprimer') + btn('Scanner une carte', 'ptg-scan', 'btn-orange', 'qr')) +
+    '<div class="grille g4" style="margin-bottom:16px">' + stat('Présents', presents + ' sur ' + Q.length, 'aujourd\'hui', 'equipe', ['#E5F5EC', '#1E8E4E']) + stat('En retard', retards, 'tolérance de ' + num(G.tolerance) + ' min', 'horloge', ['#FFF4E0', '#8a4f00']) + stat('Absents', absents, 'heure prévue dépassée', 'alerte', ['#FDECEC', '#a11f1f']) + stat('Heures du mois', hfmtD(duMois.reduce((s, x) => s + heuresDe(x), 0)), nomMois(mois), 'rapports', ['#E8F0FC', '#164f96']) + '</div>' +
+    '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Présences du jour</h2><div class="tableau-wrap"><table class="tab ptg-tab"><thead><tr><th>Employé</th><th>Arrivée</th><th>Départ</th><th>Heures</th><th>État</th></tr></thead><tbody>' +
+    duJour.map(({ u, p }) => '<tr class="clic" data-act="ptg-manuel" data-id="' + esc(u.id) + '"><td><div class="fort">' + esc(u.nom) + '</div><div class="muet">' + esc(ficheDe(u.id).poste || ROLES[u.role] || '') + ' · ' + esc(ficheDe(u.id).mat || '') + '</div></td><td>' + (p ? hm(toDate(p.arrivee)) : '—') + '</td><td>' + (p && toDate(p.depart) ? hm(toDate(p.depart)) : '—') + '</td><td>' + (p && heuresDe(p) ? hfmtD(heuresDe(p)) : '—') + '</td><td>' + etatJour(u, p, j) + '</td></tr>').join('') +
+    '</tbody></table></div><p class="muet" style="margin:10px 0 0">Appuyez sur une ligne pour corriger ou saisir un pointage à la main (oubli, panne). Le PDG ne pointe pas.</p></div>' +
+    '<div class="carte carte-pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><h2 style="margin:0">Récapitulatif du mois</h2><select data-ptg-mois aria-label="Mois">' + [moisC, moisP].map(m => '<option value="' + m + '"' + (m === mois ? ' selected' : '') + '>' + esc(nomMois(m)) + '</option>').join('') + '</select></div>' +
+    '<div class="tableau-wrap"><table class="tab"><thead><tr><th>Employé</th><th>Jours</th><th>Retards</th><th>Heures</th><th>Départs oubliés</th></tr></thead><tbody>' + Q.map(u => { const L = duMois.filter(x => x.uid === u.id); return '<tr><td class="fort">' + esc(u.nom) + '</td><td>' + L.length + '</td><td>' + L.filter(x => retardDe(x)).length + '</td><td>' + hfmtD(L.reduce((s, x) => s + heuresDe(x), 0)) + '</td><td>' + L.filter(x => !toDate(x.depart) && x.jour !== j).length + '</td></tr>'; }).join('') + '</tbody></table></div></div></div>' +
+    '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Cartes professionnelles</h2><p class="muet" style="margin:0 0 10px">Appuyez sur un employé pour compléter sa carte (poste, téléphone, photo, heure d\'arrivée prévue).</p>' +
+    P.map(u => { const f = ficheDe(u.id); return '<div class="ligne-liste" data-act="ptg-fiche" data-id="' + esc(u.id) + '"><div style="display:flex;gap:10px;align-items:center"><div class="avatar">' + esc(initiales(u.nom)) + '</div><div><div class="fort">' + esc(u.nom) + '</div><div class="muet">' + esc(f.mat || 'matricule en cours') + ' · arrivée prévue ' + esc((f.debut || G.debut).replace(':', ' h ')) + '</div></div></div>' + (f.photo ? badge('Photo', 'b-vert') : badge('Sans photo', 'b-gris')) + '</div>'; }).join('') + '</div>' +
+    '<div class="carte carte-pad"><h2>Règles du pointage</h2><form id="f-ptg"><div class="ligne-champs">' + champ('Heure d\'arrivée habituelle', input('debut', G.debut, 'type="time" required')) + champ('Tolérance de retard (minutes)', input('tolerance', G.tolerance, 'type="number" min="0" max="120" inputmode="numeric" required')) + '</div>' +
+    '<label class="check"><input type="checkbox" name="libre"' + (G.libre === true ? ' checked' : '') + '> Les employés peuvent pointer eux-mêmes depuis leur téléphone</label><p class="muet" style="margin:0 0 12px">Décoché (conseillé) : seul un responsable pointe, en scannant la carte dans l\'imprimerie. Coché : chacun pointe depuis son application, même hors de l\'imprimerie.</p>' +
+    '<div class="actions"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form></div></div></div>';
+};
+POST.pointage = c => {
+  const mc = $('#ma-carte', c);
+  if (mc) { const u = personnel()[0], f = ficheDe(u.id); if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { if (mc.isConnected) mc.innerHTML = carteHtml(u, q); }).catch(() => {}); return; }
+  donnerMatricules();
+  const f = $('#f-ptg', c), s = $('[data-ptg-mois]', c);
+  if (s) s.onchange = () => { S.f.ptgMois = s.value; page(); };
+  if (f) f.onsubmit = async e => { e.preventDefault(); await sauverPointage({ debut: v(f, 'debut') || '08:00', tolerance: Math.max(0, Math.min(120, Math.round(num(v(f, 'tolerance'))))), libre: f.querySelector('[name=libre]').checked }); journaliser('pointage', 'Règles du pointage modifiées'); toast('Règles enregistrées'); page(); };
+};
+function formFichePro(u) {
+  const f = ficheDe(u.id), relie = !!lienSur(acc().relaisUrl);
+  modal({
+    titre: 'Carte de ' + u.nom,
+    corps: '<div id="apercu-carte">' + carteHtml(u, '') + '</div><form id="f-fiche" style="margin-top:14px"><div class="ligne-champs">' + champ('Poste affiché sur la carte', input('poste', f.poste, 'maxlength="40" placeholder="' + esc(ROLES[u.role] || '') + '"')) + champ('Téléphone', input('tel', f.tel, 'maxlength="20" inputmode="tel" placeholder="07 00 00 00 00"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Matricule', input('mat', f.mat, 'maxlength="12" required')) + champ('Heure d\'arrivée prévue', input('debut', f.debut, 'type="time"')) + '</div>' +
+      '<div class="champ"><label>Photo d\'identité</label><input type="file" name="photo" accept="image/*"><span class="muet" style="font-size:12.5px">' + (relie ? 'Photo de face, fond clair. Elle est rangée dans le Google Drive de l\'entreprise, dossier du personnel.' : 'La banque d\'images Google Drive n\'est pas reliée : la carte portera les initiales.') + '</span></div></form>',
+    pied: '<button class="btn btn-clair" data-act="ptg-carte-une" data-id="' + esc(u.id) + '">' + I('imprimer') + 'Imprimer cette carte</button><button class="btn btn-orange" id="b-fiche">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { const a = $('#apercu-carte', el); if (a) a.innerHTML = carteHtml(u, q); }).catch(() => {});
+      const fm = $('#f-fiche', el), b = $('#b-fiche', el);
+      b.onclick = async () => {
+        const mat = v(fm, 'mat').toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (!mat) return toast('Le matricule est obligatoire.', true);
+        if (Object.keys(ptg().fiches || {}).some(k => k !== u.id && (ptg().fiches[k] || {}).mat === mat)) return toast('Ce matricule est déjà celui d\'un autre employé.', true);
+        const d = { mat, poste: v(fm, 'poste'), tel: v(fm, 'tel'), debut: v(fm, 'debut'), photo: f.photo || '' }, file = fm.querySelector('[name=photo]').files[0];
+        b.disabled = true;
+        try { if (file) { if (!/^image\//.test(file.type)) throw new Error('Ce fichier n\'est pas une image.'); b.textContent = 'Envoi de la photo…'; d.photo = await envoyerImageDrive(file, 'Photo ' + u.nom, 'photo'); }
+          await sauverPointage({ fiches: Object.assign({}, ptg().fiches, { [u.id]: d }) }); journaliser('pointage', 'Carte professionnelle de ' + u.nom + ' modifiée'); toast('Carte enregistrée'); fermer(); page();
+        } catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; toast(e.message || 'Enregistrement impossible.', true); }
+      };
+    }
+  });
+}
+async function imprimerCartes(liste) {
+  const L = liste.filter(u => ficheDe(u.id).mat); if (!L.length) return toast('Aucune carte à imprimer.', true);
+  const qrs = await Promise.all(L.map(u => qrImage(qrCarte(ficheDe(u.id).mat), 360)));
+  $('#print-root').innerHTML = '<div class="cpro-planche">' + L.map((u, i) => carteHtml(u, qrs[i])).join('') + '</div>';
+  setTimeout(() => window.print(), 400);
+}
+function formPointageManuel(u) {
+  const j0 = jourTravail(), t = d => d ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '';
+  modal({
+    titre: 'Pointage de ' + u.nom,
+    corps: '<form id="f-pm">' + champ('Jour de travail', input('jour', j0, 'type="date" max="' + j0 + '" required')) + '<div class="ligne-champs">' + champ('Heure d\'arrivée', input('arr', '', 'type="time" required')) + champ('Heure de départ', input('dep', '', 'type="time"')) + '</div>' +
+      champ('Motif de la saisie à la main', input('note', '', 'maxlength="100" placeholder="Ex. : carte oubliée"')) + '<p class="muet" style="margin:0">Un départ plus tôt que l\'arrivée est compté sur le lendemain (travail de nuit).</p></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-pm">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-pm', el), remplir = () => { const p = pointageDe(u.id, v(f, 'jour')); f.querySelector('[name=arr]').value = p ? t(toDate(p.arrivee)) : ''; f.querySelector('[name=dep]').value = p ? t(toDate(p.depart)) : ''; f.querySelector('[name=note]').value = (p && p.note) || ''; };
+      remplir(); f.querySelector('[name=jour]').onchange = remplir;
+      $('#b-pm', el).onclick = async () => {
+        const jour = v(f, 'jour'), arr = v(f, 'arr'), dep = v(f, 'dep'); if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || jour > j0) return toast('Choisissez un jour valable.', true); if (!arr) return toast('Indiquez l\'heure d\'arrivée.', true);
+        const a = new Date(jour + 'T' + arr + ':00'); if (a.getHours() < 5) a.setDate(a.getDate() + 1);
+        let d = null; if (dep) { d = new Date(jour + 'T' + dep + ':00'); while (d <= a) d.setDate(d.getDate() + 1); }
+        const ex = pointageDe(u.id, jour), donnees = { uid: u.id, nom: u.nom, jour, arrivee: TS.fromDate(a), depart: d ? TS.fromDate(d) : null, mode: 'manuel', par: S.profil.nom, note: v(f, 'note') };
+        if (!ex) donnees.createdAt = now();
+        await ecrire(db.collection('pointages').doc(u.id + '_' + jour).set(donnees, { merge: true }), 'Pointage enregistré'); journaliser('pointage', 'Pointage saisi à la main : ' + u.nom + ' (' + jour + ')'); fermer();
+      };
+    }
+  });
+}
+/* Lecture du QR code par la caméra : lecteur du navigateur s'il existe, sinon lecteur embarqué */
+function ouvrirScan() {
+  let flux = null, arret = false, lecteur = null; const vue = {};
+  /* camera = true : la carte est lue par la caméra. Une carte qui reste devant l'objectif n'est comptée qu'une fois :
+     elle doit avoir quitté l'image pendant 3 secondes avant d'être relue. */
+  const traiter = async (texte, el, camera) => {
+    const mat = String(texte || '').replace(/^DGI\|/, '').trim().toUpperCase(), z = $('#scan-res', el); if (!mat || !z) return;
+    if (camera) { const t = vue[mat] || 0; vue[mat] = Date.now(); if (Date.now() - t < 3000) return; }
+    const uid = Object.keys(ptg().fiches || {}).find(k => (ptg().fiches[k] || {}).mat === mat), u = uid && S.data.users.find(x => x.id === uid && x.actif);
+    if (!u) { z.className = 'scan-res ko'; z.textContent = 'Carte inconnue : ' + mat; return; }
+    try { const r = await pointer(u.id, u.nom, 'scan'); z.className = 'scan-res ' + (r === 'arrivee' || r === 'depart' ? 'ok' : 'info'); z.innerHTML = '<b>' + esc(u.nom) + '</b>' + esc(r === 'arrivee' ? 'Arrivée enregistrée à ' + hm(new Date()) : r === 'depart' ? 'Départ enregistré à ' + hm(new Date()) : texteResultat(r, u.nom)); }
+    catch (e) { z.className = 'scan-res ko'; z.textContent = 'Enregistrement impossible. Vérifiez la connexion.'; }
+  };
+  modal({
+    titre: 'Scanner une carte',
+    corps: '<div class="scan-z"><video id="scan-v" playsinline muted></video><div class="scan-cadre"></div></div><div id="scan-res" class="scan-res info" role="status">Présentez le QR code de la carte devant la caméra.</div>' +
+      '<form id="f-scan" class="scan-f"><input name="mat" placeholder="ou tapez le matricule (DG-001)" autocomplete="off" aria-label="Matricule"><button class="btn btn-clair" type="submit">Pointer</button></form>',
+    pied: '<button class="btn btn-orange" data-ferme>Terminer</button>',
+    ouvert: async el => {
+      const vid = $('#scan-v', el), fs = $('#f-scan', el), z = $('#scan-res', el);
+      fs.onsubmit = e => { e.preventDefault(); const m = v(fs, 'mat'); if (m) { traiter(m, el, false); fs.querySelector('[name=mat]').value = ''; } };
+      const obs = new MutationObserver(() => { if (!el.isConnected) { arret = true; obs.disconnect(); if (flux) flux.getTracks().forEach(t => t.stop()); } }); obs.observe($('#modal-root'), { childList: true });
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sans caméra');
+        flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
+        if (arret) { flux.getTracks().forEach(t => t.stop()); return; }
+        vid.srcObject = flux; await vid.play();
+        if ('BarcodeDetector' in window) { try { lecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { lecteur = null; } }
+        if (!lecteur) await chargerScript('jsqr.js', 'jsQR');
+        const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+        const tour = async () => {
+          if (arret) return;
+          if (vid.readyState >= 2 && vid.videoWidth) {
+            try {
+              if (lecteur) { const r = await lecteur.detect(vid); if (r && r[0]) traiter(r[0].rawValue, el, true); }
+              else { const k = Math.min(1, 640 / vid.videoWidth); cv.width = Math.round(vid.videoWidth * k); cv.height = Math.round(vid.videoHeight * k); g.drawImage(vid, 0, 0, cv.width, cv.height); const d = g.getImageData(0, 0, cv.width, cv.height), r = window.jsQR(d.data, cv.width, cv.height); if (r && r.data) traiter(r.data, el, true); }
+            } catch (e) { /* image illisible : on réessaie */ }
+          }
+          setTimeout(tour, 220);
+        };
+        tour();
+      } catch (e) { $('.scan-z', el).style.display = 'none'; z.textContent = 'Caméra indisponible ou refusée. Tapez le matricule inscrit sur la carte.'; }
+    }
+  });
+}
+/* ============ Accusés de lecture des messages au personnel ============ */
+function marquerLus() {
+  if (!S.user || estAssocie()) return;
+  let lus = []; try { lus = JSON.parse(localStorage.getItem('dg-msg-lus-' + S.user.uid) || '[]'); } catch (e) { lus = []; }
+  const nv = messagesPourMoi().filter(m => m.id && lus.indexOf(m.id) < 0); if (!nv.length) return;
+  try { localStorage.setItem('dg-msg-lus-' + S.user.uid, JSON.stringify(lus.concat(nv.map(m => m.id)).slice(-80))); } catch (e) { /* rien */ }
+  const vus = {}; nv.forEach(m => { vus[m.id] = new Date().toISOString(); });
+  db.collection('lectures').doc(S.user.uid).set({ uid: S.user.uid, nom: S.profil.nom, role: role(), vus }, { merge: true }).catch(() => {});
+}
+function lecteursDe(m) {
+  const vise = u => m.cible === 'tous' || !m.cible || u.role === 'admin' || u.role === 'pdg' || (m.cible === 'atelier' && u.role === 'operateur') || (m.cible === 'caisse' && u.role === 'caissier');
+  const cibles = S.data.users.filter(u => u.actif && u.id !== m.parUid && vise(u)), lus = cibles.filter(u => { const l = S.data.lectures.find(x => x.id === u.id); return l && l.vus && l.vus[m.id]; });
+  return { n: cibles.length, lus, pas: cibles.filter(u => lus.indexOf(u) < 0) };
+}
+const lecteursHtml = m => { if (!estAdmin()) return ''; const r = lecteursDe(m); if (!r.n) return ''; return '<div class="lu-par"><b>Lu par ' + r.lus.length + ' sur ' + r.n + '</b>' + (r.lus.length ? ' : ' + esc(r.lus.map(u => u.nom).join(', ')) : '') + (r.pas.length && r.lus.length ? ' · pas encore : ' + esc(r.pas.map(u => u.nom).join(', ')) : '') + '</div>'; };
 
 /* ============ Effet au clic : onde et éclat ============ */
 const SEL_ONDE = '.btn, .tk-b, .puce, .svc, .nav a, .bottomnav a, .bottomnav button, .menu-plus a, .aff-c, .coul-c, .etape, .kb-c, .btn-icone, .fil-ed, .res a';
@@ -3965,11 +4171,17 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
-  'real-nouveau': () => formReal(),
-  'real-modifier': d => formReal(((S.realisations || {}).items || []).find(x => x.id === d.id)),
+  'real-nouveau': () => { if (estAdmin() || role() === 'caissier') formReal(); },
+  'real-modifier': d => (estAdmin() || role() === 'caissier') && formReal(((S.realisations || {}).items || []).find(x => x.id === d.id)),
   'real-f': d => { S.f.realF = d.k; page(); },
   'real-copier': async d => { const x = reals().find(y => y.id === d.id); if (!x) return; try { await navigator.clipboard.writeText(lienPublic(x)); toast('Lien copié : collez-le dans votre message au client'); } catch (e) { modal({ titre: 'Lien du travail', corps: '<p class="muet">Copiez ce lien :</p><input readonly value="' + esc(lienPublic(x)) + '" style="width:100%;min-height:44px;padding:8px" onfocus="this.select()">', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); } },
-  'real-suppr': async d => { if (!await confirmer('Retirer ce travail de la bibliothèque ? L\'image reste dans votre Google Drive.', 'Retirer', true)) return; sauverReals(((S.realisations || {}).items || []).filter(x => x.id !== d.id), 'Travail retiré'); page(); },
+  'real-suppr': async d => { if (!estAdmin()) return; if (!await confirmer('Retirer ce travail de la bibliothèque ? L\'image reste dans votre Google Drive.', 'Retirer', true)) return; sauverReals(((S.realisations || {}).items || []).filter(x => x.id !== d.id), 'Travail retiré'); page(); },
+  'ptg-moi': async () => { if (ptg().libre !== true) return toast('Présentez votre carte au responsable pour pointer.', true); try { const r = await pointer(S.user.uid, S.profil.nom, 'soi'); toast(r === 'arrivee' ? 'Votre arrivée est enregistrée' : r === 'depart' ? 'Votre départ est enregistré' : r === 'deja' ? 'Vous avez pointé votre arrivée il y a moins de 30 minutes' : 'Votre journée est déjà pointée', r === 'deja'); } catch (e) { toast('Pointage impossible. Vérifiez la connexion.', true); } },
+  'ptg-scan': () => ouvrirScan(),
+  'ptg-cartes': () => imprimerCartes(personnel()),
+  'ptg-carte-une': d => imprimerCartes(personnel().filter(u => u.id === d.id)),
+  'ptg-manuel': d => { const u = personnel().find(x => x.id === d.id); if (u && estAdmin()) formPointageManuel(u); },
+  'ptg-fiche': d => { const u = personnel().find(x => x.id === d.id); if (u && estAdmin()) formFichePro(u); },
   'vit-publier': async () => { await publierVitrine(true); page(); },
   'vit-copier': async () => { try { await navigator.clipboard.writeText(vitUrl()); toast('Lien de la vitrine copié'); } catch (e) { const x = $('.vit-lien'); if (x) { x.focus(); x.select(); } toast('Sélectionnez le lien puis copiez-le.'); } },
   'vit-qr': () => { const cv = $('#vit-qr'); if (!cv) return; const a = document.createElement('a'); a.download = 'QR-code-vitrine-DG-Imprimerie.png'; a.href = cv.toDataURL('image/png'); a.click(); },
