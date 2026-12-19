@@ -124,6 +124,12 @@ window.dgRelangue = () => { appliquerLangue(); traduire(document.body); };
 
 /* ============ Firebase ============ */
 firebase.initializeApp(window.FIREBASE_CONFIG);
+/* v43 — comptes sans e-mail : un identifiant simple devient, pour la base, une adresse interne qui ne reçoit jamais de courrier */
+const DOM_ID = '@id.dgimprimerie.ci';
+const identPropre = x => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '.');
+const emailDe = x => { x = String(x || '').trim(); return x.indexOf('@') >= 0 ? x : identPropre(x) + DOM_ID; };
+const sansMail = e => String(e || '').slice(-DOM_ID.length) === DOM_ID;
+const identDe = e => sansMail(e) ? String(e).slice(0, -DOM_ID.length) : String(e || '');
 const auth = firebase.auth();
 const db = firebase.firestore();
 db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
@@ -403,7 +409,7 @@ function ecranConnexion(mode) {
         champ('Mot de passe (8 caractères minimum)', input('mdp', '', 'type="password" required minlength="8" autocomplete="new-password"')) +
         champ('Confirmer le mot de passe', input('mdp2', '', 'type="password" required minlength="8" autocomplete="new-password"'))
       : '<h1>Connexion</h1><p class="sous">Bienvenue chez DG Imprimerie.</p>' +
-        champ('Adresse e-mail', input('email', '', 'type="email" required autocomplete="username"')) +
+        champ('Identifiant ou e-mail', input('email', '', 'type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. : moussa.traore"')) +
         champ('Mot de passe', input('mdp', '', 'type="password" required autocomplete="current-password"'))) +
     '<div id="login-err"></div><button class="btn btn-orange btn-bloc" type="submit">' + (setup ? 'Créer le compte administrateur' : 'Se connecter') + '</button>' +
     (setup ? '' : '<p style="text-align:center;margin:16px 0 0"><a href="#" id="oubli">Mot de passe oublié ?</a></p>') +
@@ -425,13 +431,13 @@ function ecranConnexion(mode) {
         S.enSetup = false;
         demarrer(cred.user);
       } else {
-        await auth.signInWithEmailAndPassword(v(f, 'email'), v(f, 'mdp'));
+        await auth.signInWithEmailAndPassword(emailDe(v(f, 'email')), v(f, 'mdp'));
       }
     } catch (err) {
       btn.disabled = false;
       if (S.enSetup) { S.enSetup = false; if (auth.currentUser) { try { await auth.currentUser.delete(); } catch (e2) { auth.signOut(); } } }
       const c = err.code || '';
-      erreur(c.indexOf('wrong-password') >= 0 || c.indexOf('invalid-credential') >= 0 || c.indexOf('user-not-found') >= 0 ? 'E-mail ou mot de passe incorrect.'
+      erreur(c.indexOf('wrong-password') >= 0 || c.indexOf('invalid-credential') >= 0 || c.indexOf('user-not-found') >= 0 ? 'Identifiant ou mot de passe incorrect.'
         : c.indexOf('email-already') >= 0 ? 'Cette adresse e-mail est déjà utilisée.'
         : c.indexOf('weak-password') >= 0 ? 'Mot de passe trop faible (8 caractères minimum).'
         : c.indexOf('network') >= 0 ? 'Pas de connexion internet.' : 'Erreur : ' + (err.message || c));
@@ -441,6 +447,7 @@ function ecranConnexion(mode) {
   if (oubli) oubli.onclick = async e => {
     e.preventDefault(); const mail = v(f, 'email');
     if (!mail) return erreur('Tapez d\'abord votre adresse e-mail, puis appuyez sur « Mot de passe oublié ».');
+    if (mail.indexOf('@') < 0) return erreur('Ce compte n\'a pas d\'adresse e-mail : son mot de passe ne peut pas être envoyé. Demandez au PDG de vous créer un nouveau compte.');
     try { await auth.sendPasswordResetEmail(mail); errEl.innerHTML = '<div class="info">Un e-mail de réinitialisation a été envoyé à ' + esc(mail) + '.</div>'; }
     catch (err) { erreur('Impossible d\'envoyer l\'e-mail : vérifiez l\'adresse.'); }
   };
@@ -1519,7 +1526,7 @@ PAGES.equipe = function () {
     (estPDG() ? '<div class="info" style="background:#111;color:#fff">Les <b>associés</b> se gèrent dans l\'Espace PDG : ils n\'apparaissent pas ici et les employés ne peuvent pas les voir.</div>' : '') +
     '<div class="info"><b>Droits :</b> le <b>PDG</b> voit tout et seul il supprime. L\'<b>administrateur</b> (gérant) gère toute l\'exploitation, sans l\'Espace PDG. Le <b>caissier</b> gère commandes, clients, caisse et stock, sans rapports ni équipe. L\'<b>opérateur</b> suit les travaux et le stock, sans voir les montants.</div>' +
     '<div class="carte tableau-wrap"><table class="tab"><thead><tr><th>Employé</th><th>Rôle</th><th>État</th></tr></thead><tbody>' +
-    u.map(x => '<tr class="clic" data-act="modifier-employe" data-id="' + x.id + '"><td><div style="display:flex;gap:10px;align-items:center"><div class="avatar">' + esc(initiales(x.nom)) + '</div><div><div class="fort">' + esc(x.nom) + (x.id === S.user.uid ? ' <span class="muet">(vous)</span>' : '') + '</div><div class="muet">' + esc(x.email) + '</div></div></div></td><td>' + esc(ROLES[x.role] || x.role) + '</td><td>' + (x.actif ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge')) + '</td></tr>').join('') + '</tbody></table></div>';
+    u.map(x => '<tr class="clic" data-act="modifier-employe" data-id="' + x.id + '"><td><div style="display:flex;gap:10px;align-items:center"><div class="avatar">' + esc(initiales(x.nom)) + '</div><div><div class="fort">' + esc(x.nom) + (x.id === S.user.uid ? ' <span class="muet">(vous)</span>' : '') + '</div><div class="muet">' + esc(identDe(x.email)) + '</div></div></div></td><td>' + esc(ROLES[x.role] || x.role) + '</td><td>' + (x.actif ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge')) + '</td></tr>').join('') + '</tbody></table></div>';
 };
 function formEmploye(x) {
   const nouveau = !x;
@@ -1530,7 +1537,7 @@ function formEmploye(x) {
   modal({
     titre: nouveau ? 'Ajouter un employé' : 'Modifier ' + x.nom,
     corps: '<form id="f-emp">' + champ('Nom complet', input('nom', x.nom, 'required')) +
-      (nouveau ? champ('Adresse e-mail (servira d\'identifiant)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères minimum)', input('mdp', '', 'type="text" required minlength="8" autocomplete="off"')) : '<div class="info" style="background:var(--pale2);color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
+      (nouveau ? champ('Identifiant de connexion (ou e-mail)', input('email', '', 'type="text" required autocapitalize="none" spellcheck="false" placeholder="ex. : moussa.traore"')) + '<p class="muet" style="margin:-6px 0 10px;font-size:12.5px">Sans e-mail : lettres, chiffres, point ou tiret, 3 caractères minimum. La personne se connecte avec cet identifiant et le mot de passe que vous lui remettez.</p>' + champ('Mot de passe provisoire (8 caractères minimum)', input('mdp', '', 'type="text" required minlength="8" autocomplete="off"')) : '<div class="info" style="background:var(--pale2);color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
       '<div class="ligne-champs">' + champ('Rôle', select('role', rolesOk.map(k => ({ v: k, l: ROLES[k] })), x.role)) + champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</div></form>' +
       (nouveau ? '<p class="muet" style="margin:0">Donnez l\'e-mail et le mot de passe provisoire à l\'employé. Il pourra le changer avec « Mot de passe oublié ».</p>' : ''),
     pied: (!nouveau && x.id !== S.user.uid ? '<button class="btn btn-clair" id="b-emp-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-emp">' + I('ok') + (nouveau ? 'Créer le compte' : 'Enregistrer') + '</button>',
@@ -1547,18 +1554,19 @@ function formEmploye(x) {
           if (d.role !== x.role || d.actif !== x.actif) journaliser('droits', d.nom + ' : ' + ROLES[d.role] + (d.actif ? '' : ' · désactivé'));
           return;
         }
-        const email = v(f, 'email'), mdp = v(f, 'mdp');
-        if (!email || mdp.length < 8) return toast('E-mail et mot de passe (8 caractères min.) obligatoires.', true);
+        const saisi = v(f, 'email'), mdp = v(f, 'mdp'), email = emailDe(saisi);
+        if (!saisi || mdp.length < 8) return toast('Identifiant et mot de passe (8 caractères min.) obligatoires.', true);
+        if (saisi.indexOf('@') < 0 && !/^[a-z0-9][a-z0-9._-]{2,29}$/.test(identPropre(saisi))) return toast('Identifiant : 3 à 30 caractères, lettres, chiffres, point ou tiret, sans espace.', true);
         b.disabled = true;
         try {
           const sec = firebase.apps.find(a => a.name === 'secondaire') || firebase.initializeApp(window.FIREBASE_CONFIG, 'secondaire');
           const cred = await sec.auth().createUserWithEmailAndPassword(email, mdp);
           await sec.auth().signOut();
           await db.collection('users').doc(cred.user.uid).set(Object.assign(d, { email, createdAt: now() }));
-          fermer(); toast('Compte de ' + d.nom + ' créé'); journaliser('droits', 'Nouveau compte ' + d.nom + ' : ' + ROLES[d.role]);
+          fermer(); toast('Compte de ' + d.nom + ' créé · identifiant : ' + identDe(email)); journaliser('droits', 'Nouveau compte ' + d.nom + ' : ' + ROLES[d.role]);
         } catch (err) {
           b.disabled = false;
-          toast((err.code || '').indexOf('email-already') >= 0 ? 'Cette adresse e-mail a déjà un compte.' : 'Erreur : ' + (err.message || err.code), true);
+          toast((err.code || '').indexOf('email-already') >= 0 ? 'Cet identifiant (ou cet e-mail) a déjà un compte : choisissez-en un autre.' : 'Erreur : ' + (err.message || err.code), true);
         }
       };
     }
@@ -5211,7 +5219,7 @@ PAGES.moi = function () {
     '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px">' +
     (assoc ? '' : '<div class="carte carte-pad"><h2>Ma carte professionnelle</h2><div id="mi-carte">' + carteHtml(Object.assign({ id: uid }, p), '') + '</div>' + (f.mat ? '<div class="actions" style="margin-top:12px">' + btn('Imprimer ma carte', 'ptg-carte-une', 'btn-clair', 'imprimer', ' data-id="' + esc(uid) + '"') + '</div>' : '') + '</div>') +
     '<div class="carte carte-pad"><h2>Mes informations</h2>' + ligneI('Nom complet', esc(p.nom || '')) + ligneI('Civilité', esc({ 'M.': 'Monsieur', Mme: 'Madame', Mlle: 'Mademoiselle' }[c] || '')) + ligneI('Rôle', esc(ROLES[r] || r)) + ligneI('Poste', esc(f.poste || '')) + ligneI('Matricule', esc(f.mat || '')) +
-    ligneI('Téléphone', esc(f.tel || p.tel || '')) + ligneI('E-mail', esc((S.user && S.user.email) || p.email || '')) + ligneI('Statut', assoc ? badge(finA ? 'Associé jusqu\'au ' + dfmt(finA) : 'Associé', 'b-violet') : (p.actif !== false ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge'))) +
+    ligneI('Téléphone', esc(f.tel || p.tel || '')) + ligneI(sansMail((S.user && S.user.email) || p.email) ? 'Identifiant' : 'E-mail', esc(identDe((S.user && S.user.email) || p.email || ''))) + ligneI('Statut', assoc ? badge(finA ? 'Associé jusqu\'au ' + dfmt(finA) : 'Associé', 'b-violet') : (p.actif !== false ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge'))) +
     (assoc ? '' : ligneI('Arrivée prévue', esc(String(f.debut || ptg().debut).replace(':', ' h ')))) +
     (estAdmin() && !assoc ? '<p class="muet" style="margin:10px 0 0">Poste, téléphone, photo et civilité se modifient dans <a href="#/pointage">Pointage et cartes</a>.</p>' : '') + '</div></div>' +
     '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>' + (assoc ? 'Mes accès d\'associé' : 'Mes accès dans l\'application') + '</h2><div class="' + (assoc ? 'mi-al' : 'mi-pl') + '">' + (acces || '<p class="muet" style="margin:0">Aucun accès.</p>') + '</div></div>' +
@@ -5574,7 +5582,15 @@ const ACT = {
   'export-menu': () => menuExport(),
   'nouvel-employe': () => formEmploye(),
   'modifier-employe': d => formEmploye(S.data.users.find(u => u.id === d.id)),
-  'reset-mdp': async () => { try { await auth.sendPasswordResetEmail(S.user.email); toast('E-mail envoyé à ' + S.user.email + ' pour changer le mot de passe.'); } catch (e) { toast('Impossible d\'envoyer l\'e-mail.', true); } },
+  'reset-mdp': async () => {
+    if (sansMail(S.user.email)) return modal({ titre: 'Changer mon mot de passe', corps: '<form id="f-mdp">' + champ('Mot de passe actuel', input('a', '', 'type="password" required autocomplete="current-password"')) + champ('Nouveau mot de passe (8 caractères minimum)', input('n', '', 'type="password" required minlength="8" autocomplete="new-password"')) + champ('Confirmer le nouveau mot de passe', input('n2', '', 'type="password" required autocomplete="new-password"')) + '</form>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-mdp">' + I('ok') + 'Changer</button>',
+      ouvert: (el, fermer) => { $('#b-mdp', el).onclick = async () => { const f = $('#f-mdp', el), b = $('#b-mdp', el);
+        if (v(f, 'n').length < 8) return toast('Nouveau mot de passe : 8 caractères minimum.', true);
+        if (v(f, 'n') !== v(f, 'n2')) return toast('Les deux nouveaux mots de passe ne sont pas identiques.', true);
+        b.disabled = true;
+        try { await S.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, v(f, 'a'))); await S.user.updatePassword(v(f, 'n')); fermer(); toast('Mot de passe changé'); }
+        catch (e) { b.disabled = false; toast(/wrong-password|invalid-credential/.test(e.code || '') ? 'Mot de passe actuel incorrect.' : 'Changement impossible : ' + (e.message || e.code), true); } }; } });
+    try { await auth.sendPasswordResetEmail(S.user.email); toast('E-mail envoyé à ' + S.user.email + ' pour changer le mot de passe.'); } catch (e) { toast('Impossible d\'envoyer l\'e-mail.', true); } },
   installer: async () => { if (!S.installPrompt) return; S.installPrompt.prompt(); await S.installPrompt.userChoice; S.installPrompt = null; page(); },
   sauvegarde: () => { const d = { exporteLe: new Date().toISOString(), entreprise: S.params }; COLL.forEach(c => { d[c] = S.data[c]; }); telecharger('sauvegarde-dg-imprimerie-' + isoJour(new Date()) + '.json', JSON.stringify(d, null, 1), 'application/json'); toast('Sauvegarde téléchargée'); }
 };
