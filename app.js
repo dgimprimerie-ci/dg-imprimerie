@@ -39,6 +39,12 @@ function appliquerCoul(k) {
   if (!sombre) { r.style.setProperty('--noir', t[2]); r.style.setProperty('--noir2', t[3]); r.style.setProperty('--noir3', 'color-mix(in srgb,' + t[3] + ' 80%,#fff)'); r.style.setProperty('--orange-texte', t[5]); r.style.setProperty('--orange-pale', 'color-mix(in srgb,' + t[4] + ' 16%,#fff)'); r.style.setProperty('--fond', t[6]); }
 }
 const affActuel = () => { try { const a = localStorage.getItem('dg-aff'); return AFFICHAGES.some(x => x[0] === a) ? a : 'classique'; } catch (e) { return 'classique'; } };
+const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
+/* v45 — Banque de 10 affichages pour ordinateur (propre à chaque appareil) */
+const AFF_PC = [['tableau', 'Tableau de bord', 'Bandeau et « À traiter » à droite (conseillé)'], ['cockpit', 'Cockpit 3 colonnes', 'Panneau fixe à droite : rappels et travaux à livrer'], ['haut', 'Menu en haut', 'Menu horizontal, toute la largeur pour le travail'], ['double', 'Double colonne', 'Icônes des rubriques, puis liste des pages'], ['compact', 'Compact', 'Cartes serrées : davantage sur un seul écran'],
+  ['mosaique', 'Mosaïque', 'Grandes tuiles colorées vers toutes les pages'], ['comptoir', 'Comptoir d\'abord', 'Touches rapides en grand, chiffres à droite'], ['direction', 'Direction', 'Chiffres et encaissements de la semaine d\'abord'], ['epure', 'Épuré', 'Grand bandeau et quatre actions, le reste plus bas'], ['rail', 'Rail d\'icônes', 'Menu réduit aux icônes, contenu le plus large']];
+const pcAct = () => { try { const k = localStorage.getItem('dg-pc'); return AFF_PC.some(x => x[0] === k) ? k : 'tableau'; } catch (e) { return 'tableau'; } };
+const menuForce = () => ({ rail: 'reduit', haut: 'grand', double: 'grand' })[pcAct()] || '';
 function appliquerAff(id) {
   document.documentElement.dataset.aff = id; majPc();
   try { localStorage.setItem('dg-aff', id); } catch (e) { /* stockage indisponible */ }
@@ -558,11 +564,10 @@ document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir
 
 /* ============ Coque & navigation ============ */
 const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', devis: '#4C9AFF', encaissements: '#FFB020', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', graphique: '#C084FC', vitrine: '#3DD6C4', equipe: '#FFC078', pointage: '#7AD7F0', parametres: '#CED4DA' };
-const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
-function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
+function appliquerMenu(reduit) { document.documentElement.dataset.menu = menuForce() || (reduit ? 'reduit' : 'grand'); if (menuForce()) return; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
 /* v41 — affichage PC : favoris, rubriques repliables, recherche, compteurs, largeur réglable à la souris */
-function majPc() { const r = document.documentElement; r.classList.toggle('pc', ['haut', 'tuiles', 'icones'].indexOf(r.dataset.aff || 'classique') < 0 && !/^rail/.test(r.dataset.nav || '')); }
+function majPc() { const r = document.documentElement; r.classList.toggle('pc', ['haut', 'tuiles', 'icones'].indexOf(r.dataset.aff || 'classique') < 0 && !/^rail/.test(r.dataset.nav || '')); r.dataset.pc = pcAct(); r.dataset.menu = menuForce() || (menuReduit() ? 'reduit' : 'grand'); }
 const FAV_DEF = ['clients', 'catalogue', 'stock', 'caisse'];
 const favoris = () => { let l; try { l = JSON.parse(localStorage.getItem('dg-fav') || 'null'); } catch (e) { l = null; } return (Array.isArray(l) ? l : FAV_DEF).filter(id => NAV.find(n => n.id === id) && peut(id)).slice(0, 6); };
 const grpEtat = () => { try { return JSON.parse(localStorage.getItem('dg-grp') || '{}') || {}; } catch (e) { return {}; } };
@@ -572,9 +577,14 @@ const lienNav = (n, attr) => '<a href="#/' + n.id + '" ' + attr + '="' + n.id + 
 function navHtml() {
   const items = NAV.filter(n => peut(n.id)), groupes = [], E = grpEtat(), pliable = items.length > 10, fav = pliable ? favoris() : [];
   items.forEach(n => { let g = groupes.find(x => x.g === n.g); if (!g) groupes.push(g = { g: n.g, l: [] }); g.l.push(n); });
+  if (pcAct() === 'double' && document.documentElement.classList.contains('pc') && window.innerWidth > 900) {
+    const IC = { 'Opérations': 'atelier', 'Commercial': 'catalogue', 'Pôles': 'ecole', 'Direction': 'bouclier', 'Réglages': 'reglages' }, cur = groupes.find(g => g.g === S.ndG) || groupes.find(g => g.l.some(n => n.id === S.route)) || groupes[0];
+    S.ndG = cur.g;
+    return '<div class="nd-r">' + groupes.map(g => '<button class="' + (g === cur ? 'actif' : '') + '" data-act="nd-groupe" data-g="' + esc(g.g) + '" title="' + esc(g.g) + '"><i>' + I(IC[g.g] || 'points') + '</i><span>' + esc(g.g) + '</span></button>').join('') + '</div><div class="nd-p ngrp"><p class="grp">' + esc(cur.g) + '</p>' + cur.l.map(n => lienNav(n, 'data-nav')).join('') + '</div>';
+  }
   return (fav.length ? '<div class="nfav"><p class="grp grp-f"><span>Favoris</span><button class="fav-ed" data-act="fav-editer" aria-label="Choisir mes favoris" title="Choisir mes favoris">' + I('crayon') + '</button></p>' + fav.map(id => lienNav(NAV.find(n => n.id === id), 'data-navf')).join('') + '</div>' : '') +
     groupes.map(g => { const ferme = pliable && (E[g.g] === undefined ? g.g !== 'Opérations' : !E[g.g]);
-      return '<div class="ngrp' + (ferme ? ' ferme' : '') + '" data-g="' + esc(g.g) + '">' + (pliable ? '<button class="grp" data-act="grp-bascule" data-g="' + esc(g.g) + '" aria-expanded="' + !ferme + '"><span>' + esc(g.g) + '</span><small>' + g.l.length + '</small>' + I('chevron') + '</button>' : '<p class="grp">' + esc(g.g) + '</p>') + g.l.map(n => lienNav(n, 'data-nav')).join('') + '</div>'; }).join('');
+      return '<div class="ngrp' + (ferme ? ' ferme' : '') + '" data-g="' + esc(g.g) + '">' + (pliable ? '<button class="grp" data-act="grp-bascule" data-g="' + esc(g.g) + '" aria-expanded="' + !ferme + '"><span>' + esc(g.g) + '</span><small>' + g.l.length + '</small>' + I('chevron') + '</button>' : '<p class="grp">' + esc(g.g) + '</p>') + '<div class="ngl">' + g.l.map(n => lienNav(n, 'data-nav')).join('') + '</div></div>'; }).join('');
 }
 function majBadges() {
   if (!S.profil || !S.data) return;
@@ -583,6 +593,7 @@ function majBadges() {
   $$('.nav [data-nb]').forEach(e => { const n = N[e.dataset.nb] || 0; e.textContent = n > 99 ? '99+' : String(n); e.hidden = !n; });
 }
 function marquerNav(r) {
+  if ($('.nd-r')) { const g = (NAV.find(x => x.id === r) || {}).g; if (g && g !== S.ndG) { S.ndG = g; $('.nav').innerHTML = navHtml(); majBadges(); } }
   $$('.nav [data-nav],.nav [data-navf]').forEach(a => a.classList.toggle('actif', (a.dataset.nav || a.dataset.navf) === r));
   const a = $('.nav [data-nav="' + r + '"]'), g = a && a.closest('.ngrp.ferme'); if (g) { g.classList.remove('ferme'); const b = g.querySelector('.grp'); if (b) b.setAttribute('aria-expanded', 'true'); }
   const n = NAV.find(x => x.id === r), t = $('.tb-titre');
@@ -602,7 +613,7 @@ function coque() {
     '<div class="tb-rech">' + I('loupe') + '<input type="search" class="tb-q" placeholder="Client, commande, devis, n°…" aria-label="Rechercher un client, une commande ou une page" autocomplete="off"><kbd>Ctrl K</kbd><div class="tb-res" hidden></div></div>' +
     '<button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button>' +
     (nouv.length ? '<div class="tb-nv"><button class="tb-nouv" data-act="tb-nouveau" aria-haspopup="true">' + I('plus') + '<span>Nouveau</span></button><div class="tb-nv-m" hidden>' + nouv.map(a => '<button data-act="tb-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span></button>').join('') + (peut('clients') ? '<button data-act="tb-client">' + I('clients') + '<span>Nouveau client</span></button>' : '') + '</div></div>' : '') + '</header>' +
-    '<main class="contenu" id="contenu"></main></div>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
+    '<main class="contenu" id="contenu"></main></div><aside class="pc-pan" id="pc-pan" aria-label="Rappels et travaux"></aside>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
     bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
     '<a href="#/plus" data-nav="plus">' + I('points') + '<span>Plus</span></a></nav></div>';
@@ -670,8 +681,20 @@ function page() {
   const lecture = estAssocie() && niveauPage(S.route) === 'lire';
   document.body.classList.toggle('lecture', lecture);
   c.innerHTML = (lecture ? '<div class="bandeau-lecture">' + I('loupe') + 'Consultation seule : ce module vous est ouvert en lecture.</div>' : '') + PAGES[S.route]();
-  majCloche();
+  majCloche(); majPanneau();
   if (POST[S.route]) POST[S.route](c);
+}
+function majPanneau() {
+  const z = $('#pc-pan'); if (!z) return; if (pcAct() !== 'cockpit' || !S.profil || estAssocie()) { z.innerHTML = ''; return; }
+  const auj = debutJour(new Date()), cours = (S.data.commandes || []).filter(enCours).sort((a, b) => (a.dateLivraison || '9999').localeCompare(b.dateLivraison || '9999')).slice(0, 7), d = new Date();
+  z.innerHTML = '<div class="pp-d"><b>' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</b><span>' + esc(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></div>' + rappelsCarteHtml() +
+    (peut('commandes') ? '<section class="carte carte-pad pp-t"><h2>À livrer</h2>' + (cours.length ? cours.map(c => { const dl = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, ret = dl && dl < auj; return '<button data-act="voir-commande" data-id="' + c.id + '"><span><b>' + esc(c.clientNom || '—') + '</b><small>' + esc(resumeLignes(c)) + '</small></span><em class="' + (ret ? 'r' : '') + '">' + (dl ? (ret ? 'retard' : dcourt(dl)) : '—') + '</em></button>'; }).join('') : '<p class="muet" style="margin:0">Aucun travail en cours.</p>') + '</section>' : '');
+}
+/* Encaissements des 7 derniers jours, pour l'affichage « Direction » */
+function semaineHtml() {
+  if (pcAct() !== 'direction' || estTerrain() || !peut('caisse')) return '';
+  const auj = debutJour(new Date()), J = Array.from({ length: 7 }, (x, i) => new Date(auj.getTime() - (6 - i) * 864e5)), V = J.map(j => S.data.paiements.filter(p => { const t = datePay(p); return t && t >= j && t < new Date(j.getTime() + 864e5); }).reduce((t, p) => t + num(p.montant), 0)), mx = Math.max.apply(null, V.concat([1])), tot = V.reduce((a, b) => a + b, 0);
+  return '<section class="carte carte-pad sem"><div class="sem-t"><h2>Encaissements des 7 derniers jours</h2><b>' + fcfa(tot) + '</b></div><div class="sem-g">' + J.map((j, i) => '<div><em>' + (V[i] ? fcfa(V[i]).replace(/\sF$/, '') : '') + '</em><i style="height:' + Math.max(3, Math.round(V[i] * 100 / mx)) + '%"></i><span>' + esc(j.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')) + '<small>' + j.getDate() + '</small></span></div>').join('') + '</div></section>';
 }
 /* Bouton retour à l'écran, sur toutes les pages sauf l'accueil */
 const entete = (titre, sous, actions) => '<div class="entete"><div class="ent-t">' + (S.route && S.route !== 'tableau' ? '<button class="ent-ret" data-act="retour" aria-label="Retour" title="Retour">' + I('fleche-g') + '</button>' : '') + '<div><h1>' + esc(titre) + '</h1>' + (sous ? '<div class="sous">' + sous + '</div>' : '') + '</div></div><div class="actions">' + (actions || '') + '</div></div>';
@@ -831,7 +854,7 @@ PAGES.tableau = function () {
   const TK = touchesHtml();
   return '<div class="acc-m acc-m-' + M + '"><div class="acc-haut">' + enteteHtml() + coteAccHtml(AL) + '</div>' +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
-    carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') +
+    carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') + semaineHtml() +
     (RP => '<div class="acc-duo' + (RP ? '' : ' solo') + '"><div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' + RP + '</div>')(rappelsCarteHtml()) + TK +
     tuilesAccueil() + murHtml() + railHtml() +
     cartePromotion() + encadreAbonnements(true) + '<div class="grille acc-trav">' +
@@ -1599,12 +1622,14 @@ const carteAffichage = () => '<div class="carte carte-pad" style="margin-bottom:
 /* ============ Apparence de l'écran : modèles, couleurs, style, langue ============ */
 const LANGUES = [['fr', 'Français', 'Toute l\'application'], ['ar', 'العربية', 'Arabe, écrit de droite à gauche · menus, accueil et boutons pour l\'instant'], ['en', 'English', 'Anglais · menus, accueil et boutons pour l\'instant']];
 PAGES.apparence = function () {
-  const t = S.f.apT || 'modeles', mod = modeleActuel(), O = [['modeles', 'Banque de modèles'], ['couleurs', 'Couleurs'], ['style', 'Style'], ['langue', 'Langue']];
+  const t = S.f.apT || 'modeles', mod = modeleActuel(), O = [['modeles', 'Banque de modèles'], ['pc', 'Affichage PC'], ['couleurs', 'Couleurs'], ['style', 'Style'], ['langue', 'Langue']];
   const onglets = '<div class="ap-o">' + O.map(([k, l]) => '<button class="' + (t === k ? 'actif' : '') + '" data-act="ap-t" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
   const carte = (act, k, actif, tel, nom, sous) => '<button type="button" class="ap-c' + (actif ? ' actif' : '') + '" data-act="' + act + '" data-k="' + k + '" aria-pressed="' + actif + '">' + tel + '<b>' + esc(nom) + '</b>' + (sous ? '<small>' + esc(sous) + '</small>' : '') + (actif ? '<span class="ap-ok">' + I('ok') + '</span>' : '') + '</button>';
   let corps = '';
   if (t === 'modeles') corps = '<p class="muet ap-i">Un modèle habille tout l\'écran d\'un coup : couleurs du menu, des boutons, du fond et des cartes. ' + MODELES.length + ' modèles : une sélection des meilleurs de DG SCHOOLS et sept modèles créés pour l\'imprimerie. Le choix vaut pour cet appareil.</p>' +
     CAT_MODELES.map(([c, l]) => { const M = MODELES.filter(m => m[2] === c); return M.length ? '<h3 class="ap-h">' + esc(l) + ' <span>' + M.length + '</span></h3><div class="ap-g">' + M.map(m => carte('ap-mod', m[0], (mod || 'i01') === m[0] && (mod || coulActuelle() === 'dg'), telModele(m), m[1], m[13] ? 'Sombre' : m[14] ? 'Verre' : '')).join('') + '</div>' : ''; }).join('');
+  if (t === 'pc') corps = '<p class="muet ap-i">La disposition de l\'écran sur ordinateur : place du menu, des chiffres et des raccourcis. 10 modèles, qui se combinent avec vos couleurs. Sans effet sur téléphone et tablette, ni avec les styles « Menu en haut », « Tuiles » et « Icônes ». Le choix vaut pour cet ordinateur.</p><div class="ap-g ap-g2">' +
+    AFF_PC.map(([id, lib, desc], i) => carte('aff-pc', id, pcAct() === id, '<span class="pcm pcm-' + id + '" aria-hidden="true"><i class="m"></i><i class="c"><u></u><u></u><u></u></i><i class="d"></i></span>', (i + 1) + '. ' + lib, desc)).join('') + '</div>';
   if (t === 'couleurs') corps = '<p class="muet ap-i">Changez seulement les couleurs, en gardant votre style d\'affichage. Chaque carte montre l\'écran tel qu\'il sera.</p><div class="ap-g">' +
     COULEURS.map(([id, lib, n1, n2, ac, tx, fo]) => carte('coul', id, !mod && coulActuelle() === id, miniTel({ menu: n1, accent: ac, fond: fo, carte: '#fff', texte: '#14161c', bouton: tx }), lib)).join('') + '</div>';
   if (t === 'style') { const V = { classique: {}, clair: { menu: '#fff' }, nuit: { menu: '#0A0A0A', fond: '#121212', carte: '#1C1C1C', texte: '#eee', bord: '#2a2a2a' }, compact: { dense: 'c' }, confort: { dense: 'g' }, haut: {}, contraste: { menu: '#000', fond: '#fff', carte: '#fff', texte: '#000', bord: '#000', contraste: 1, accent: '#FFB000' }, verre: { fond: 'linear-gradient(160deg,#2a2a2a,#F5A623)', carte: 'rgba(255,255,255,.72)', verre: 1 } };
@@ -1702,7 +1727,7 @@ POST.parametres = c => {
     S.params = Object.assign({}, S.params, { waveLien: l }); await ecrire(db.collection('parametres').doc('entreprise').set({ waveLien: l }, { merge: true })); journaliser('prix', l ? 'QR code Wave Business enregistré' : 'QR code Wave Business retiré'); majWaveQr(); toast(l ? 'QR code Wave enregistré' : 'QR code Wave retiré'); page(); };
   f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
 };
-const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
+const tuilesAccueil = () => affActuel() !== 'tuiles' && !(pcAct() === 'mosaique' && document.documentElement.classList.contains('pc') && window.innerWidth > 900) ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 const RUBRIQUES = [
   { k: 'tdb', lib: 'Tableau de bord', ic: 'accueil', c: '#2563EB', sous: 'Accueil, rapports, alertes et activité du jour', p: ['tableau', 'moi', 'rapports'] },
   { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'devis', 'commandes', 'clients', 'catalogue', 'vitrine'] },
@@ -5588,6 +5613,8 @@ const ACT = {
   'rap-reglages': () => { const C = rapCfg(); modal({ titre: 'Rappels automatiques', corps: '<p class="muet" style="margin-top:0">Ce que l\'application surveille toute seule. Réglage propre à cet appareil.</p><form id="f-rapc" class="rap-rg">' + RAP_TYPES.map(t => '<label><i style="background:' + t[4] + '">' + I(t[3]) + '</i><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span><input type="checkbox" name="t-' + t[0] + '"' + (C.off[t[0]] ? '' : ' checked') + '></label>').join('') +
       '<label><i style="background:#FFE9BD">' + I('mega') + '</i><span><b>Alerte sonore</b><small>Un son court à chaque rappel, quand l\'application est ouverte</small></span><input type="checkbox" name="son"' + (C.son ? ' checked' : '') + '></label></form>', pied: '<button class="btn btn-clair" id="b-rap-son">' + I('mega') + 'Essayer le son</button><button class="btn btn-orange" id="b-rapc">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => { $('#b-rap-son', el).onclick = rapSon; $('#b-rapc', el).onclick = () => { const f = $('#f-rapc', el), off = {}; RAP_TYPES.forEach(t => { if (!f.querySelector('[name="t-' + t[0] + '"]').checked) off[t[0]] = 1; }); try { localStorage.setItem('dg-rap-cfg', JSON.stringify({ son: f.querySelector('[name=son]').checked, off })); } catch (e) { /* rien */ } fermer(); toast('Rappels réglés'); page(); }; } }); },
+  'aff-pc': d => { if (!AFF_PC.some(x => x[0] === d.k)) return; try { localStorage.setItem('dg-pc', d.k); } catch (e) { /* rien */ } S.ndG = ''; const r = S.route; coque(); allerA(r); toast('Affichage « ' + AFF_PC.find(x => x[0] === d.k)[1] + ' » appliqué sur cet ordinateur'); },
+  'nd-groupe': d => { S.ndG = d.g; const n = $('.nav'); if (n) { n.innerHTML = navHtml(); $$('.nav [data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === S.route)); majBadges(); } },
   'tb-nouveau': () => { const m = $('.tb-nv-m'); if (m) m.hidden = !m.hidden; },
   'fav-editer': () => { const f = favoris(), L = NAV.filter(n => peut(n.id));
     modal({ titre: 'Mes favoris dans le menu', corps: '<p class="muet" style="margin-top:0">Cochez jusqu\'à 6 pages : elles s\'affichent en haut du menu, toujours visibles.</p><div class="fav-l">' + L.map(n => '<label class="fav-c"><input type="checkbox" value="' + n.id + '"' + (f.indexOf(n.id) >= 0 ? ' checked' : '') + '><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + esc(n.lib) + '</span></label>').join('') + '</div>', pied: '<button class="btn btn-clair" data-fav-def>Par défaut</button><button class="btn btn-orange" data-fav-ok>Enregistrer</button>', ouvert: box => {
