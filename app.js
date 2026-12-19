@@ -140,6 +140,7 @@ const P = {
   tel: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
   copier: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   telecharger: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+  liste: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   entree: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   sortieStock: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
@@ -1871,15 +1872,69 @@ PAGES.stock = function () {
   const mv = S.data.mouvements.slice(0, 10), ach = S.data.achats.slice(0, 8);
   return entete('Stock et achats', S.data.stock.length + ' article(s)' + (alertes ? ' · <b style="color:var(--rouge)">' + alertes + ' en alerte</b>' : ''), gere ? btn('Nouvel article', 'nouvel-article', 'btn-clair', 'plus') + btn('Nouvel achat', 'achat', 'btn-orange', 'entree') : '') +
     (gere && S.data.stock.length ? '<div class="grille g3" style="margin-bottom:16px">' + stat('Articles suivis', S.data.stock.length, 'papier, encre, consommables', 'stock', ['#E8F0FC', '#164f96']) + stat('En alerte', alertes, 'sous le seuil minimum', 'alerte', ['#FDECEC', '#a11f1f']) + stat('Valeur du stock', fcfa(valeur), 'au coût moyen d\'achat', 'argent', ['#E5F5EC', '#176b3b']) + '</div>' : '') +
-    (S.data.stock.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-stock" type="search" placeholder="Rechercher un article…" value="' + esc(S.f.stockQ) + '" aria-label="Rechercher"></label></div>' +
-      '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab tab-pile"><thead><tr><th>Article</th><th class="num">Quantité</th>' + (gere ? '<th class="num">Prix unitaire</th>' : '') + '<th class="num">Seuil</th><th></th></tr></thead><tbody>' +
+    (S.data.stock.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-stock" type="search" placeholder="Rechercher un article…" value="' + esc(S.f.stockQ) + '" aria-label="Rechercher"></label><div class="st-v" role="group" aria-label="Affichage">' + [['images', 'Images', 'image'], ['liste', 'Liste', 'liste']].map(([k, lb, ic]) => '<button class="' + ((S.f.stockV || 'images') === k ? 'actif' : '') + '" data-act="st-v" data-k="' + k + '">' + I(ic) + lb + '</button>').join('') + '</div></div>' +
+      ((S.f.stockV || 'images') === 'images' ? stockImages(l, gere) : '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab tab-pile"><thead><tr><th>Article</th><th class="num">Quantité</th>' + (gere ? '<th class="num">Prix unitaire</th>' : '') + '<th class="num">Seuil</th><th></th></tr></thead><tbody>' +
       l.map(a => { const bas = num(a.quantite) <= num(a.seuil); return '<tr><td' + (estAdmin() ? ' class="clic" data-act="modifier-article" data-id="' + a.id + '"' : '') + '><div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc(a.categorie || '') + (a.qteLot ? ' · ' + esc(a.lot || 'lot') + ' de ' + fq(a.qteLot) + ' ' + esc(a.unite || '') : '') + '</div></td>' +
         '<td class="num">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '</td>' + (gere ? '<td class="num">' + (puArticle(a) ? fcfa(puArticle(a)) + '<div class="muet">par ' + esc(a.unite || 'unité') + '</div>' : badge('à saisir', 'b-orange')) + '</td>' : '') + '<td class="num muet">' + fq(num(a.seuil)) + '</td>' +
-        '<td class="num" style="white-space:nowrap">' + (gere ? '<button class="btn btn-clair btn-petit" data-act="achat" data-id="' + a.id + '">' + I('entree') + 'Achat</button> ' : '') + '<button class="btn btn-clair btn-petit" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock">' + I('sortieStock') + 'Sortie</button></td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<td class="num" style="white-space:nowrap">' + (gere ? '<button class="btn btn-clair btn-petit" data-act="achat" data-id="' + a.id + '">' + I('entree') + 'Achat</button> ' : '') + '<button class="btn btn-clair btn-petit" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock">' + I('sortieStock') + 'Sortie</button></td></tr>'; }).join('') + '</tbody></table></div>') +
       '<div class="grille g2">' + (gere ? '<div class="carte carte-pad"><h2>Derniers achats</h2>' + (ach.length ? ach.map(x => '<div class="ligne-liste"><div><b>' + esc(x.articleNom) + '</b> <span class="muet">· ' + esc(x.fournisseur || '') + '</span><div class="muet">' + dcourt(toDate(x.createdAt)) + ' · ' + fq(x.quantite) + ' ' + esc(x.unite || '') + ' · ' + fcfa(x.prixUnitaire) + ' l\'unité</div></div><b>' + fcfa(x.montant) + '</b></div>').join('') : '<p class="muet" style="margin:0">Aucun achat enregistré.</p>') + '</div>' : '') +
       '<div class="carte carte-pad"><h2>Derniers mouvements</h2>' + (mv.length ? mv.map(m => '<div class="ligne-liste"><div><b>' + esc(m.articleNom) + '</b> <span class="muet">· ' + esc(m.motif || '') + '</span><div class="muet">' + dhfmt(toDate(m.createdAt)) + ' · ' + esc(m.par || '') + '</div></div>' + badge((m.type === 'entree' ? '+' : '−') + fq(num(m.qte)), m.type === 'entree' ? 'b-vert' : 'b-orange') + '</div>').join('') : '<p class="muet" style="margin:0">Aucun mouvement.</p>') + '</div></div>'
       : '<div class="carte">' + vide('stock', 'Aucun article en stock', 'Installez le stock de départ (papiers, toners, pochettes, spirales) ou créez vos articles.', estAdmin() ? btn('Installer le stock et les services DG', 'installer-depart', 'btn-orange', 'telecharger') : btn('Nouvel article', 'nouvel-article', 'btn-orange', 'plus')) + '</div>');
 };
+/* Stock en images : chaque article avec sa photo, fond retiré quand il est uni */
+const COUL_CAT_ART = { Papier: '#1EA0E6', 'Encre & toner': '#E5007E', Reliure: '#F5A623', Plastification: '#0891B2', Autre: '#7C3AED' };
+function stockImages(l, gere) {
+  if (!l.length) return '<div class="carte">' + vide('loupe', 'Aucun article trouvé', '') + '</div>';
+  return '<div class="st-g">' + l.map(a => { const bas = num(a.quantite) <= num(a.seuil), c = COUL_CAT_ART[a.categorie] || '#64748B';
+    return '<div class="st-c' + (bas ? ' bas' : '') + '" style="--c:' + c + '"><button class="st-ph"' + (estAdmin() ? ' data-act="st-photo" data-id="' + a.id + '" aria-label="Photo de ' + esc(a.nom) + '"' : ' tabindex="-1"') + '>' +
+      (a.photo ? '<img alt="' + esc(a.nom) + '" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(a.photo) + '&sz=w500">' : '<span class="st-sans">' + I('stock') + (estAdmin() ? '<small>Ajouter une photo</small>' : '') + '</span>') + (bas ? '<em>Sous le seuil</em>' : '') + '</button>' +
+      '<div class="st-i"' + (estAdmin() ? ' data-act="modifier-article" data-id="' + a.id + '"' : '') + '><b>' + esc(a.nom) + '</b><small>' + esc(a.categorie || '') + (gere && puArticle(a) ? ' · ' + fcfa(puArticle(a)) + ' / ' + esc(a.unite || 'unité') : '') + '</small></div>' +
+      '<div class="st-b">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '<span>' + (gere ? '<button class="btn-icone" data-act="achat" data-id="' + a.id + '" aria-label="Achat" title="Achat">' + I('entree') + '</button>' : '') + '<button class="btn-icone" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock" title="Sortie">' + I('sortieStock') + '</button></span></div></div>'; }).join('') + '</div>';
+}
+/* Retire un fond uni : remplissage depuis les bords, puis l'article est centré sur un carré blanc avec une ombre douce */
+function detourer(img, tol, retirer) {
+  const k = Math.min(1, 900 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), p = d.data, masque = new Uint8Array(w * h);
+  let x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
+  if (retirer) {
+    const bord = []; for (let x = 0; x < w; x += 3) { bord.push(x, (h - 1) * w + x); } for (let y = 0; y < h; y += 3) { bord.push(y * w, y * w + w - 1); }
+    const moy = [0, 1, 2].map(ch => { const v = bord.map(i => p[i * 4 + ch]).sort((a, b) => a - b); return v[v.length >> 1]; });
+    const dist = i => Math.abs(p[i * 4] - moy[0]) + Math.abs(p[i * 4 + 1] - moy[1]) + Math.abs(p[i * 4 + 2] - moy[2]);
+    const pile = bord.filter(i => dist(i) < tol * 3); pile.forEach(i => { masque[i] = 1; });
+    while (pile.length) { const i = pile.pop(), x = i % w, y = (i / w) | 0;
+      [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].forEach(([a, b]) => { if (a < 0 || b < 0 || a >= w || b >= h) return; const j = b * w + a; if (!masque[j] && dist(j) < tol * 3) { masque[j] = 1; pile.push(j); } }); }
+    x0 = w; y0 = h; x1 = 0; y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x;
+      if (masque[i]) { p[i * 4 + 3] = 0; continue; }
+      const voisin = (x > 0 && masque[i - 1]) || (x < w - 1 && masque[i + 1]) || (y > 0 && masque[i - w]) || (y < h - 1 && masque[i + w]); if (voisin) p[i * 4 + 3] = 150;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 <= x0 || y1 <= y0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+    g.putImageData(d, 0, 0);
+  }
+  const T = 1000, cw = x1 - x0 + 1, ch = y1 - y0 + 1, e = Math.min(T * 0.82 / cw, T * 0.78 / ch), dw = cw * e, dh = ch * e, ox = (T - dw) / 2, oy = (T - dh) / 2 - T * 0.03;
+  const o = document.createElement('canvas'); o.width = o.height = T; const q = o.getContext('2d'); q.fillStyle = '#fff'; q.fillRect(0, 0, T, T);
+  if (retirer) { const gr = q.createRadialGradient(T / 2, oy + dh, 4, T / 2, oy + dh, dw * 0.55); gr.addColorStop(0, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.save(); q.translate(T / 2, oy + dh); q.scale(1, 0.16); q.translate(-T / 2, -(oy + dh)); q.fillStyle = gr; q.beginPath(); q.arc(T / 2, oy + dh, dw * 0.55, 0, 7); q.fill(); q.restore(); }
+  q.drawImage(c, x0, y0, cw, ch, ox, oy, dw, dh); return o;
+}
+function formPhotoArticle(a) {
+  let img = null, rendu = null;
+  modal({ titre: 'Photo de « ' + a.nom + ' »', corps: (a.photo ? '<div class="st-avant"><img alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(a.photo) + '&sz=w500"><span>Photo actuelle</span></div>' : '') +
+      '<form id="f-sp">' + champ('Nouvelle photo (prise de face, sur un fond uni de préférence)', '<input type="file" name="ph" accept="image/*" capture="environment">') +
+      '<label class="check"><input type="checkbox" name="det" checked> Retirer le fond automatiquement</label><div class="champ"><label>Finesse du détourage</label><input type="range" name="tol" min="6" max="40" value="16"></div>' +
+      '<div class="st-prev" hidden><div><canvas id="sp-a"></canvas><span>Avant</span></div><div><canvas id="sp-b"></canvas><span>Après</span></div></div>' +
+      '<p class="muet" style="font-size:13px">Fond chargé ou objet de la même couleur que le fond ? Utilisez le prompt ST-01 de la <a href="#/graphique">Banque graphique</a> pour obtenir une photo propre, puis déposez-la ici.</p></form>',
+    pied: (a.photo ? '<button class="btn btn-clair" id="b-sp-x" style="margin-right:auto">' + I('x') + 'Retirer la photo</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-sp" disabled>' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { const f = $('#f-sp', el), b = $('#b-sp', el);
+      const maj = () => { if (!img) return; rendu = detourer(img, num(f.tol.value), f.det.checked); const A = $('#sp-a', el), B = $('#sp-b', el); [[A, img], [B, rendu]].forEach(([cv, src]) => { const k = 300 / Math.max(src.width, src.height); cv.width = src.width * k; cv.height = src.height * k; cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height); }); $('.st-prev', el).hidden = false; b.disabled = false; };
+      f.ph.onchange = () => { const fi = f.ph.files[0]; if (!fi) return; const u = URL.createObjectURL(fi), im = new Image(); im.onload = () => { img = im; maj(); URL.revokeObjectURL(u); }; im.src = u; };
+      f.det.onchange = maj; f.tol.oninput = maj;
+      if ($('#b-sp-x', el)) $('#b-sp-x', el).onclick = async () => { await ecrire(db.collection('stock').doc(a.id).update({ photo: null, updatedAt: now() }), 'Photo retirée'); fermer(); };
+      b.onclick = async () => { if (!rendu) return; b.disabled = true; b.textContent = 'Envoi…';
+        try { const blob = await new Promise(r => rendu.toBlob(r, 'image/jpeg', 0.9)); const id = await envoyerImageDrive(new File([blob], 'stock.jpg', { type: 'image/jpeg' }), 'stock-' + a.nom, 'image');
+          await ecrire(db.collection('stock').doc(a.id).update({ photo: id, updatedAt: now() }), 'Photo enregistrée'); journaliser('stock', 'Photo de l\'article « ' + a.nom + ' »'); fermer(); }
+        catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; toast('Erreur : ' + (e.message || e), true); } }; } });
+}
 POST.stock = c => { const q = $('#q-stock', c); if (q) q.oninput = () => { S.f.stockQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-stock'); n.focus(); n.setSelectionRange(pos, pos); }; };
 function formArticle(a) {
   const nouveau = !a; a = a || { unite: 'feuille', categorie: 'Papier', seuil: 0, quantite: 0, qteLot: 500, lot: 'rame' };
@@ -4672,6 +4727,8 @@ const ACT = {
   'msg-suppr': async d => { if (!await confirmer('Retirer ce message du bandeau ?', 'Retirer', true)) return; sauverAccueil({ messages: (acc().messages || []).filter(m => m.id !== d.id) }, 'Message retiré'); page(); },
   coul: d => { appliquerModele(''); appliquerCoul(d.k); page(); toast('Couleurs « ' + (COULEURS.find(x => x[0] === d.k) || [])[1] + ' » appliquées sur cet appareil'); },
   'ap-t': d => { S.f.apT = d.k; page(); },
+  'st-v': d => { S.f.stockV = d.k; page(); },
+  'st-photo': d => { const a = S.data.stock.find(x => x.id === d.id); if (a) formPhotoArticle(a); },
   'gr-t': d => { S.f.grT = d.k; S.f.grC = 'tout'; page(); },
   'gr-c': d => { S.f.grC = d.k; page(); },
   'gr-ajout': d => formGraph(d.k || ''),
