@@ -98,6 +98,8 @@ const P = {
   supprimer: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
   ok: '<path d="M20 6 9 17l-5-5"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  lune: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 7.500 7.500 0 1 0 20 14.500z"/>',
   chevrons: '<path d="m6 6 6 6-6 6M13 6l6 6-6 6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   cloche: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
@@ -460,7 +462,7 @@ function coque() {
   const court = { tableau: 'Accueil', comptoir: 'Comptoir', production: 'Atelier', caisse: 'Caisse', stock: 'Stock', commandes: 'Commandes', clients: 'Clients' };
   $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo"><span class="logo-n">' + logoSVG(true) + '</span><span class="logo-c">' + logoSVG(false) + '</span><button class="btn-icone sb-bascule" data-act="menu-bascule" aria-label="Réduire ou agrandir le menu" title="Réduire ou agrandir le menu">' + I('replier') + '</button></div><nav class="nav" aria-label="Menu principal">' +
     groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '" title="' + esc(n.lib) + '"><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + n.lib + '</span></a>').join('')).join('') +
-    '</nav><div class="moi"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div>' +
+    '</nav><div class="moi"><a class="moi-l" href="#/moi" title="Mon espace"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div></a>' +
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
     '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></header>' +
     '<main class="contenu" id="contenu"></main></div>' +
@@ -507,9 +509,8 @@ const ACTIONS_ACC = [
 ];
 /* Prénom affiché à l'accueil : celui choisi sur la carte professionnelle, sinon le deuxième mot du nom */
 function salutNom() {
-  const mots = String(S.profil.nom || '').trim().split(/\s+/), appel = S.user ? String(ficheDe(S.user.uid).appel || '').trim() : '';
-  if (appel) return appel;
-  return mots.length > 2 ? mots[1] + ' ' + mots[0][0].toUpperCase() + '.' : mots.join(' ');
+  const appel = S.user ? String(ficheDe(S.user.uid).appel || '').trim() : '';
+  return appel || String(S.profil.nom || '').trim();
 }
 /* Décor du bandeau d'accueil : une presse, ses encres et le ruban de couleurs */
 const DECOR_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
@@ -569,6 +570,30 @@ function notifications() {
 }
 function majCloche() { const n = S.profil ? notifications().length : 0; $$('.tb-nb').forEach(e => { e.textContent = n > 9 ? '9+' : String(n); e.hidden = !n; }); }
 const actionsAccueil = () => ACTIONS_ACC.filter(a => peut(a.page) && !(a.argent && role() === 'operateur')).slice(0, 4);
+/* Trois modèles d'accueil : mêmes informations, habillage différent */
+const MODELES_ACC = [['b', 'Noir et or (conseillé)'], ['a', 'Clair et doux'], ['c', 'Compact']];
+const modeleAcc = () => { const m = S.f.accVar || acc().modele; return MODELES_ACC.some(x => x[0] === m) ? m : 'b'; };
+/* Date du calendrier grégorien et date du calendrier hégirien (calcul d'Oumm al-Qura : un jour d'écart est possible avec l'observation de la lune) */
+function datesHtml() {
+  const d = new Date(), g = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); let h = '';
+  try { h = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d).replace(/\s*(AH|ap\. H\.|de l[’']Hégire)\s*$/i, '') + ' H'; } catch (e) { h = ''; }
+  return '<div class="acc-dates"><span>' + I('cal') + esc(g.charAt(0).toUpperCase() + g.slice(1)) + '</span>' + (h && /\d{4}/.test(h) ? '<span>' + I('lune') + esc(h) + '</span>' : '') + '</div>';
+}
+/* Le fil DG en bande déroulante, sur une ligne, juste sous les images */
+function filBandeHtml() {
+  const A = acc(); if (!A.fil) return '';
+  const L = []; messagesPourMoi().forEach(m => L.push(['Équipe', m.t])); (A.offres || []).filter(Boolean).forEach(o => L.push(['Offre', o])); (A.slogans || []).filter(Boolean).forEach(t => L.push(['', t]));
+  if (!L.length) return '';
+  const h = L.map(x => '<span>' + (x[0] ? '<em>' + x[0] + '</em>' : '') + esc(x[1]) + '</span>').join(''), sec = Math.max(16, L.length * ({ lente: 9, normale: 6.5, rapide: 4.5 }[A.vitesse] || 6.5));
+  return '<section class="fil-b" aria-label="Le fil DG"><b>Le fil DG</b><div class="fil-b-z"><p style="animation-duration:' + Math.round(sec) + 's">' + h + '<i aria-hidden="true" style="display:contents">' + h + '</i></p></div>' + (estAdmin() ? '<a href="#/messages" aria-label="Écrire un message au personnel" title="Écrire un message">' + I('crayon') + '</a>' : '') + '</section>';
+}
+function suiviHtml(cours, duJour, AL, modele) {
+  const G = [['En attente', cours.filter(c => ['reçue', 'maquette', 'BAT validé'].indexOf(c.statut) >= 0).length, '#F5A623'], ['En production', cours.filter(c => c.statut === 'impression' || c.statut === 'finition').length, '#1F6FD1'], ['Prêtes à livrer', cours.filter(c => c.statut === 'prête').length, '#1E8E4E']];
+  return '<div class="carte carte-pad suivi"><div class="cj-t"><i class="s-ic">' + I('atelier') + '</i><h2>Suivi quotidien des commandes</h2>' + (peut('production') ? '<a href="#/production" aria-label="Voir l\'atelier">' + I('chevrons') + '</a>' : '') + '</div>' +
+    (modele !== 'a' ? '<div class="suivi-c">' + [['Reçues aujourd\'hui', duJour.length, '#6A2FA8']].concat(G).map(g => '<div style="--c:' + g[2] + '"><b>' + g[1] + '</b><span>' + g[0] + '</span></div>').join('') + '</div>'
+      : anneauCommandes(cours) + '<p class="suivi-j">' + I('commandes') + '<span>Reçues aujourd\'hui</span><b>' + duJour.length + '</b></p>') +
+    (AL.length ? '<div class="acc-al">' + AL.map(x => '<a class="al-' + x[3] + '" href="' + x[0] + '"' + (x[4] ? ' data-act="acc-filtre" data-k="' + x[4] + '"' : '') + '>' + I(x[1]) + '<span>' + esc(x[2]) + '</span>' + I('chevron') + '</a>').join('') + '</div>' : '<p class="muet" style="margin:10px 0 0">Aucune alerte : rien n\'est en retard.</p>') + '</div>';
+}
 function anneauCommandes(cours) {
   const G = [['En attente', cours.filter(c => ['reçue', 'maquette', 'BAT validé'].indexOf(c.statut) >= 0).length, '#F5A623'], ['En production', cours.filter(c => c.statut === 'impression' || c.statut === 'finition').length, '#1F6FD1'], ['Prêtes à livrer', cours.filter(c => c.statut === 'prête').length, '#1E8E4E']];
   const tot = G.reduce((s, g) => s + g[1], 0), R = 42, C = 2 * Math.PI * R; let pos = 0;
@@ -597,16 +622,13 @@ PAGES.tableau = function () {
   if (pretes) AL.push(['#/livraisons', 'livraison', pretes + ' commande(s) prête(s) à remettre au client', 'vert']);
   if (alertes.length) AL.push(['#/stock', 'stock', alertes.length + ' article(s) à racheter', 'orange']);
   if (voirArgent && nbImp) AL.push(['#/commandes', 'argent', nbImp + ' commande(s) non soldée(s) · ' + fcfa(impayes) + ' à encaisser', 'orange', 'impayees']);
-  return '<div class="acc-tete"><div class="entete acc-hero">' + diapoHtml() + '<div class="acc-id">' + (ph ? '<img class="acc-ph" alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(ph) + '&sz=w400">' : '<span class="acc-ph">' + esc(initiales(S.profil.nom)) + '</span>') +
-    '<div><h1>' + (h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ' ' + esc(salutNom()) + '</h1><div class="sous">' + esc(ROLES[role()] || '') + '</div></div></div>' +
-    '<button class="btn-icone acc-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></div></div>' +
+  const M = modeleAcc();
+  return '<div class="acc-m acc-m-' + M + '">' + enteteHtml() +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
-    bandeWaveHtml() + carteDemandes() +
-    '<div class="grille g2 acc-bloc">' + (acc().chiffres ? '<div class="carte carte-pad cj"><div class="cj-t"><i>' + I('rapports') + '</i><h2>Chiffres du jour</h2>' + (peut('rapports') ? '<a href="#/rapports" aria-label="Voir tous les rapports">' + I('chevrons') + '</a>' : '') + '</div>' +
-      ligne('barres', 'Commandes', duJour.length) + (voirArgent ? ligne('barres', 'Encaissements', F(jour)) + ligne('barres', 'Chiffre d\'affaires', F(caJour)) : ligne('barres', 'Articles sous le seuil', alertes.length)) + '</div>' : '') +
-    '<div class="carte carte-pad"><h2>État des commandes</h2>' + anneauCommandes(cours) +
-    (AL.length ? '<div class="acc-al"><p class="lbl" style="margin:12px 0 6px">Alertes</p>' + AL.map(x => '<a class="al-' + x[3] + '" href="' + x[0] + '"' + (x[4] ? ' data-act="acc-filtre" data-k="' + x[4] + '"' : '') + '>' + I(x[1]) + '<span>' + esc(x[2]) + '</span>' + I('chevron') + '</a>').join('') + '</div>' : '<p class="muet" style="margin:12px 0 0">Aucune alerte : rien n\'est en retard.</p>') + '</div></div>' +
-    (murHtml() ? '<div class="acc-haut">' + murHtml() + filHtml() + '</div>' : filHtml()) + tuilesAccueil() + touchesHtml() + railHtml() +
+    carteDemandes() +
+    '<div class="grille g2 acc-bloc">' + suiviHtml(cours, duJour, AL, M) + (acc().chiffres ? '<div class="carte carte-pad cj"><div class="cj-t"><i>' + I('rapports') + '</i><h2>Chiffres du jour</h2>' + (peut('rapports') ? '<a href="#/rapports" aria-label="Voir tous les rapports">' + I('chevrons') + '</a>' : '') + '</div>' +
+      ligne('barres', 'Commandes', duJour.length) + (voirArgent ? ligne('barres', 'Encaissements', F(jour)) + ligne('barres', 'Chiffre d\'affaires', F(caJour)) : ligne('barres', 'Articles sous le seuil', alertes.length)) + '</div>' : '') + '</div>' +
+    tuilesAccueil() + touchesHtml() + murHtml() + railHtml() +
     cartePromotion() + encadreAbonnements(true) + '<div class="grille">' +
     '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/production">Voir l\'atelier</a></div>' +
     (aLivrer.length ? '<div class="tableau-wrap"><table class="tab"><tbody>' + aLivrer.map(c => {
@@ -614,7 +636,7 @@ PAGES.tableau = function () {
       return '<tr class="clic" data-act="voir-commande" data-id="' + c.id + '"><td><div class="fort">' + esc(c.clientNom) + '</div><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></td>' +
         '<td>' + badge(c.statut) + '</td><td class="num"><div class="' + (retard ? 'fort' : '') + '" style="' + (retard ? 'color:var(--rouge)' : '') + '">' + (d ? dcourt(d) : '—') + '</div><div class="muet">livraison</div></td></tr>';
     }).join('') + '</tbody></table></div>' : vide('ok', 'Aucun travail en cours', 'Les nouvelles commandes apparaîtront ici.')) + '</div>' +
-    '</div>' + reseauxHtml();
+    '</div>' + reseauxHtml() + '</div>';
 };
 const resumeLignes = c => (c.lignes || []).map(l => l.designation).filter(Boolean).join(', ').slice(0, 60) || '—';
 
@@ -3726,6 +3748,7 @@ PAGES.messages = function () {
     '<div class="carte carte-pad"><h2>Messages publiés</h2>' + (M.length ? M.map(m => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + esc(m.t) + '</div><div class="muet">' + esc(CIBLES_MSG[m.cible] || CIBLES_MSG.tous) + ' · ' + (m.fin && m.fin < auj ? 'terminé le ' : 'jusqu\'au ') + esc((m.fin || '').split('-').reverse().join('/')) + (m.important ? ' · important' : '') + '</div>' + lecteursHtml(m) + '</div><div style="display:flex;gap:6px;align-items:center">' + (m.fin && m.fin < auj ? badge('Terminé', 'b-gris') : badge('En cours', 'b-vert')) + '<button class="btn-icone" data-act="msg-suppr" data-id="' + esc(m.id) + '" aria-label="Retirer ce message">' + I('x') + '</button></div></div>').join('') : '<p class="muet" style="margin:0">Aucun message pour l\'instant. Le bandeau affiche vos messages d\'accueil.</p>') + '</div></div>' +
     '<div class="carte carte-pad"><h2>Réglages de l\'accueil</h2><form id="f-acc">' +
     '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> Les chiffres du jour</label><label class="check"><input type="checkbox" name="mur"' + (A.mur !== false ? ' checked' : '') + '> Le mur des travaux (images qui défilent)</label>' +
+    '<div class="ligne-champs">' + champ('Modèle de l\'accueil', select('modele', MODELES_ACC.map(m => ({ v: m[0], l: m[1] })), A.modele || 'b')) + champ('Présentation des dates', select('entete', ENTETES_ACC.map(m => ({ v: m[0], l: m[1] })), A.entete || 'e')) + '</div>' +
     champ('Vitesse du bandeau', select('vitesse', [{ v: 'lente', l: 'Lente' }, { v: 'normale', l: 'Normale' }, { v: 'rapide', l: 'Rapide' }], A.vitesse)) +
     champ('Messages d\'accueil (un par ligne)', '<textarea name="slogans" style="min-height:150px">' + esc((A.slogans || []).join('\n')) + '</textarea>') +
     champ('Offres du moment (une par ligne)', '<textarea name="offres" placeholder="Ex. : Cartes de visite : 100 offertes pour 500 commandées">' + esc((A.offres || []).join('\n')) + '</textarea>') +
@@ -3749,7 +3772,7 @@ POST.messages = c => {
     const fb = v(g, 'facebook'), tt = v(g, 'tiktok'); if ((fb && !lienSur(fb)) || (tt && !lienSur(tt))) return toast('Les adresses Facebook et TikTok doivent commencer par https://', true);
     const touches = $$('[data-tk]', g).filter(x => x.checked).map(x => x.value); if (touches.length > 12) return toast('12 touches rapides au maximum (' + touches.length + ' cochées).', true);
     const rel = v(g, 'relaisUrl'); if (rel && !/^https:\/\/script\.google\.com\/macros\/s\/[-\w]+\/exec$/.test(rel)) return toast('L\'adresse du relais doit ressembler à https://script.google.com/macros/s/…/exec', true);
-    sauverAccueil({ relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
+    sauverAccueil({ modele: v(g, 'modele') || 'b', entete: v(g, 'entete') || 'e', relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
 };
 
 /* ============ Bibliothèque des réalisations (images sur le Google Drive de l'entreprise) et mur des travaux ============ */
@@ -3900,7 +3923,7 @@ POST.vitrine = c => {
 /* La journée de travail se termine à 5 h du matin : un départ à 3 h compte pour la veille */
 const jourTravail = d => isoJour(new Date((d || new Date()).getTime() - 5 * 36e5));
 const ptg = () => Object.assign({ libre: false, debut: '08:00', tolerance: 10, fiches: {} }, S.pointage || {});
-const ficheDe = uid => Object.assign({ mat: '', poste: '', tel: '', photo: '', debut: '', appel: '' }, (ptg().fiches || {})[uid] || {});
+const ficheDe = uid => Object.assign({ mat: '', poste: '', tel: '', photo: '', debut: '', appel: '', civ: '' }, (ptg().fiches || {})[uid] || {});
 const personnel = () => (estAdmin() ? S.data.users.filter(u => u.actif) : [Object.assign({ id: S.user.uid }, S.profil)]).slice().sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
 const hm = d => d ? String(d.getHours()).padStart(2, '0') + ' h ' + String(d.getMinutes()).padStart(2, '0') : '—';
 const minutesHM = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : 480; };
@@ -3987,7 +4010,7 @@ function formFichePro(u) {
     titre: 'Carte de ' + u.nom,
     corps: '<div id="apercu-carte">' + carteHtml(u, '') + '</div><form id="f-fiche" style="margin-top:14px"><div class="ligne-champs">' + champ('Poste affiché sur la carte', input('poste', f.poste, 'maxlength="40" placeholder="' + esc(ROLES[u.role] || '') + '"')) + champ('Téléphone', input('tel', f.tel, 'maxlength="20" inputmode="tel" placeholder="07 00 00 00 00"')) + '</div>' +
       '<div class="ligne-champs">' + champ('Matricule', input('mat', f.mat, 'maxlength="12" required')) + champ('Heure d\'arrivée prévue', input('debut', f.debut, 'type="time"')) + '</div>' +
-      champ('Nom affiché à l\'accueil (« Bonjour … »)', input('appel', f.appel, 'maxlength="30" placeholder="Laissez vide pour le nom du compte"')) + '<div class="champ"><label>Photo d\'identité</label><input type="file" name="photo" accept="image/*"><span class="muet" style="font-size:12.5px">' + (relie ? 'Photo de face, fond clair. Elle est rangée dans le Google Drive de l\'entreprise, dossier du personnel.' : 'La banque d\'images Google Drive n\'est pas reliée : la carte portera les initiales.') + '</span></div></form>',
+      '<div class="ligne-champs">' + champ('Civilité', select('civ', [{ v: '', l: '—' }, { v: 'M.', l: 'Monsieur (M.)' }, { v: 'Mme', l: 'Madame (Mme)' }, { v: 'Mlle', l: 'Mademoiselle (Mlle)' }], f.civ || '')) + champ('Nom affiché à l\'accueil', input('appel', f.appel, 'maxlength="40" placeholder="Vide : nom du compte"')) + '</div>' + '<div class="champ"><label>Photo d\'identité</label><input type="file" name="photo" accept="image/*"><span class="muet" style="font-size:12.5px">' + (relie ? 'Photo de face, fond clair. Elle est rangée dans le Google Drive de l\'entreprise, dossier du personnel.' : 'La banque d\'images Google Drive n\'est pas reliée : la carte portera les initiales.') + '</span></div></form>',
     pied: '<button class="btn btn-clair" data-act="ptg-carte-une" data-id="' + esc(u.id) + '">' + I('imprimer') + 'Imprimer cette carte</button><button class="btn btn-orange" id="b-fiche">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => {
       if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { const a = $('#apercu-carte', el); if (a) a.innerHTML = carteHtml(u, q); }).catch(() => {});
@@ -3995,7 +4018,7 @@ function formFichePro(u) {
       b.onclick = async () => {
         const mat = v(fm, 'mat').toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (!mat) return toast('Le matricule est obligatoire.', true);
         if (Object.keys(ptg().fiches || {}).some(k => k !== u.id && (ptg().fiches[k] || {}).mat === mat)) return toast('Ce matricule est déjà celui d\'un autre employé.', true);
-        const d = { mat, poste: v(fm, 'poste'), tel: v(fm, 'tel'), debut: v(fm, 'debut'), appel: v(fm, 'appel'), photo: f.photo || '' }, file = fm.querySelector('[name=photo]').files[0];
+        const d = { mat, poste: v(fm, 'poste'), tel: v(fm, 'tel'), debut: v(fm, 'debut'), appel: v(fm, 'appel'), civ: v(fm, 'civ'), photo: f.photo || '' }, file = fm.querySelector('[name=photo]').files[0];
         b.disabled = true;
         try { if (file) { if (!/^image\//.test(file.type)) throw new Error('Ce fichier n\'est pas une image.'); b.textContent = 'Envoi de la photo…'; d.photo = await envoyerImageDrive(file, 'Photo ' + u.nom, 'photo'); }
           await sauverPointage({ fiches: Object.assign({}, ptg().fiches, { [u.id]: d }) }); journaliser('pointage', 'Carte professionnelle de ' + u.nom + ' modifiée'); toast('Carte enregistrée'); fermer(); page();
@@ -4094,7 +4117,7 @@ const lecteursHtml = m => { if (!estAdmin()) return ''; const r = lecteursDe(m);
 
 /* ============ Paiement Wave Business : le QR code du marchand, à faire scanner par le client ============ */
 const lienWave = () => { const u = String((S.params || {}).waveLien || '').trim(); try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)wave\.com$/i.test(x.hostname) ? x.href : ''; } catch (e) { return ''; } };
-function majWaveQr() { const l = lienWave(); if (!l) { S.waveQrImg = ''; S.waveQrLien = ''; return; } if (S.waveQrLien === l && S.waveQrImg) return; S.waveQrLien = l; qrImage(l, 520).then(q => { if (S.waveQrLien === l) { S.waveQrImg = q; $$('img.wave-qr').forEach(i => { i.src = q; }); } }).catch(() => {}); }
+function majWaveQr() { const l = lienWave(); if (!l) { S.waveQrImg = ''; S.waveQrLien = ''; return; } if (S.waveQrLien === l && S.waveQrImg) return; S.waveQrLien = l; qrImage(l, 520).then(q => { if (S.waveQrLien === l) { S.waveQrImg = q; $$('img.wave-qr, img.wave-qr-mini').forEach(i => { i.src = q; }); } }).catch(() => {}); }
 function ouvrirWave(montant, objet) {
   if (!lienWave()) return toast(estAdmin() ? 'Enregistrez d\'abord votre QR code Wave Business dans Paramètres.' : 'Le QR code Wave Business n\'est pas encore enregistré.', true);
   majWaveQr();
@@ -4126,6 +4149,75 @@ async function lireQrImage(file) {
     return '';
   } finally { URL.revokeObjectURL(u); }
 }
+
+/* ============ En-tête de l'accueil : salutation, espace personnel, QR Wave, dates, images, fil DG ============ */
+const ENTETES_ACC = [['e', 'Éphémérides posées sur les images (conseillé)'], ['r', 'Ruban de dates sous le nom'], ['h', 'Fine bande de dates tout en haut']];
+const enteteAcc = () => { const e = S.f.accEnt || acc().entete; return ENTETES_ACC.some(x => x[0] === e) ? e : 'e'; };
+const civDe = uid => { const c = String(ficheDe(uid).civ || ''); return ['M.', 'Mme', 'Mlle'].indexOf(c) >= 0 ? c : ''; };
+function salutLigne() {
+  const h = new Date().getHours(), b = h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir', c = S.user ? civDe(S.user.uid) : '', t = { 'M.': 'Monsieur', Mme: 'Madame', Mlle: 'Mademoiselle' }[c];
+  if (role() === 'pdg' && t) return b + ' ' + t + (c === 'M.' ? ' le' : ' la') + ' PDG,';
+  return b + (t ? ' ' + t : '') + ',';
+}
+const nomComplet = () => { const c = S.user ? civDe(S.user.uid) : ''; return (c ? c + ' ' : '') + salutNom(); };
+/* Les deux calendriers : grégorien en français, hégirien (Oumm al-Qura) en français et en arabe */
+function datesDuJour() {
+  const d = new Date(), o = { jour: d.toLocaleDateString('fr-FR', { weekday: 'long' }), jc: d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''), j: d.getDate(), mois: d.toLocaleDateString('fr-FR', { month: 'long' }), mc: d.toLocaleDateString('fr-FR', { month: 'short' }), an: d.getFullYear(), hj: '', hm: '', hy: '', ar: '' };
+  try { new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(d).forEach(p => { if (p.type === 'day') o.hj = p.value; if (p.type === 'month') o.hm = p.value; if (p.type === 'year') o.hy = p.value; }); } catch (e) { /* calendrier indisponible */ }
+  try { o.ar = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch (e) { o.ar = ''; }
+  if (!/^\d{4}$/.test(o.hy)) { o.hj = o.hm = o.hy = o.ar = ''; }
+  return o;
+}
+const capit = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+function dateHtml(v) {
+  const D = datesDuJour(), hij = D.hy ? D.hj + ' ' + D.hm + ' ' + D.hy + ' H' : '', ar = D.ar ? '<span class="ar" lang="ar" dir="rtl">' + esc(D.ar) + '</span>' : '';
+  if (v === 'e') return '<div class="hx-tuiles"><div class="hx-tu"><b>' + D.j + '</b><span><em>' + esc(capit(D.jour)) + '</em>' + esc(D.mois + ' ' + D.an) + '</span></div>' +
+    (hij ? '<div class="hx-tu h"><b>' + esc(D.hj) + '</b><span><em>' + esc(capit(D.hm) + ' ' + D.hy) + '</em>' + ar + '</span></div>' : '') + '</div>';
+  if (v === 'h') return '<div class="hx-haut"><span>' + I('cal') + esc(capit(D.jour) + ' ' + D.j + ' ' + D.mois + ' ' + D.an) + '</span>' + (hij ? '<span class="d-h">' + ar + '<i>' + esc(hij) + '</i></span>' : '') + '</div>';
+  return '<div class="hx-ruban"><span>' + I('cal') + '<b>' + esc(capit(D.jc) + '. ' + D.j + ' ' + D.mc + ' ' + D.an) + '</b></span>' + (hij ? '<i class="sep" aria-hidden="true"></i><span>' + I('lune') + esc(hij) + '</span>' + (ar ? '<i class="sep" aria-hidden="true"></i>' + ar : '') : '') + '</div>';
+}
+/* Flux de couleurs en arrière-plan : de fins rubans d'encre qui ondulent sans fin */
+const FLUX_ACC = (() => {
+  const C = ['#1EA0E6', '#E5007E', '#FFC400', '#F5A623', '#8E24AA', '#00A86B', '#1565E0'];
+  const vague = (y, a, c, w, op) => '<path d="M0 ' + y + ' Q150 ' + (y - a) + ' 300 ' + y + ' T600 ' + y + ' T900 ' + y + ' T1200 ' + y + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round" opacity="' + op + '"/>';
+  let g1 = '', g2 = '';
+  for (let i = 0; i < 7; i++) { g1 += vague(18 + i * 21, 14 + (i % 3) * 9, C[i], 1.300 + (i % 2) * .900, .55); g2 += vague(28 + i * 19, 22 - (i % 3) * 6, C[(i + 3) % 7], 1 + (i % 3) * .600, .4); }
+  return '<svg class="hx-flux" viewBox="0 0 600 170" preserveAspectRatio="none" aria-hidden="true"><g class="f1">' + g1 + '</g><g class="f2">' + g2 + '</g></svg>';
+})();
+/* Le QR de paiement n'apparaît qu'à ceux qui encaissent (direction, gérant, caisse) */
+function qrHeroHtml() {
+  if (!peut('comptoir')) return '';
+  if (lienWave()) { majWaveQr(); return '<button class="hx-qr" data-act="wave-qr" aria-label="Afficher le QR code Wave Business"><img class="wave-qr-mini" alt="QR code Wave Business" src="' + (S.waveQrImg || '') + '"><span>Payer par Wave</span></button>'; }
+  return estAdmin() ? '<a class="hx-qr vide" href="#/parametres" aria-label="Ajouter le QR code Wave Business">' + I('qr') + '<span>Ajouter QR Wave</span></a>' : '';
+}
+function enteteHtml() {
+  const v = enteteAcc(), ph = S.user ? ficheDe(S.user.uid).photo : '';
+  return '<div class="acc-tete"><div class="hx hx-' + v + '">' + FLUX_ACC + (v === 'h' ? dateHtml('h') : '') +
+    '<div class="hx-id">' + (ph ? '<img class="hx-ph" alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(ph) + '&sz=w400">' : '<span class="hx-ph">' + esc(initiales(S.profil.nom)) + '</span>') +
+    '<div class="hx-nom"><p class="hx-bj">' + esc(salutLigne()) + '</p><h1>' + esc(nomComplet()) + '</h1><a class="hx-esp" href="#/moi">' + I(role() === 'pdg' ? 'bouclier' : 'equipe') + '<span>' + (role() === 'pdg' ? 'Espace PDG' : 'Mon espace') + '</span>' + I('chevron') + '</a></div>' +
+    qrHeroHtml() + '<button class="btn-icone hx-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></div>' +
+    (v === 'r' ? dateHtml('r') : '') + '<div class="hx-dia">' + diapoHtml() + (v === 'e' ? dateHtml('e') : '') + '</div></div>' + filBandeHtml() + '</div>';
+}
+/* ============ Mon espace : le profil complet de la personne connectée ============ */
+PAGES.moi = function () {
+  const p = S.profil || {}, uid = S.user.uid, r = role(), assoc = estAssocie(), f = ficheDe(uid), c = civDe(uid);
+  const ligneI = (l, val) => val ? '<div class="mi-l"><span>' + esc(l) + '</span><b>' + val + '</b></div>' : '';
+  const finA = assoc && p.fin ? toDate(p.fin) : null;
+  const acces = assoc ? MODULES_ASSOC.filter(m => droitA(m.k)).map(m => '<div class="mi-a"><b>' + esc(m.lib) + '</b>' + badge(droitA(m.k) === 'ecrire' ? 'Lecture et écriture' : 'Lecture seule', droitA(m.k) === 'ecrire' ? 'b-vert' : 'b-bleu') + '</div>').join('')
+    : NAV.filter(n => peut(n.id)).map(n => '<a class="mi-p" href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '<span>' + esc(n.lib) + '</span></a>').join('');
+  const mois = jourTravail().slice(0, 7), P = assoc ? [] : S.data.pointages.filter(x => x.uid === uid && String(x.jour).slice(0, 7) === mois);
+  return entete(r === 'pdg' ? 'Espace PDG' : 'Mon espace', esc(nomComplet()) + ' · ' + esc(ROLES[r] || r), (r === 'pdg' ? btn('Sécurité, associés et journal', 'aller', 'btn-noir', 'bouclier', ' data-r="pdg"') : '') + btn('Paramètres du compte', 'aller', 'btn-clair', 'reglages', ' data-r="parametres"')) +
+    '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px">' +
+    (assoc ? '' : '<div class="carte carte-pad"><h2>Ma carte professionnelle</h2><div id="mi-carte">' + carteHtml(Object.assign({ id: uid }, p), '') + '</div>' + (f.mat ? '<div class="actions" style="margin-top:12px">' + btn('Imprimer ma carte', 'ptg-carte-une', 'btn-clair', 'imprimer', ' data-id="' + esc(uid) + '"') + '</div>' : '') + '</div>') +
+    '<div class="carte carte-pad"><h2>Mes informations</h2>' + ligneI('Nom complet', esc(p.nom || '')) + ligneI('Civilité', esc({ 'M.': 'Monsieur', Mme: 'Madame', Mlle: 'Mademoiselle' }[c] || '')) + ligneI('Rôle', esc(ROLES[r] || r)) + ligneI('Poste', esc(f.poste || '')) + ligneI('Matricule', esc(f.mat || '')) +
+    ligneI('Téléphone', esc(f.tel || p.tel || '')) + ligneI('E-mail', esc((S.user && S.user.email) || p.email || '')) + ligneI('Statut', assoc ? badge(finA ? 'Associé jusqu\'au ' + dfmt(finA) : 'Associé', 'b-violet') : (p.actif !== false ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge'))) +
+    (assoc ? '' : ligneI('Arrivée prévue', esc(String(f.debut || ptg().debut).replace(':', ' h ')))) +
+    (estAdmin() && !assoc ? '<p class="muet" style="margin:10px 0 0">Poste, téléphone, photo et civilité se modifient dans <a href="#/pointage">Pointage et cartes</a>.</p>' : '') + '</div></div>' +
+    '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>' + (assoc ? 'Mes accès d\'associé' : 'Mes accès dans l\'application') + '</h2><div class="' + (assoc ? 'mi-al' : 'mi-pl') + '">' + (acces || '<p class="muet" style="margin:0">Aucun accès.</p>') + '</div></div>' +
+    (assoc ? '' : '<div class="carte carte-pad"><h2>Mes présences ce mois</h2><div class="grille g3">' + stat('Jours', P.length, 'pointés', 'horloge', ['#E5F5EC', '#1E8E4E']) + stat('Retards', P.filter(x => retardDe(x)).length, '', 'alerte', ['#FFF4E0', '#8a4f00']) + stat('Heures', hfmtD(P.reduce((s, x) => s + heuresDe(x), 0)), '', 'rapports', ['#E8F0FC', '#164f96']) + '</div><div class="actions" style="margin-top:12px"><a class="btn btn-clair" href="#/pointage">' + I('horloge') + 'Voir le détail</a></div></div>') +
+    (r === 'pdg' ? '<div class="carte carte-pad mi-dir"><h2>Direction</h2><a href="#/pdg">' + I('bouclier') + '<span><b>Sécurité et associés</b><small>Code PIN, appareils, associés, journal, corbeille</small></span>' + I('chevron') + '</a><a href="#/equipe">' + I('equipe') + '<span><b>Équipe</b><small>Comptes et rôles des employés</small></span>' + I('chevron') + '</a><a href="#/finances">' + I('banque') + '<span><b>Finances du groupe</b><small>Trésorerie, créances, budget</small></span>' + I('chevron') + '</a></div>' : '') + '</div></div>';
+};
+POST.moi = c => { const m = $('#mi-carte', c); if (!m) return; const u = Object.assign({ id: S.user.uid }, S.profil), f = ficheDe(S.user.uid); if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { if (m.isConnected) m.innerHTML = carteHtml(u, q); }).catch(() => {}); };
 
 /* ============ Effet au clic : onde et éclat ============ */
 const SEL_ONDE = '.btn, .tk-b, .puce, .svc, .nav a, .bottomnav a, .bottomnav button, .menu-plus a, .aff-c, .coul-c, .etape, .kb-c, .btn-icone, .fil-ed, .res a';
