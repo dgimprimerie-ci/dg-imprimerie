@@ -2,6 +2,25 @@
    Une seule page : Firebase (connexion + base de données) + interface. */
 (function () {
 'use strict';
+/* Style d'affichage choisi sur cet appareil (Paramètres → Affichage) */
+const AFFICHAGES = [
+  ['classique', 'Classique DG', 'Menu noir à gauche, fond clair, accents orange. Le style d\'origine.', ['#111', '#F6F5F2', '#fff', '#F5A623', '']],
+  ['clair', 'Clair épuré', 'Menu blanc, tout en clair, sans ombres : reposant et moderne.', ['#fff', '#FAFAF8', '#fff', '#F5A623', '']],
+  ['nuit', 'Nuit', 'Fond sombre : moins de fatigue le soir et dans les locaux peu éclairés.', ['#0A0A0A', '#121212', '#1C1C1C', '#F5A623', '']],
+  ['compact', 'Compact (bureau)', 'Texte plus petit, plus de lignes à l\'écran : idéal sur PC pour les listes et la caisse.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'compact']],
+  ['confort', 'Grand confort', 'Texte et boutons agrandis : lecture facile, idéal sur tablette ou pour une vue fatiguée.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'confort']],
+  ['haut', 'Menu en haut', 'Le menu devient une barre en haut : toute la largeur pour travailler (PC, tablette).', ['#111', '#F6F5F2', '#fff', '#F5A623', 'haut']],
+  ['icones', 'Menu à icônes', 'Menu réduit à des icônes : plus de place pour les tableaux (PC, tablette).', ['#111', '#F6F5F2', '#fff', '#F5A623', 'icones']],
+  ['tuiles', 'Tuiles', 'Pas de menu latéral : l\'accueil affiche de grandes tuiles, comme sur un téléphone.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'tuiles']],
+  ['contraste', 'Contraste élevé', 'Noir sur blanc, bordures épaisses : lisible en plein soleil.', ['#000', '#fff', '#fff', '#FFB000', 'contraste']],
+  ['ecole', 'Bleu DG SCHOOLS', 'Les couleurs bleues de DG SCHOOLS, pour l\'équipe des écoles.', ['#0F2A4A', '#F3F6FA', '#fff', '#4DA3FF', '']]];
+const affActuel = () => { try { const a = localStorage.getItem('dg-aff'); return AFFICHAGES.some(x => x[0] === a) ? a : 'classique'; } catch (e) { return 'classique'; } };
+function appliquerAff(id) {
+  document.documentElement.dataset.aff = id;
+  try { localStorage.setItem('dg-aff', id); } catch (e) { /* stockage indisponible */ }
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = ({ nuit: '#121212', clair: '#ffffff', contraste: '#000000', ecole: '#0F2A4A' })[id] || '#111111';
+}
+appliquerAff(affActuel());
 
 /* ============ Firebase ============ */
 firebase.initializeApp(window.FIREBASE_CONFIG);
@@ -369,11 +388,11 @@ function coque() {
   items.forEach(n => { let g = groupes.find(x => x.g === n.g); if (!g) groupes.push(g = { g: n.g, l: [] }); g.l.push(n); });
   const bas = (peut('comptoir') ? ['tableau', 'comptoir', 'production', 'caisse'] : ['tableau', 'production', 'stock', 'commandes']).filter(peut).slice(0, 4);
   const court = { tableau: 'Accueil', comptoir: 'Comptoir', production: 'Atelier', caisse: 'Caisse', stock: 'Stock', commandes: 'Commandes' };
-  $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo">' + logoSVG(true) + '</div><nav class="nav" aria-label="Menu principal">' +
+  $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo"><span class="logo-n">' + logoSVG(true) + '</span><span class="logo-c">' + logoSVG(false) + '</span></div><nav class="nav" aria-label="Menu principal">' +
     groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('')).join('') +
     '</nav><div class="moi"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div>' +
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
-    '<div class="main"><header class="topbar">' + marqueSVG() + '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter">' + I('sortie') + '</button></header>' +
+    '<div class="main"><header class="topbar">' + marqueSVG() + '<span style="display:flex;gap:4px"><a class="btn-icone tb-accueil" href="#/tableau" aria-label="Accueil" title="Accueil">' + I('accueil') + '</a><button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter">' + I('sortie') + '</button></span></header>' +
     '<main class="contenu" id="contenu"></main></div>' +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
     bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
@@ -417,7 +436,7 @@ PAGES.tableau = function () {
   const h = new Date().getHours();
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) +
+    (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + tuilesAccueil() +
     cartePromotion() + carteDemandes() + encadreAbonnements(true) +
     '<div class="grille g4" style="margin-bottom:16px">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
@@ -575,8 +594,8 @@ function detailCommande(id) {
     (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td>' + (argent ? '<td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
     (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' + (num(c.avoirs) ? '<div>Avoirs : −' + fcfa(c.avoirs) + '</div>' : '') + (c.factureNumero ? '<div class="muet">Facture ' + esc(c.factureNumero) + '</div>' : '') +
       (!devis ? '<div>Payé : <b style="color:var(--vert)">' + fcfa(c.paye) + '</b> · Reste : <b style="color:' + (reste(c) ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' : '') +
-    (texteTech(c) ? '<div class="info" style="background:#F4F2EE;color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
-    (c.notes ? '<div class="info" style="background:#F4F2EE;color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
+    (texteTech(c) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
+    (c.notes ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + '</div></div><div style="display:flex;gap:4px"><button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' + (estAdmin() ? '<button class="btn-icone" data-suppr-pay="' + p.id + '" aria-label="Supprimer ce paiement" title="Supprimer">' + I('supprimer') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') : '');
   const pied = [];
   if (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée' && !c.factureId)) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
@@ -859,7 +878,7 @@ function formEmploye(x) {
   modal({
     titre: nouveau ? 'Ajouter un employé' : 'Modifier ' + x.nom,
     corps: '<form id="f-emp">' + champ('Nom complet', input('nom', x.nom, 'required')) +
-      (nouveau ? champ('Adresse e-mail (servira d\'identifiant)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères minimum)', input('mdp', '', 'type="text" required minlength="8" autocomplete="off"')) : '<div class="info" style="background:#F4F2EE;color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
+      (nouveau ? champ('Adresse e-mail (servira d\'identifiant)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères minimum)', input('mdp', '', 'type="text" required minlength="8" autocomplete="off"')) : '<div class="info" style="background:var(--pale2);color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
       '<div class="ligne-champs">' + champ('Rôle', select('role', rolesOk.map(k => ({ v: k, l: ROLES[k] })), x.role)) + champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</div></form>' +
       (nouveau ? '<p class="muet" style="margin:0">Donnez l\'e-mail et le mot de passe provisoire à l\'employé. Il pourra le changer avec « Mot de passe oublié ».</p>' : ''),
     pied: (!nouveau && x.id !== S.user.uid ? '<button class="btn btn-clair" id="b-emp-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-emp">' + I('ok') + (nouveau ? 'Créer le compte' : 'Enregistrer') + '</button>',
@@ -895,9 +914,18 @@ function formEmploye(x) {
 }
 
 /* ----- Paramètres ----- */
+function miniAff(c) {
+  const [sb, fond, carte, acc, l] = c, lignes = '<i style="background:' + acc + '"></i><i style="background:' + (fond === '#121212' ? '#3a3a3a' : '#d9d5ce') + '"></i><i style="background:' + (fond === '#121212' ? '#3a3a3a' : '#d9d5ce') + ';width:70%"></i>';
+  const contenu = '<span class="m-c" style="background:' + fond + '">' + (l === 'tuiles' ? '<span class="m-t" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:1">' + ('<i style="background:' + carte + ';height:auto;border:1px solid #ddd"></i>').repeat(8) + '</span>' : '<span style="background:' + carte + ';border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:' + (l === 'compact' ? 2 : l === 'confort' ? 6 : 4) + 'px;flex:1' + (l === 'contraste' ? ';border:2px solid #000' : '') + '">' + lignes + '</span>') + '</span>';
+  if (l === 'haut') return '<span class="mini" style="flex-direction:column"><i style="height:12px;background:' + sb + '"></i>' + contenu + '</span>';
+  if (l === 'tuiles') return '<span class="mini" style="flex-direction:column"><i style="height:10px;background:' + sb + '"></i>' + contenu + '</span>';
+  return '<span class="mini"><i class="m-s" style="background:' + sb + (l === 'icones' ? ';width:11%' : '') + (sb === '#fff' ? ';border-right:1px solid #ddd' : '') + '"></i>' + contenu + '</span>';
+}
+const carteAffichage = () => '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Affichage</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Choisissez le style qui vous convient. Le réglage vaut pour <b>cet appareil seulement</b> : chacun peut avoir le sien (par exemple « Compact » sur le PC de la caisse, « Grand confort » sur la tablette).</p>' +
+  '<div class="affs">' + AFFICHAGES.map(([id, lib, desc, c]) => '<button type="button" class="aff-c' + (affActuel() === id ? ' actif' : '') + '" data-act="aff" data-k="' + id + '" aria-pressed="' + (affActuel() === id) + '">' + miniAff(c) + '<b>' + esc(lib) + '</b><small>' + esc(desc) + '</small></button>').join('') + '</div></div>';
 PAGES.parametres = function () {
   const e = ent(), a = estAdmin();
-  return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() +
+  return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() + carteAffichage() +
     '<div class="grille g2"><div class="carte carte-pad"><h2>Informations de l\'imprimerie</h2><p class="muet" style="margin-top:-6px">Elles apparaissent sur les devis, factures et reçus.</p><form id="f-ent">' +
     champ('Nom', input('nom', e.nom, a ? '' : 'disabled')) + champ('Adresse', input('adresse', e.adresse, a ? '' : 'disabled')) +
     '<div class="ligne-champs">' + champ('Téléphone', input('tel', e.tel, (a ? '' : 'disabled ') + 'type="tel"')) + champ('E-mail', input('email', e.email, (a ? '' : 'disabled ') + 'type="email"')) + '</div>' +
@@ -915,6 +943,7 @@ POST.parametres = c => {
   const f = $('#f-ent', c); if (!f || !estAdmin()) return;
   f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
 };
+const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 PAGES.plus = function () {
   return entete('Menu', '') + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 };
@@ -1870,7 +1899,7 @@ function formAssocie(x) {
   modal({
     titre: nouveau ? 'Nouvel associé' : x.nom, large: true,
     corps: '<form id="f-assoc"><div class="ligne-champs">' + champ('Nom complet', input('nom', x.nom, 'required')) + champ('Téléphone', input('tel', x.tel, 'type="tel"')) + '</div>' +
-      (nouveau ? '<div class="ligne-champs">' + champ('E-mail (identifiant de connexion)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères min.)', input('mdp', '', 'type="text" minlength="8" autocomplete="off" required')) + '</div>' : '<div class="info" style="background:#F4F2EE;color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
+      (nouveau ? '<div class="ligne-champs">' + champ('E-mail (identifiant de connexion)', input('email', '', 'type="email" required')) + champ('Mot de passe provisoire (8 caractères min.)', input('mdp', '', 'type="text" minlength="8" autocomplete="off" required')) + '</div>' : '<div class="info" style="background:var(--pale2);color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
       '<p class="lbl">Pôles concernés</p><div class="checks">' + POLES.map(p => '<label class="check"><input type="checkbox" name="pole" value="' + esc(p) + '"' + ((x.poles || []).indexOf(p) >= 0 ? ' checked' : '') + '>' + esc(p) + '</label>').join('') + '</div>' +
       '<div class="ligne-champs">' + champ('Apport ou part (facultatif)', input('part', x.part, 'placeholder="Ex. : 20 % · 2 000 000 F"')) + champ('Fin d\'accès (facultatif)', input('fin', fin, 'type="date"')) + '</div>' +
       '<p class="lbl">Droits par module</p><div class="droits">' + MODULES_ASSOC.map(m => '<div class="droit"><span>' + esc(m.lib) + '</span><div class="seg">' + [['', 'Aucun'], ['lire', 'Lecture'], ['ecrire', 'Écriture']].map(([k, l]) => '<label><input type="radio" name="d_' + m.k + '" value="' + k + '"' + (niv(m.k) === k ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</div></div>').join('') + '</div>' +
@@ -3344,6 +3373,7 @@ const AIDE = [
   [['Tarif dégressif couleur'], 'Tarif dégressif couleur', '<p>Comme le tarif dégressif, mais pour les impressions <b>en couleur</b>.</p><p class="ex">Exemple : 50 F la page couleur ; à partir de 51 pages : 40 F ; à partir de 151 : 30 F.</p><p>Il s\'applique seulement si un « prix couleur » est rempli.</p>'],
   [['Remises spéciales du directeur général'], 'Remises spéciales', '<p>Les réductions que vous autorisez d\'avance. Donnez un nom clair et un pourcentage.</p><p class="ex">Exemple : « Ancien client » −10 %, « École partenaire » −15 %.</p><p>Au comptoir, le caissier n\'a qu\'à choisir dans la liste.</p>'],
   [['Zones de livraison'], 'Zones de livraison', '<p>Les zones où vous livrez et le prix de chacune. Gardez « Retrait sur place » à 0 F.</p><p class="ex">Exemple : Abobo 500 F, communes voisines 1 000 F, autres communes 2 000 F.</p>'],
+  [['Affichage'], 'Styles d\'affichage', '<p>Dix façons d\'afficher l\'application. Touchez un style : il s\'applique tout de suite, sans rien perdre.</p><ul><li><b>Compact</b> : plus d\'informations à l\'écran, idéal sur PC.</li><li><b>Grand confort</b> : tout est plus grand, idéal sur tablette.</li><li><b>Menu en haut</b>, <b>Menu à icônes</b>, <b>Tuiles</b> : d\'autres façons de naviguer.</li><li><b>Nuit</b> et <b>Contraste élevé</b> : pour le soir ou le plein soleil.</li></ul><p>Le choix est enregistré <b>sur cet appareil seulement</b>.</p>'],
   /* ---------- Indicateurs ---------- */
   [['Reste à encaisser'], 'Reste à encaisser', '<p>Le total que les clients doivent encore payer sur leurs commandes.</p>'],
   [['Commandes en cours'], 'Commandes en cours', '<p>Les commandes reçues qui ne sont pas encore livrées.</p>'],
@@ -3645,6 +3675,7 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
+  aff: d => { appliquerAff(d.k); page(); toast('Style « ' + (AFFICHAGES.find(x => x[0] === d.k) || [])[1] + ' » appliqué sur cet appareil'); },
   'remises-zones': () => formRemisesZones(),
   'installer-depart': () => installerDepart(),
   achat: d => formAchat(d.id ? article(d.id) : null),
