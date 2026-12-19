@@ -866,3 +866,26 @@ body.lecture .aide-q{pointer-events:auto}
   .dia-photo{height:66%;background-size:cover;background-position:right bottom}
   .dia-photo:after{background:linear-gradient(90deg,var(--carte) 0,transparent 20%)}
 }
+/* Paiement Wave Business */
+.wave-bande{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 16px;padding:12px 16px;border:0;border-radius:16px;background:linear-gradient(135deg,#1DC8F2,#0E9AD8);color:#fff;font:inherit;text-align:left;text-decoration:none;cursor:pointer;box-shadow:0 6px 16px #0e9ad833;transition:transform .14s,filter .18s}
+.wave-bande:hover{filter:brightness(1.05);transform:translateY(-1px)}.wave-bande:active{transform:scale(.985)}
+.wave-bande svg{width:26px;height:26px;flex:none}
+.wave-bande span{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.wave-bande b{font-weight:800;font-size:16.5px}.wave-bande small{font-size:13px;opacity:.95}
+.wave-bande.vide{background:var(--carte);color:var(--texte);border:1.5px dashed #1DC8F2;box-shadow:none}
+.wave-bande.vide svg{color:#0E9AD8}
+#b-wave{margin:12px 0 0}
+.wave-z{text-align:center}
+.wave-t{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.wave-t b{font-size:20px;font-weight:800}.wave-t span{color:#0E9AD8;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:13px}
+.wave-qr{width:min(78vw,320px);height:auto;aspect-ratio:1;display:block;margin:0 auto;border:10px solid #fff;border-radius:18px;box-shadow:0 0 0 3px #1DC8F2,0 10px 26px #0002;background:#fff;image-rendering:pixelated}
+.wave-m{margin:16px 0 0;font-size:15px;color:var(--gris)}
+.wave-m b{display:block;font-size:30px;font-weight:800;color:var(--texte);line-height:1.15}
+.wave-m span{display:block;font-size:13.5px}
+.wave-c{margin:12px auto 0;max-width:340px;font-size:14.5px;line-height:1.4;color:var(--gris)}
+.doc-wave{display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 12px;border:1px solid #bbb;border-radius:8px;font-size:10pt;line-height:1.4;break-inside:avoid;width:fit-content}
+.doc-wave img{width:26mm;height:26mm;image-rendering:pixelated}
+/* Chaque image du bandeau reste dans sa propre vue : elle ne déborde plus sur la suivante */
+.dia{overflow:hidden}
+img.acc-ph{object-position:50% 0}
+.cpro-ph img{object-position:50% 0}

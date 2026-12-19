@@ -408,7 +408,7 @@ function ecouter() {
       rafraichir();
     }, err => console.warn(c, err)));
   });
-  S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; majWaveQr(); rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.pointageCharge = false;
@@ -508,8 +508,8 @@ const ACTIONS_ACC = [
 /* Prénom affiché à l'accueil : celui choisi sur la carte professionnelle, sinon le deuxième mot du nom */
 function salutNom() {
   const mots = String(S.profil.nom || '').trim().split(/\s+/), appel = S.user ? String(ficheDe(S.user.uid).appel || '').trim() : '';
-  if (appel) return appel + (mots.length > 1 && norm(mots[0]) !== norm(appel) ? ' ' + mots[0][0].toUpperCase() + '.' : '');
-  return mots.length > 2 ? mots[1] + ' ' + mots[0][0].toUpperCase() + '.' : mots[0];
+  if (appel) return appel;
+  return mots.length > 2 ? mots[1] + ' ' + mots[0][0].toUpperCase() + '.' : mots.join(' ');
 }
 /* Décor du bandeau d'accueil : une presse, ses encres et le ruban de couleurs */
 const DECOR_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
@@ -601,7 +601,7 @@ PAGES.tableau = function () {
     '<div><h1>' + (h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ' ' + esc(salutNom()) + '</h1><div class="sous">' + esc(ROLES[role()] || '') + '</div></div></div>' +
     '<button class="btn-icone acc-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></div></div>' +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
-    carteDemandes() +
+    bandeWaveHtml() + carteDemandes() +
     '<div class="grille g2 acc-bloc">' + (acc().chiffres ? '<div class="carte carte-pad cj"><div class="cj-t"><i>' + I('rapports') + '</i><h2>Chiffres du jour</h2>' + (peut('rapports') ? '<a href="#/rapports" aria-label="Voir tous les rapports">' + I('chevrons') + '</a>' : '') + '</div>' +
       ligne('barres', 'Commandes', duJour.length) + (voirArgent ? ligne('barres', 'Encaissements', F(jour)) + ligne('barres', 'Chiffre d\'affaires', F(caJour)) : ligne('barres', 'Articles sous le seuil', alertes.length)) + '</div>' : '') +
     '<div class="carte carte-pad"><h2>État des commandes</h2>' + anneauCommandes(cours) +
@@ -823,9 +823,10 @@ function formPaiement(c) {
     titre: 'Encaisser · ' + c.numero,
     corps: '<div class="info">Client : <b>' + esc(c.clientNom) + '</b><br>Total ' + fcfa(c.total) + ' · déjà payé ' + fcfa(c.paye) + ' · <b>reste ' + fcfa(r) + '</b></div><form id="f-pay">' +
       '<div class="ligne-champs">' + champ('Montant reçu (F CFA)', input('montant', r, 'inputmode="numeric" required')) + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div>' +
-      champ('Note (facultatif)', input('note', r ? '' : '', 'placeholder="Ex. : solde, référence Wave…"')) + '</form>',
+      champ('Note (facultatif)', input('note', r ? '' : '', 'placeholder="Ex. : solde, référence Wave…"')) + '</form>' + (lienWave() ? '<button type="button" class="wave-bande" id="b-wave">' + I('qr') + '<span><b>Faire payer par Wave</b><small>Afficher le QR code Wave Business au client</small></span>' + I('chevron') + '</button>' : ''),
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-pay">' + I('ok') + 'Enregistrer le paiement</button>',
     ouvert: (el, fermer) => {
+      const bw = $('#b-wave', el); if (bw) bw.onclick = () => { const fp = $('#f-pay', el); fp.querySelector('[name=mode]').value = 'Wave'; ouvrirWave(num(v(fp, 'montant')), c.numero + ' · ' + c.clientNom); };
       $('#b-pay', el).onclick = async () => {
         const f = $('#f-pay', el), m = num(v(f, 'montant'));
         if (m <= 0) return toast('Montant invalide.', true);
@@ -1088,7 +1089,7 @@ const carteAffichage = () => '<div class="carte carte-pad" style="margin-bottom:
   (affActuel() === 'contraste' ? '<p class="muet" style="margin:8px 0 0">Le style « Contraste élevé » garde le noir et blanc : les couleurs ne s\'y appliquent pas.</p>' : '') + '</div>';
 PAGES.parametres = function () {
   const e = ent(), a = estAdmin();
-  return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() + carteAffichage() +
+  return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() + (a ? carteWaveParam() : '') + carteAffichage() +
     '<div class="grille g2"><div class="carte carte-pad"><h2>Informations de l\'imprimerie</h2><p class="muet" style="margin-top:-6px">Elles apparaissent sur les devis, factures et reçus.</p><form id="f-ent">' +
     champ('Nom', input('nom', e.nom, a ? '' : 'disabled')) + champ('Adresse', input('adresse', e.adresse, a ? '' : 'disabled')) +
     '<div class="ligne-champs">' + champ('Téléphone', input('tel', e.tel, (a ? '' : 'disabled ') + 'type="tel"')) + champ('E-mail', input('email', e.email, (a ? '' : 'disabled ') + 'type="email"')) + '</div>' +
@@ -1104,6 +1105,11 @@ PAGES.parametres = function () {
 };
 POST.parametres = c => {
   const f = $('#f-ent', c); if (!f || !estAdmin()) return;
+  const fw = $('#f-wave', c), wf = $('#wave-fichier', c);
+  if (wf) wf.onchange = async () => { const file = wf.files[0]; if (!file) return; try { const t = await lireQrImage(file); if (!t) return toast('Aucun QR code lu sur cette image. Essayez une image plus nette, bien cadrée.', true); fw.querySelector('[name=waveLien]').value = t; toast('QR code lu. Vérifiez le lien puis enregistrez.'); } catch (e) { toast('Image illisible.', true); } };
+  if (fw) fw.onsubmit = async e => { e.preventDefault(); const l = v(fw, 'waveLien'); let ok = !l; try { const x = new URL(l); ok = x.protocol === 'https:' && /(^|\.)wave\.com$/i.test(x.hostname); } catch (err) { /* lien non valable */ }
+    if (!ok) return toast('Ce lien n\'est pas un lien de paiement Wave (il doit commencer par https:// et finir par wave.com).', true);
+    S.params = Object.assign({}, S.params, { waveLien: l }); await ecrire(db.collection('parametres').doc('entreprise').set({ waveLien: l }, { merge: true })); journaliser('prix', l ? 'QR code Wave Business enregistré' : 'QR code Wave Business retiré'); majWaveQr(); toast(l ? 'QR code Wave enregistré' : 'QR code Wave retiré'); page(); };
   f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
 };
 const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
@@ -3622,6 +3628,7 @@ function poserAides() {
     if (el.dataset.aq || el.closest('.modal-tete') || (el.closest('.modal') && el.closest('.modal').querySelector('.modal-aide'))) return;
     el.dataset.aq = '1';
     let i, cle;
+    if (el.closest('.acc-hero')) return;
     if (el.matches('.entete h1')) {
       if (!AIDE_PAGES[S.route] || el.closest('.modal')) return;
       cle = 'p:' + S.route;
@@ -3980,7 +3987,7 @@ function formFichePro(u) {
     titre: 'Carte de ' + u.nom,
     corps: '<div id="apercu-carte">' + carteHtml(u, '') + '</div><form id="f-fiche" style="margin-top:14px"><div class="ligne-champs">' + champ('Poste affiché sur la carte', input('poste', f.poste, 'maxlength="40" placeholder="' + esc(ROLES[u.role] || '') + '"')) + champ('Téléphone', input('tel', f.tel, 'maxlength="20" inputmode="tel" placeholder="07 00 00 00 00"')) + '</div>' +
       '<div class="ligne-champs">' + champ('Matricule', input('mat', f.mat, 'maxlength="12" required')) + champ('Heure d\'arrivée prévue', input('debut', f.debut, 'type="time"')) + '</div>' +
-      champ('Prénom affiché à l\'accueil (« Bonjour … »)', input('appel', f.appel, 'maxlength="24" placeholder="Ex. : Georges"')) + '<div class="champ"><label>Photo d\'identité</label><input type="file" name="photo" accept="image/*"><span class="muet" style="font-size:12.5px">' + (relie ? 'Photo de face, fond clair. Elle est rangée dans le Google Drive de l\'entreprise, dossier du personnel.' : 'La banque d\'images Google Drive n\'est pas reliée : la carte portera les initiales.') + '</span></div></form>',
+      champ('Nom affiché à l\'accueil (« Bonjour … »)', input('appel', f.appel, 'maxlength="30" placeholder="Laissez vide pour le nom du compte"')) + '<div class="champ"><label>Photo d\'identité</label><input type="file" name="photo" accept="image/*"><span class="muet" style="font-size:12.5px">' + (relie ? 'Photo de face, fond clair. Elle est rangée dans le Google Drive de l\'entreprise, dossier du personnel.' : 'La banque d\'images Google Drive n\'est pas reliée : la carte portera les initiales.') + '</span></div></form>',
     pied: '<button class="btn btn-clair" data-act="ptg-carte-une" data-id="' + esc(u.id) + '">' + I('imprimer') + 'Imprimer cette carte</button><button class="btn btn-orange" id="b-fiche">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => {
       if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { const a = $('#apercu-carte', el); if (a) a.innerHTML = carteHtml(u, q); }).catch(() => {});
@@ -4085,6 +4092,41 @@ function lecteursDe(m) {
 }
 const lecteursHtml = m => { if (!estAdmin()) return ''; const r = lecteursDe(m); if (!r.n) return ''; return '<div class="lu-par"><b>Lu par ' + r.lus.length + ' sur ' + r.n + '</b>' + (r.lus.length ? ' : ' + esc(r.lus.map(u => u.nom).join(', ')) : '') + (r.pas.length && r.lus.length ? ' · pas encore : ' + esc(r.pas.map(u => u.nom).join(', ')) : '') + '</div>'; };
 
+/* ============ Paiement Wave Business : le QR code du marchand, à faire scanner par le client ============ */
+const lienWave = () => { const u = String((S.params || {}).waveLien || '').trim(); try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)wave\.com$/i.test(x.hostname) ? x.href : ''; } catch (e) { return ''; } };
+function majWaveQr() { const l = lienWave(); if (!l) { S.waveQrImg = ''; S.waveQrLien = ''; return; } if (S.waveQrLien === l && S.waveQrImg) return; S.waveQrLien = l; qrImage(l, 520).then(q => { if (S.waveQrLien === l) { S.waveQrImg = q; $$('img.wave-qr').forEach(i => { i.src = q; }); } }).catch(() => {}); }
+function ouvrirWave(montant, objet) {
+  if (!lienWave()) return toast(estAdmin() ? 'Enregistrez d\'abord votre QR code Wave Business dans Paramètres.' : 'Le QR code Wave Business n\'est pas encore enregistré.', true);
+  majWaveQr();
+  modal({ titre: 'Payer par Wave',
+    corps: '<div class="wave-z"><div class="wave-t"><b>' + esc(ent().nom) + '</b><span>Wave Business</span></div><img class="wave-qr" alt="QR code Wave Business" src="' + (S.waveQrImg || '') + '">' +
+      (num(montant) > 0 ? '<p class="wave-m">Montant à payer<b>' + fcfa(montant) + '</b>' + (objet ? '<span>' + esc(objet) + '</span>' : '') + '</p>' : '') +
+      '<p class="wave-c">Le client ouvre son application Wave, appuie sur « Scanner », vise ce code, puis saisit le montant.</p></div>',
+    pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' });
+}
+const bandeWaveHtml = () => lienWave() && peut('comptoir') ? '<button class="wave-bande" data-act="wave-qr">' + I('qr') + '<span><b>Paiement Wave Business</b><small>Afficher le QR code à faire scanner par le client</small></span>' + I('chevron') + '</button>' : (estAdmin() && !lienWave() ? '<a class="wave-bande vide" href="#/parametres">' + I('qr') + '<span><b>Paiement Wave Business</b><small>Ajoutez votre QR code Wave dans Paramètres pour le faire scanner aux clients</small></span>' + I('chevron') + '</a>' : '');
+function carteWaveParam() {
+  const l = String((S.params || {}).waveLien || '');
+  return '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Paiement Wave Business</h2><p class="muet" style="margin-top:-6px">Votre QR code Wave s\'affiche à l\'accueil et à l\'encaissement, et s\'imprime sur les devis et les factures.</p>' +
+    '<form id="f-wave"><div class="champ"><label>Photo ou capture d\'écran de votre QR code Wave Business</label><input type="file" id="wave-fichier" accept="image/*"><span class="muet" style="font-size:12.5px">L\'application lit le code et remplit le lien toute seule.</span></div>' +
+    champ('Lien de paiement Wave', input('waveLien', l, 'placeholder="https://pay.wave.com/m/…" inputmode="url"')) +
+    '<div class="actions">' + (lienWave() ? '<button type="button" class="btn btn-clair" data-act="wave-qr">' + I('qr') + 'Voir le QR code</button>' : '') + '<button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form></div>';
+}
+/* Lit un QR code dans une image choisie par l'utilisateur */
+async function lireQrImage(file) {
+  await chargerScript('jsqr.js', 'jsQR');
+  const u = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, ko) => { const x = new Image(); x.onload = () => ok(x); x.onerror = () => ko(new Error('Image illisible')); x.src = u; });
+    for (const cote of [1200, 800, 500, 1800]) {
+      const k = Math.min(1, cote / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      const r = window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height); if (r && r.data) return r.data;
+    }
+    return '';
+  } finally { URL.revokeObjectURL(u); }
+}
+
 /* ============ Effet au clic : onde et éclat ============ */
 const SEL_ONDE = '.btn, .tk-b, .puce, .svc, .nav a, .bottomnav a, .bottomnav button, .menu-plus a, .aff-c, .coul-c, .etape, .kb-c, .btn-icone, .fil-ed, .res a';
 /* Sur l'événement « click » (jamais avant) : ajouter un élément pendant l'appui peut faire perdre le clic sur téléphone */
@@ -4124,7 +4166,8 @@ function imprimer(type, c, p) {
       '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(e.nom) + '</div></div>';
   }
   const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
-  $('#print-root').innerHTML = '<div class="doc">' + tete + corps + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  const wave = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
+  $('#print-root').innerHTML = '<div class="doc">' + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   setTimeout(() => window.print(), 150);
 }
 function imprimerLivraison(c) {
@@ -4217,6 +4260,7 @@ const ACT = {
   'nouvelle-commande': () => formCommande(null, 'commande'),
   aller: d => { location.hash = '#/' + d.r; },
   'bandeau-retirer': async d => { if (!await confirmer('Retirer cette image du bandeau ? Elle reste dans votre Google Drive.', 'Retirer', true)) return; await sauverAccueil({ bandeau: (acc().bandeau || []).filter((x, i) => i !== +d.i) }, 'Image retirée du bandeau'); page(); },
+  'wave-qr': () => ouvrirWave(0),
   'acc-filtre': d => { S.f.cmdFiltre = d.k; S.f.cmdQ = ''; },
   notifs: () => { const L = notifications(); modal({ titre: 'Notifications', corps: L.length ? '<div class="acc-al nt">' + L.map(x => '<a class="al-' + x.c + '" href="' + x.h + '" data-ferme>' + I(x.ic) + '<span><b>' + esc(x.t) + '</b><small>' + esc(x.s) + '</small></span>' + I('chevron') + '</a>').join('') + '</div>' : '<p class="muet" style="margin:0">Aucune notification pour l\'instant.</p>', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); },
   'acc-action': d => { const a = ACTIONS_ACC.find(x => x.k === d.k); if (!a || !peut(a.page)) return; if (a.vise) S.cptVise = a.vise; if (a.filtre) { S.f.cmdFiltre = a.filtre; S.f.cmdQ = ''; } location.hash = '#/' + a.page; },
