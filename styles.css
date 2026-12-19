@@ -1449,3 +1449,42 @@ img.acc-ph{object-position:50% 0}
 .par-z>.carte{margin:0!important}
 .par-z>[hidden]{display:none!important}
 .ap-lien>svg{width:20px;height:20px;flex:none;color:var(--gris)}
+/* ===== v30 : Banque graphique et carte professionnelle sur fond choisi ===== */
+.gr-p{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.gr-p button{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--bord);background:var(--carte);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:700;color:inherit;cursor:pointer}
+.gr-p button b{background:var(--c);color:#fff;border-radius:6px;padding:1px 5px;font-size:11px}
+.gr-p button span{color:var(--gris);font-weight:600}
+.gr-p button.actif{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--carte))}
+.gr-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}
+.gr-fond{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#1E7A45;background:#E5F5EC;border-radius:999px;padding:5px 11px}.gr-fond svg{width:15px;height:15px}
+.gr-k{font-style:normal;display:inline-block;background:var(--c,#111);color:#fff;border-radius:7px;padding:2px 7px;font-size:12px;font-weight:800}
+.gr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gr-i{position:relative;display:flex;flex-direction:column;gap:3px;padding:8px;background:var(--carte);border:1.5px solid var(--bord);border-radius:16px;cursor:pointer;font:inherit;color:inherit;text-align:left}
+.gr-i.fond{border-color:#1E8E4E;box-shadow:0 0 0 3px #1E8E4E33}
+.gr-im{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:11px;overflow:hidden;background:repeating-conic-gradient(#f1f1f1 0 25%,#fff 0 50%) 0 0/16px 16px}
+.gr-im img{max-width:100%;max-height:100%;object-fit:contain}
+.gr-i b{font-size:13.5px}.gr-i small{font-size:12px;color:var(--gris);line-height:1.25}
+.gr-i em{position:absolute;top:12px;left:12px;font-style:normal;font-size:11px;font-weight:800;background:#1E8E4E;color:#fff;border-radius:999px;padding:2px 8px}
+.gr-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.gr-pr{background:var(--carte);border:1.5px solid var(--bord);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.gr-pt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gr-pt b{background:#111;color:var(--orange);border-radius:7px;padding:2px 7px;font-size:12.5px}.gr-pt span{font-weight:700;flex:1}
+.gr-pt em{font-style:normal;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#1E7A45}.gr-pt em svg{width:13px;height:13px}
+.gr-pr p{margin:0;font-size:12.5px;line-height:1.45;color:var(--gris);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-family:ui-monospace,Menlo,monospace}
+.gr-pa{display:flex;gap:8px;flex-wrap:wrap}
+.gr-grand{display:flex;justify-content:center;background:repeating-conic-gradient(#f1f1f1 0 25%,#fff 0 50%) 0 0/18px 18px;border-radius:12px;overflow:hidden}.gr-grand img{max-width:100%;max-height:70vh;object-fit:contain}
+.gr-ptxt{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.5;white-space:pre-wrap}
+.gr-ta{width:100%;min-height:220px;font:12.5px/1.5 ui-monospace,Menlo,monospace;border:1px solid var(--bord);border-radius:10px;padding:10px}
+@media (max-width:900px){.gr-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gr-q{grid-template-columns:1fr}}
+/* Carte professionnelle verticale sur le fond choisi (54 × 86 mm) */
+.cpv{container-type:inline-size;position:relative;width:100%;max-width:260px;aspect-ratio:540/856;background:#111 center/cover no-repeat;border-radius:6%/3.8%;overflow:hidden;color:#fff;font-family:Archivo,sans-serif;box-shadow:0 6px 18px #0000002e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cpv-l{position:absolute;top:13%;left:0;right:0;display:flex;justify-content:center}.cpv-l svg{width:62cqw;height:auto}
+.cpv-ph{position:absolute;top:28%;left:50%;transform:translateX(-50%);width:44cqw;height:44cqw;border-radius:50%;overflow:hidden;border:1.2cqw solid #F5A623;background:#f4f1ea;display:flex;align-items:center;justify-content:center}
+.cpv-ph img{width:100%;height:100%;object-fit:cover}.cpv-ph span{color:#111;font-weight:800;font-size:14cqw}
+.cpv-i{position:absolute;top:58.5%;left:5%;right:5%;text-align:center;display:flex;flex-direction:column;gap:1.2cqw}
+.cpv-i b{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:7.4cqw;line-height:1.05;text-shadow:0 1px 3px #0009}
+.cpv-i span{font-size:5cqw;font-weight:700;color:#F5A623;text-shadow:0 1px 2px #0008}
+.cpv-i em{align-self:center;font-style:normal;font-size:4.2cqw;font-weight:700;border:.5cqw solid #F5A623;border-radius:99px;padding:.6cqw 3cqw;background:#0008}
+.cpv-q{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);width:25cqw;height:25cqw;background:#fff;border-radius:2cqw;padding:1.2cqw;box-sizing:border-box}.cpv-q img{width:100%;height:100%;display:block}
+.cpv-v{position:absolute;bottom:4.6%;left:0;right:0;text-align:center;font-size:3.3cqw;color:#ddd;text-shadow:0 1px 2px #000a}
+.cpro-planche.v{grid-template-columns:repeat(3,54mm);gap:6mm}
+.cpro-planche.v .cpv{width:54mm;max-width:none;box-shadow:none;border:.3mm dashed #999;break-inside:avoid}
