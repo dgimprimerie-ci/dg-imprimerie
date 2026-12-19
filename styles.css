@@ -1303,7 +1303,9 @@ img.acc-ph{object-position:50% 0}
   .acc-m .fil-b{margin-top:0;border-radius:0 0 var(--arr) var(--arr)}
   .acc-m .fil-b>b{border-radius:0 0 0 var(--arr)}
   .hx-e .hx-dia{height:150px}
-  .hx-e .hx-tuiles{top:46px}
+  .hx-e .hx-tuiles{top:56px}
+  .hx-ph{width:88px;height:88px}
+  .hx-qr img,.hx-qr.vide>svg{width:88px;height:88px}
   .hx-dia .dia-pts{bottom:8px}
   .acc-tete{margin-bottom:10px}
 }
@@ -1316,3 +1318,4 @@ img.acc-ph{object-position:50% 0}
   .fab-qr.petit{width:42px;height:42px;opacity:.82;border-width:2px}
   .fab-qr.petit svg{width:20px;height:20px}
 }
+.hx-qr img{max-width:none;flex:none}
