@@ -1518,3 +1518,54 @@ img.acc-ph{object-position:50% 0}
 [dir=rtl] .topbar{direction:ltr}
 [dir=rtl] .badge,[dir=rtl] .tk-b span,[dir=rtl] .bil-c small,[dir=rtl] .muet,[dir=rtl] .hx-t small{unicode-bidi:plaintext}
 [dir=rtl] .bil-c b,[dir=rtl] .bil-gros b,[dir=rtl] .bil-3 b,[dir=rtl] .stat b,[dir=rtl] .stat .v{unicode-bidi:plaintext;text-align:right}
+/* ===== v34 : moteur commun devis et commandes ===== */
+.ong-n .puce em,.puce em{font-style:normal;background:var(--pale2,#F0EDE8);color:var(--gris);border-radius:8px;padding:1px 7px;margin-left:6px;font-size:11.5px;font-weight:700}
+.puce.actif em{background:var(--orange);color:#111}
+.fam-l{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:6px;background:var(--pale2,#F0EDE8);font-size:11px;margin-right:2px}
+.puce.actif .fam-l{background:var(--orange);color:#111}
+.cpt-assist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.cpt-assist button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 6px;border-radius:14px;border:0;background:var(--noir);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.cpt-assist button svg{width:20px;height:20px;color:var(--orange)}
+.svc{position:relative;padding-left:44px}
+.svc-ck{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:7px;border:2px solid #CFCAC2;background:var(--champ);display:grid;place-items:center;color:#fff}
+.svc-ck svg{width:15px;height:15px}
+.svc.coche{border-color:var(--vert);background:var(--vert-pale)}
+.svc.coche .svc-ck{background:var(--vert);border-color:var(--vert)}
+.pl2{flex-direction:column;align-items:stretch;gap:8px}
+.pl-h{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.pl-g{display:grid;grid-template-columns:80px minmax(0,1fr) 90px;gap:6px}
+.pl-g label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pl-g small{font-size:10.5px;color:var(--gris);font-weight:600}
+.pl-g input{min-height:36px;padding:0 9px;border:1px solid var(--bord);border-radius:9px;font-size:14px;background:var(--champ);width:100%}
+.cpt-sec{border:1px solid var(--bord);border-radius:12px;margin:10px 0;background:var(--champ)}
+.cpt-sec summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;cursor:pointer;list-style:none;font-size:14px}
+.cpt-sec summary::-webkit-details-marker{display:none}
+.cpt-sec summary span{color:var(--gris);font-size:12.5px;text-align:right}
+.cpt-sec summary::after{content:'▸';color:var(--gris);margin-left:4px}
+.cpt-sec[open] summary::after{content:'▾'}
+.cpt-sec-c{padding:0 12px 12px}
+.pjs{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.pj{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--pale);border:1px solid var(--bord);border-radius:10px;padding:4px 4px 4px 10px}
+.pj a{display:flex;align-items:center;gap:8px;min-width:0;color:var(--texte);text-decoration:none;font-size:13.5px;font-weight:600}
+.pj a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj a svg{width:18px;height:18px;flex-shrink:0;color:var(--orange-texte)}
+.cpt-barre{display:none}
+.dv-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.dv-i .haut,.dv-i .bas{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.dv-i .bas{font-size:12.5px;color:var(--gris)}
+.dv-i .titre{font-weight:800}
+.liste-rep{display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto}
+.liste-rep .haut{display:flex;justify-content:space-between;gap:10px}
+@media (max-width:900px){
+  .cpt-barre{display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:29;background:#111;color:#fff;padding:9px 12px;box-shadow:0 -6px 18px rgba(0,0,0,.18)}
+  .cpt-barre[hidden]{display:none}
+  .cpt-barre .cb-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+  .cpt-barre .cb-t small{font-size:11px;color:#bbb}
+  .cpt-barre .cb-t b{font-size:17px}
+  .cpt-barre .btn-clair{background:#2a2a2a;color:#fff;border-color:#2a2a2a}
+  body[data-page=comptoir] .contenu{padding-bottom:150px}
+  body[data-page=comptoir] .fab-qr{display:none}
+}
+@media (max-width:560px){.cpt-assist button{font-size:11px;padding:10px 3px}.pl-g{grid-template-columns:64px minmax(0,1fr) 74px}}
+.pas svg{width:14px;height:14px}
+@media (max-width:900px){body[data-page=comptoir] .toast{bottom:150px}}

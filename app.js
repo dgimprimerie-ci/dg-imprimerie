@@ -70,7 +70,7 @@ function appliquerModele(k) {
 appliquerAff(affActuel()); appliquerCoul(coulActuelle()); if (modeleActuel()) appliquerModele(modeleActuel());
 /* ============ Langue de l'application : français, arabe, anglais ============
    Étape 1 : menus, accueil, boutons. La traduction se fait à l'affichage : le texte français reste la référence. */
-const DICO = {"Accueil": ["الرئيسية", "Home"], "Comptoir": ["الكونتوار", "Counter"], "Atelier": ["الورشة", "Workshop"], "Livraisons": ["التسليمات", "Deliveries"], "Commandes et devis": ["الطلبات وعروض الأسعار", "Orders and quotes"], "Commandes": ["الطلبات", "Orders"], "Clients": ["الزبائن", "Customers"], "Réalisations": ["الأعمال المنجزة", "Portfolio"], "Banque graphique": ["البنك الجرافيكي", "Graphics bank"], "Vitrine en ligne": ["الواجهة الإلكترونية", "Online showcase"], "Catalogue et tarifs": ["الكتالوج والأسعار", "Catalogue and prices"], "Calculateur": ["الحاسبة", "Calculator"], "Facturation": ["الفوترة", "Invoicing"], "Caisse et dépenses": ["الصندوق والمصاريف", "Cash and expenses"], "Stock et achats": ["المخزون والمشتريات", "Stock and purchases"], "Établissements": ["المؤسسات", "Schools"], "DG Éditions": ["دي جي للنشر", "DG Publishing"], "Cellule scientifique": ["الخلية العلمية", "Scientific unit"], "Éducation et formation": ["التربية والتكوين", "Education and training"], "Espace PDG": ["فضاء المدير العام", "CEO space"], "Mon espace": ["فضائي", "My space"], "Mon espace PDG": ["فضائي (المدير العام)", "My CEO space"], "Projet d'école": ["مشروع المدرسة", "School project"], "Finances du groupe": ["مالية المجموعة", "Group finances"], "Rapports": ["التقارير", "Reports"], "Messages et accueil": ["الرسائل والاستقبال", "Messages and home"], "Pointage et cartes": ["الحضور والبطاقات", "Attendance and cards"], "Équipe": ["الفريق", "Team"], "Paramètres": ["الإعدادات", "Settings"], "Plus": ["المزيد", "More"], "Stock": ["المخزون", "Stock"], "Ma carte": ["بطاقتي", "My card"], "Opérations": ["العمليات", "Operations"], "Commercial": ["التجاري", "Sales"], "Pôles": ["الأقطاب", "Divisions"], "Direction": ["الإدارة", "Management"], "Réglages": ["الضبط", "Settings"], "OPÉRATIONS": ["العمليات", "OPERATIONS"], "COMMERCIAL": ["التجاري", "SALES"], "PÔLES": ["الأقطاب", "DIVISIONS"], "DIRECTION": ["الإدارة", "MANAGEMENT"], "RÉGLAGES": ["الضبط", "SETTINGS"], "Mes pages fréquentes": ["صفحاتي المتكررة", "My frequent pages"], "Toutes les rubriques": ["جميع الأبواب", "All sections"], "Réglages et outils": ["الضبط والأدوات", "Settings and tools"], "1. Tableau de bord": ["1. لوحة القيادة", "1. Dashboard"], "2. Ventes et clientèle": ["2. المبيعات والزبائن", "2. Sales and customers"], "3. Production et logistique": ["3. الإنتاج واللوجستيك", "3. Production and logistics"], "4. Finance et comptabilité": ["4. المالية والمحاسبة", "4. Finance and accounting"], "5. Stocks et approvisionnement": ["5. المخزون والتموين", "5. Stock and supply"], "6. Groupe et développement": ["6. المجموعة والتطوير", "6. Group and development"], "7. Administration et direction": ["7. الإدارة والتسيير", "7. Administration and management"], "Accueil, rapports, alertes et activité du jour": ["الرئيسية والتقارير والتنبيهات ونشاط اليوم", "Home, reports, alerts and daily activity"], "Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne": ["الكونتوار والطلبات وعروض الأسعار والزبائن والكتالوج والأسعار والواجهة الإلكترونية", "Counter, orders, quotes, customers, catalogue, prices and online showcase"], "Atelier, réalisations, livraisons et suivi des travaux": ["الورشة والأعمال المنجزة والتسليمات وتتبع الأشغال", "Workshop, portfolio, deliveries and job tracking"], "Facturation, caisse, dépenses, finances du groupe et calculateur": ["الفوترة والصندوق والمصاريف ومالية المجموعة والحاسبة", "Invoicing, cash, expenses, group finances and calculator"], "Stock, achats, fournisseurs et consommables": ["المخزون والمشتريات والموردون والمستهلكات", "Stock, purchases, suppliers and consumables"], "DG Éditions, établissements, projet d'école, éducation, cellule scientifique": ["دي جي للنشر والمؤسسات ومشروع المدرسة والتربية والخلية العلمية", "DG Publishing, schools, school project, education, scientific unit"], "Équipe, pointage, cartes, banque graphique, messages, espace PDG et paramètres": ["الفريق والحضور والبطاقات والبنك الجرافيكي والرسائل وفضاء المدير العام والإعدادات", "Team, attendance, cards, graphics bank, messages, CEO space and settings"], "Apparence de l'écran": ["مظهر الشاشة", "Screen appearance"], "Langue de l'application": ["لغة التطبيق", "App language"], "Ma carte professionnelle": ["بطاقتي المهنية", "My professional card"], "Page Facebook de l'imprimerie": ["صفحة المطبعة على فيسبوك", "Print shop Facebook page"], "Aide et guide d'utilisation": ["المساعدة ودليل الاستعمال", "Help and user guide"], "Se déconnecter": ["تسجيل الخروج", "Log out"], "La page publique de l'imprimerie": ["الصفحة العامة للمطبعة", "The print shop public page"], "Toutes les fiches d'aide, page par page": ["جميع بطاقات المساعدة، صفحة بصفحة", "All help sheets, page by page"], "Imprimerie, compte, sécurité": ["المطبعة والحساب والأمان", "Print shop, account, security"], "Mon espace et ma carte": ["فضائي وبطاقتي", "My space and my card"], "Bonjour Monsieur le PDG,": ["صباح الخير سيدي المدير العام،", "Good morning, Mr CEO,"], "Bon après-midi Monsieur le PDG,": ["مساء الخير سيدي المدير العام،", "Good afternoon, Mr CEO,"], "Bonsoir Monsieur le PDG,": ["مساء الخير سيدي المدير العام،", "Good evening, Mr CEO,"], "Bonjour Madame la PDG,": ["صباح الخير سيدتي المديرة العامة،", "Good morning, Madam CEO,"], "Bonjour,": ["صباح الخير،", "Good morning,"], "Bon après-midi,": ["مساء الخير،", "Good afternoon,"], "Bonsoir,": ["مساء الخير،", "Good evening,"], "Bonjour Monsieur,": ["صباح الخير سيدي،", "Good morning, Sir,"], "Bonjour Madame,": ["صباح الخير سيدتي،", "Good morning, Madam,"], "Payer par Wave": ["ادفع عبر Wave", "Pay with Wave"], "Ajouter QR Wave": ["إضافة رمز Wave", "Add Wave QR"], "Nouveau devis": ["عرض سعر جديد", "New quote"], "Nouvelle commande": ["طلب جديد", "New order"], "Encaissement": ["تحصيل", "Payment"], "Livraison": ["تسليم", "Delivery"], "Situation de la caisse": ["وضعية الصندوق", "Cash position"], "Caisse saine": ["صندوق سليم", "Healthy cash"], "Caisse tendue": ["صندوق متوتر", "Tight cash"], "Caisse vide": ["صندوق فارغ", "Empty cash"], "Caisse en déficit": ["صندوق بعجز", "Cash deficit"], "Encaissé aujourd'hui": ["المحصّل اليوم", "Collected today"], "Argent disponible": ["المال المتوفر", "Available cash"], "Reste à encaisser": ["الباقي للتحصيل", "Still to collect"], "Dépenses du jour": ["مصاريف اليوم", "Today’s expenses"], "Suivi quotidien des commandes": ["المتابعة اليومية للطلبات", "Daily order tracking"], "Reçues aujourd'hui": ["المستلمة اليوم", "Received today"], "En attente": ["في الانتظار", "Waiting"], "En production": ["في الإنتاج", "In production"], "Prêtes à livrer": ["جاهزة للتسليم", "Ready to deliver"], "Touches rapides du comptoir": ["أزرار الكونتوار السريعة", "Quick counter keys"], "Nos derniers travaux": ["آخر أعمالنا", "Our latest work"], "Voir tout": ["عرض الكل", "See all"], "Travaux en cours": ["أشغال جارية", "Jobs in progress"], "Chiffres du jour": ["أرقام اليوم", "Today’s figures"], "Chiffre d'affaires": ["رقم الأعمال", "Turnover"], "Encaissements": ["التحصيلات", "Payments"], "Notifications": ["الإشعارات", "Notifications"], "Fermer": ["إغلاق", "Close"], "Annuler": ["إلغاء", "Cancel"], "Enregistrer": ["حفظ", "Save"], "Confirmer": ["تأكيد", "Confirm"], "Modifier": ["تعديل", "Edit"], "Supprimer": ["حذف", "Delete"], "Ajouter": ["إضافة", "Add"], "Rechercher": ["بحث", "Search"], "Imprimer": ["طباعة", "Print"], "Télécharger": ["تحميل", "Download"], "Retirer": ["إزالة", "Remove"], "Copier": ["نسخ", "Copy"], "Ouvrir": ["فتح", "Open"], "Terminer": ["إنهاء", "Finish"], "Images": ["الصور", "Images"], "Liste": ["القائمة", "List"], "Tous": ["الكل", "All"], "Tout": ["الكل", "All"], "Achat": ["شراء", "Purchase"], "Sortie": ["إخراج", "Issue"], "Nouvel article": ["مادة جديدة", "New item"], "Nouvel achat": ["شراء جديد", "New purchase"], "Ajouter une photo": ["إضافة صورة", "Add a photo"], "Sous le seuil": ["تحت الحد الأدنى", "Below minimum"], "Banque de modèles": ["بنك النماذج", "Model bank"], "Couleurs": ["الألوان", "Colours"], "Style": ["النمط", "Style"], "Langue": ["اللغة", "Language"], "Réglage propre à cet appareil": ["ضبط خاص بهذا الجهاز", "Setting for this device only"], "en préparation": ["قيد الإعداد", "in progress"], "Langue de l'application aujourd'hui": ["لغة التطبيق الحالية", "Current app language"], "Arabe, écrit de droite à gauche": ["العربية، تُكتب من اليمين إلى اليسار", "Arabic, written right to left"], "Anglais": ["الإنجليزية", "English"], "Imprimerie": ["المطبعة", "Print shop"], "Mon compte": ["حسابي", "My account"], "Application": ["التطبيق", "Application"], "Données": ["البيانات", "Data"], "Mes images": ["صوري", "My images"], "Prompts": ["الأوامر", "Prompts"]};
+const DICO = {"Accueil": ["الرئيسية", "Home"], "Comptoir": ["الكونتوار", "Counter"], "Atelier": ["الورشة", "Workshop"], "Livraisons": ["التسليمات", "Deliveries"], "Commandes et devis": ["الطلبات وعروض الأسعار", "Orders and quotes"], "Commandes": ["الطلبات", "Orders"], "Clients": ["الزبائن", "Customers"], "Réalisations": ["الأعمال المنجزة", "Portfolio"], "Banque graphique": ["البنك الجرافيكي", "Graphics bank"], "Vitrine en ligne": ["الواجهة الإلكترونية", "Online showcase"], "Catalogue et tarifs": ["الكتالوج والأسعار", "Catalogue and prices"], "Calculateur": ["الحاسبة", "Calculator"], "Facturation": ["الفوترة", "Invoicing"], "Caisse et dépenses": ["الصندوق والمصاريف", "Cash and expenses"], "Stock et achats": ["المخزون والمشتريات", "Stock and purchases"], "Établissements": ["المؤسسات", "Schools"], "DG Éditions": ["دي جي للنشر", "DG Publishing"], "Cellule scientifique": ["الخلية العلمية", "Scientific unit"], "Éducation et formation": ["التربية والتكوين", "Education and training"], "Espace PDG": ["فضاء المدير العام", "CEO space"], "Mon espace": ["فضائي", "My space"], "Mon espace PDG": ["فضائي (المدير العام)", "My CEO space"], "Projet d'école": ["مشروع المدرسة", "School project"], "Finances du groupe": ["مالية المجموعة", "Group finances"], "Rapports": ["التقارير", "Reports"], "Messages et accueil": ["الرسائل والاستقبال", "Messages and home"], "Pointage et cartes": ["الحضور والبطاقات", "Attendance and cards"], "Équipe": ["الفريق", "Team"], "Paramètres": ["الإعدادات", "Settings"], "Plus": ["المزيد", "More"], "Stock": ["المخزون", "Stock"], "Ma carte": ["بطاقتي", "My card"], "Opérations": ["العمليات", "Operations"], "Commercial": ["التجاري", "Sales"], "Pôles": ["الأقطاب", "Divisions"], "Direction": ["الإدارة", "Management"], "Réglages": ["الضبط", "Settings"], "OPÉRATIONS": ["العمليات", "OPERATIONS"], "COMMERCIAL": ["التجاري", "SALES"], "PÔLES": ["الأقطاب", "DIVISIONS"], "DIRECTION": ["الإدارة", "MANAGEMENT"], "RÉGLAGES": ["الضبط", "SETTINGS"], "Mes pages fréquentes": ["صفحاتي المتكررة", "My frequent pages"], "Toutes les rubriques": ["جميع الأبواب", "All sections"], "Réglages et outils": ["الضبط والأدوات", "Settings and tools"], "1. Tableau de bord": ["1. لوحة القيادة", "1. Dashboard"], "2. Ventes et clientèle": ["2. المبيعات والزبائن", "2. Sales and customers"], "3. Production et logistique": ["3. الإنتاج واللوجستيك", "3. Production and logistics"], "4. Finance et comptabilité": ["4. المالية والمحاسبة", "4. Finance and accounting"], "5. Stocks et approvisionnement": ["5. المخزون والتموين", "5. Stock and supply"], "6. Groupe et développement": ["6. المجموعة والتطوير", "6. Group and development"], "7. Administration et direction": ["7. الإدارة والتسيير", "7. Administration and management"], "Accueil, rapports, alertes et activité du jour": ["الرئيسية والتقارير والتنبيهات ونشاط اليوم", "Home, reports, alerts and daily activity"], "Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne": ["الكونتوار والطلبات وعروض الأسعار والزبائن والكتالوج والأسعار والواجهة الإلكترونية", "Counter, orders, quotes, customers, catalogue, prices and online showcase"], "Atelier, réalisations, livraisons et suivi des travaux": ["الورشة والأعمال المنجزة والتسليمات وتتبع الأشغال", "Workshop, portfolio, deliveries and job tracking"], "Facturation, caisse, dépenses, finances du groupe et calculateur": ["الفوترة والصندوق والمصاريف ومالية المجموعة والحاسبة", "Invoicing, cash, expenses, group finances and calculator"], "Stock, achats, fournisseurs et consommables": ["المخزون والمشتريات والموردون والمستهلكات", "Stock, purchases, suppliers and consumables"], "DG Éditions, établissements, projet d'école, éducation, cellule scientifique": ["دي جي للنشر والمؤسسات ومشروع المدرسة والتربية والخلية العلمية", "DG Publishing, schools, school project, education, scientific unit"], "Équipe, pointage, cartes, banque graphique, messages, espace PDG et paramètres": ["الفريق والحضور والبطاقات والبنك الجرافيكي والرسائل وفضاء المدير العام والإعدادات", "Team, attendance, cards, graphics bank, messages, CEO space and settings"], "Apparence de l'écran": ["مظهر الشاشة", "Screen appearance"], "Langue de l'application": ["لغة التطبيق", "App language"], "Ma carte professionnelle": ["بطاقتي المهنية", "My professional card"], "Page Facebook de l'imprimerie": ["صفحة المطبعة على فيسبوك", "Print shop Facebook page"], "Aide et guide d'utilisation": ["المساعدة ودليل الاستعمال", "Help and user guide"], "Se déconnecter": ["تسجيل الخروج", "Log out"], "La page publique de l'imprimerie": ["الصفحة العامة للمطبعة", "The print shop public page"], "Toutes les fiches d'aide, page par page": ["جميع بطاقات المساعدة، صفحة بصفحة", "All help sheets, page by page"], "Imprimerie, compte, sécurité": ["المطبعة والحساب والأمان", "Print shop, account, security"], "Mon espace et ma carte": ["فضائي وبطاقتي", "My space and my card"], "Bonjour Monsieur le PDG,": ["صباح الخير سيدي المدير العام،", "Good morning, Mr CEO,"], "Bon après-midi Monsieur le PDG,": ["مساء الخير سيدي المدير العام،", "Good afternoon, Mr CEO,"], "Bonsoir Monsieur le PDG,": ["مساء الخير سيدي المدير العام،", "Good evening, Mr CEO,"], "Bonjour Madame la PDG,": ["صباح الخير سيدتي المديرة العامة،", "Good morning, Madam CEO,"], "Bonjour,": ["صباح الخير،", "Good morning,"], "Bon après-midi,": ["مساء الخير،", "Good afternoon,"], "Bonsoir,": ["مساء الخير،", "Good evening,"], "Bonjour Monsieur,": ["صباح الخير سيدي،", "Good morning, Sir,"], "Bonjour Madame,": ["صباح الخير سيدتي،", "Good morning, Madam,"], "Payer par Wave": ["ادفع عبر Wave", "Pay with Wave"], "Ajouter QR Wave": ["إضافة رمز Wave", "Add Wave QR"], "Nouveau devis": ["عرض سعر جديد", "New quote"], "Nouvelle commande": ["طلب جديد", "New order"], "Encaissement": ["تحصيل", "Payment"], "Livraison": ["تسليم", "Delivery"], "Situation de la caisse": ["وضعية الصندوق", "Cash position"], "Caisse saine": ["صندوق سليم", "Healthy cash"], "Caisse tendue": ["صندوق متوتر", "Tight cash"], "Caisse vide": ["صندوق فارغ", "Empty cash"], "Caisse en déficit": ["صندوق بعجز", "Cash deficit"], "Encaissé aujourd'hui": ["المحصّل اليوم", "Collected today"], "Argent disponible": ["المال المتوفر", "Available cash"], "Reste à encaisser": ["الباقي للتحصيل", "Still to collect"], "Dépenses du jour": ["مصاريف اليوم", "Today’s expenses"], "Suivi quotidien des commandes": ["المتابعة اليومية للطلبات", "Daily order tracking"], "Reçues aujourd'hui": ["المستلمة اليوم", "Received today"], "En attente": ["في الانتظار", "Waiting"], "En production": ["في الإنتاج", "In production"], "Prêtes à livrer": ["جاهزة للتسليم", "Ready to deliver"], "Touches rapides du comptoir": ["أزرار الكونتوار السريعة", "Quick counter keys"], "Nos derniers travaux": ["آخر أعمالنا", "Our latest work"], "Voir tout": ["عرض الكل", "See all"], "Travaux en cours": ["أشغال جارية", "Jobs in progress"], "Chiffres du jour": ["أرقام اليوم", "Today’s figures"], "Chiffre d'affaires": ["رقم الأعمال", "Turnover"], "Encaissements": ["التحصيلات", "Payments"], "Notifications": ["الإشعارات", "Notifications"], "Fermer": ["إغلاق", "Close"], "Annuler": ["إلغاء", "Cancel"], "Enregistrer": ["حفظ", "Save"], "Confirmer": ["تأكيد", "Confirm"], "Modifier": ["تعديل", "Edit"], "Supprimer": ["حذف", "Delete"], "Ajouter": ["إضافة", "Add"], "Rechercher": ["بحث", "Search"], "Imprimer": ["طباعة", "Print"], "Télécharger": ["تحميل", "Download"], "Retirer": ["إزالة", "Remove"], "Copier": ["نسخ", "Copy"], "Ouvrir": ["فتح", "Open"], "Terminer": ["إنهاء", "Finish"], "Images": ["الصور", "Images"], "Liste": ["القائمة", "List"], "Tous": ["الكل", "All"], "Tout": ["الكل", "All"], "Achat": ["شراء", "Purchase"], "Sortie": ["إخراج", "Issue"], "Nouvel article": ["مادة جديدة", "New item"], "Nouvel achat": ["شراء جديد", "New purchase"], "Ajouter une photo": ["إضافة صورة", "Add a photo"], "Sous le seuil": ["تحت الحد الأدنى", "Below minimum"], "Banque de modèles": ["بنك النماذج", "Model bank"], "Couleurs": ["الألوان", "Colours"], "Style": ["النمط", "Style"], "Langue": ["اللغة", "Language"], "Réglage propre à cet appareil": ["ضبط خاص بهذا الجهاز", "Setting for this device only"], "en préparation": ["قيد الإعداد", "in progress"], "Langue de l'application aujourd'hui": ["لغة التطبيق الحالية", "Current app language"], "Arabe, écrit de droite à gauche": ["العربية، تُكتب من اليمين إلى اليسار", "Arabic, written right to left"], "Anglais": ["الإنجليزية", "English"], "Imprimerie": ["المطبعة", "Print shop"], "Mon compte": ["حسابي", "My account"], "Application": ["التطبيق", "Application"], "Données": ["البيانات", "Data"], "Mes images": ["صوري", "My images"], "Prompts": ["الأوامر", "Prompts"], "Devis": ["عروض الأسعار", "Quotes"], "Gestion des devis": ["تسيير عروض الأسعار", "Quote management"], "Gestion des commandes": ["تسيير الطلبات", "Order management"], "Brouillons": ["المسودات", "Drafts"], "Envoyés": ["المرسلة", "Sent"], "Acceptés": ["المقبولة", "Accepted"], "Refusés": ["المرفوضة", "Declined"], "Expirés": ["المنتهية", "Expired"], "Archives": ["الأرشيف", "Archive"], "Photographier": ["التصوير", "Take a photo"], "Joindre un fichier": ["إرفاق ملف", "Attach a file"], "Reprendre": ["استئناف", "Reuse"], "Prestation libre": ["خدمة حرة", "Custom item"], "Toutes": ["الكل", "All"], "En cours": ["جارية", "In progress"], "En finition": ["في التشطيب", "Finishing"], "Livrées": ["المسلّمة", "Delivered"], "Impayées": ["غير المدفوعة", "Unpaid"], "Annulées": ["الملغاة", "Cancelled"]};
 const langue = () => { try { const l = localStorage.getItem('dg-langue'); return l === 'ar' || l === 'en' ? l : 'fr'; } catch (e) { return 'fr'; } };
 const trad = t => { const L = langue(); if (L === 'fr') return t; const k = String(t || '').trim(), v = DICO[k]; return v ? String(t).replace(k, v[L === 'ar' ? 0 : 1]) : t; };
 function traduire(racine) {
@@ -233,9 +233,10 @@ const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Droits d\'auteur', '
 const NAV = [
   { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao', 'livreur'] },
   { id: 'comptoir', lib: 'Comptoir', ic: 'comptoir', g: 'Opérations', roles: ['admin', 'caissier'] },
+  { id: 'devis', lib: 'Devis', ic: 'devis', g: 'Opérations', roles: ['admin', 'caissier'] },
   { id: 'production', lib: 'Atelier', ic: 'atelier', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'livraisons', lib: 'Livraisons', ic: 'livraison', g: 'Opérations', roles: ['admin', 'caissier', 'livreur'] },
-  { id: 'commandes', lib: 'Commandes et devis', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
+  { id: 'commandes', lib: 'Commandes', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'realisations', lib: 'Réalisations', ic: 'image', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao'] },
   { id: 'graphique', lib: 'Banque graphique', ic: 'image', g: 'Commercial', roles: ['admin', 'editeur', 'pao'] },
@@ -500,7 +501,7 @@ const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); re
 document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
 
 /* ============ Coque & navigation ============ */
-const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', graphique: '#C084FC', vitrine: '#3DD6C4', equipe: '#FFC078', pointage: '#7AD7F0', parametres: '#CED4DA' };
+const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', devis: '#4C9AFF', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', graphique: '#C084FC', vitrine: '#3DD6C4', equipe: '#FFC078', pointage: '#7AD7F0', parametres: '#CED4DA' };
 const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
 function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
@@ -523,7 +524,7 @@ function coque() {
 function allerA(r) {
   if (!S.profil) return;
   if (!peut(r) || (!PAGES[r])) r = 'tableau';
-  S.route = r; if (r !== 'comptoir') S.cptVise = ''; noterVisite(r);
+  S.route = r; if (r !== 'comptoir') S.cptVise = ''; noterVisite(r); document.body.dataset.page = r;
   if (location.hash !== '#/' + r) history.replaceState(null, '', '#/' + r);
   const enBas = !!$('.bottomnav [data-nav="' + r + '"]');
   $$('.nav [data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === r));
@@ -709,25 +710,60 @@ PAGES.tableau = function () {
 const resumeLignes = c => (c.lignes || []).map(l => l.designation).filter(Boolean).join(', ').slice(0, 60) || '—';
 
 /* ----- Commandes ----- */
-const FILTRES_CMD = [{ k: 'encours', l: 'En cours' }, { k: 'devis', l: 'Devis' }, { k: 'pretes', l: 'Prêtes' }, { k: 'impayees', l: 'Impayées' }, { k: 'livrees', l: 'Livrées' }, { k: 'annulees', l: 'Annulées' }, { k: 'toutes', l: 'Toutes' }];
+const FILTRES_CMD = [{ k: 'encours', l: 'En cours' }, { k: 'attente', l: 'En attente' }, { k: 'maquette', l: 'Maquette / BAT' }, { k: 'production', l: 'En production' }, { k: 'finition', l: 'En finition' }, { k: 'pretes', l: 'Prêtes à livrer' }, { k: 'livrees', l: 'Livrées' }, { k: 'impayees', l: 'Impayées' }, { k: 'annulees', l: 'Annulées' }, { k: 'toutes', l: 'Toutes' }];
+/* Un filtre = une règle ; les devis ont désormais leur propre page (le filtre « devis » reste accepté) */
+function filtreCmd(c, f) {
+  const cmd = c.type === 'commande';
+  if (f === 'devis') return c.type === 'devis';
+  if (!cmd) return false;
+  if (f === 'encours') return enCours(c);
+  if (f === 'attente') return c.statut === 'reçue';
+  if (f === 'maquette') return c.statut === 'maquette' || c.statut === 'BAT validé';
+  if (f === 'production') return c.statut === 'impression';
+  if (f === 'finition') return c.statut === 'finition';
+  if (f === 'pretes') return c.statut === 'prête';
+  if (f === 'impayees') return c.statut !== 'annulée' && reste(c) > 0;
+  if (f === 'livrees') return c.statut === 'livrée';
+  if (f === 'annulees') return c.statut === 'annulée';
+  return true;
+}
 function filtrerCommandes() {
   const f = S.f.cmdFiltre, q = norm(S.f.cmdQ);
-  return S.data.commandes.filter(c => {
-    if (f === 'encours' && !enCours(c)) return false;
-    if (f === 'devis' && c.type !== 'devis') return false;
-    if (f === 'pretes' && !(c.type === 'commande' && c.statut === 'prête')) return false;
-    if (f === 'impayees' && !(c.type === 'commande' && c.statut !== 'annulée' && reste(c) > 0)) return false;
-    if (f === 'livrees' && !(c.type === 'commande' && c.statut === 'livrée')) return false;
-    if (f === 'annulees' && c.statut !== 'annulée') return false;
-    if (q && norm([c.numero, c.clientNom, c.clientTel, resumeLignes(c)].join(' ')).indexOf(q) < 0) return false;
-    return true;
-  });
+  return S.data.commandes.filter(c => filtreCmd(c, f) && (!q || norm([c.numero, c.clientNom, c.clientTel, resumeLignes(c)].join(' ')).indexOf(q) >= 0));
 }
+/* ----- Devis ----- */
+const ONGLETS_DEVIS = [['tous', 'Tous'], ['brouillons', 'Brouillons'], ['attente', 'En attente'], ['envoyes', 'Envoyés'], ['acceptes', 'Acceptés'], ['refuses', 'Refusés'], ['expires', 'Expirés'], ['archives', 'Archives']];
+const validiteDe = c => c.dateValidite || c.dateLivraison || '';
+function etatDevis(c) {
+  if (c.type === 'commande') return 'acceptes';
+  if (c.archive) return 'archives';
+  if (c.statut === 'refusé') return 'refuses';
+  const v = validiteDe(c); if (v && v < isoJour(new Date())) return 'expires';
+  return c.statut === 'envoyé' ? 'envoyes' : 'attente';
+}
+const BADGE_DEVIS = { attente: ['En attente', 'b-orange'], envoyes: ['Envoyé', 'b-bleu'], acceptes: ['Accepté', 'b-vert'], refuses: ['Refusé', 'b-rouge'], expires: ['Expiré', 'b-rouge'], archives: ['Archivé', 'b-gris'] };
+const aRelancer = c => ['attente', 'envoyes'].indexOf(etatDevis(c)) >= 0 && (Date.now() - (toDate(c.updatedAt || c.createdAt) || new Date()).getTime()) > 3 * 864e5;
+PAGES.devis = function () {
+  const tous = S.data.commandes.filter(c => c.type === 'devis' || c.devisNumero), ong = S.f.dvOng || 'tous', q = norm(S.f.dvQ), b = brouillonCpt();
+  const dans = (c, k) => k === 'tous' ? etatDevis(c) !== 'archives' : etatDevis(c) === k;
+  const l = tous.filter(c => dans(c, ong) && (!q || norm([c.numero, c.devisNumero, c.clientNom, c.clientTel, resumeLignes(c)].join(' ')).indexOf(q) >= 0)).sort((a, z) => (toDate(z.createdAt) || 0) - (toDate(a.createdAt) || 0));
+  const nRel = tous.filter(aRelancer).length;
+  const carte = c => { const e = etatDevis(c), bd = BADGE_DEVIS[e], v = validiteDe(c); return '<button class="item dv-i" data-act="voir-commande" data-id="' + c.id + '"><div class="haut"><div><div class="titre">' + esc(c.clientNom) + '</div><div class="muet">' + esc(c.devisNumero || c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></div><div class="fort num">' + fcfa(c.total) + '</div></div>' +
+    '<div class="bas"><span>' + badge(bd[0] + (e === 'acceptes' ? ' → ' + c.numero : ''), bd[1]) + (aRelancer(c) ? ' ' + badge('à relancer', 'b-orange') : '') + '</span><span>' + (e === 'expires' ? 'à dupliquer' : v && (e === 'attente' || e === 'envoyes') ? 'valable jusqu\'au ' + dcourt(new Date(v + 'T00:00')) : dcourt(toDate(c.createdAt))) + '</span></div></button>'; };
+  const brouillon = b ? '<button class="item dv-i" data-act="devis-brouillon"><div class="haut"><div><div class="titre">' + esc(b.k.clientNom || 'Brouillon sans nom') + '</div><div class="muet">Enregistré automatiquement · ' + (b.k.lignes || []).length + ' prestation(s)</div></div><div class="fort num">' + fcfa((b.k.lignes || []).reduce((s, x) => s + montantLigne(x), 0)) + '</div></div><div class="bas"><span>' + badge('Brouillon', 'b-gris') + '</span><span>reprendre ›</span></div></button>' : '';
+  const corps = ong === 'brouillons' ? (brouillon || '') : l.map(carte).join('');
+  return entete('Gestion des devis', tous.filter(c => etatDevis(c) !== 'archives').length + ' devis' + (nRel ? ' · ' + nRel + ' à relancer' : ''), btn('Nouveau devis', 'devis-neuf', 'btn-orange', 'plus')) +
+    '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-dv" type="search" placeholder="Rechercher : n°, client, prestation…" value="' + esc(S.f.dvQ || '') + '" aria-label="Rechercher un devis"></label></div>' +
+    '<div class="puces onglets ong-n" style="margin-bottom:14px">' + ONGLETS_DEVIS.map(([k, lib]) => { const n = k === 'brouillons' ? (b ? 1 : 0) : tous.filter(c => dans(c, k)).length; return '<button class="puce' + (ong === k ? ' actif' : '') + '" data-act="devis-onglet" data-k="' + k + '">' + lib + (n ? '<em>' + n + '</em>' : '') + '</button>'; }).join('') + '</div>' +
+    '<div id="liste-dv" class="dv-liste">' + (corps || '<div class="carte">' + vide('devis', ong === 'brouillons' ? 'Aucun brouillon' : 'Aucun devis ici', ong === 'brouillons' ? 'Un devis commencé et non enregistré apparaît ici.' : 'Créez un devis ou changez d\'onglet.', btn('Nouveau devis', 'devis-neuf', 'btn-orange', 'plus')) + '</div>') + '</div>';
+};
+POST.devis = c => { const q = $('#q-dv', c); let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.f.dvQ = q.value; page(); const n = $('#q-dv'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); }; };
+
 PAGES.commandes = function () {
-  return entete('Commandes et devis', S.data.commandes.filter(enCours).length + ' commande(s) en cours',
-    (!estTerrain() ? btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Comptoir', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : '')) +
+  return entete('Gestion des commandes', S.data.commandes.filter(enCours).length + ' commande(s) en cours',
+    (!estTerrain() ? (peut('devis') ? btn('Devis', 'aller', 'btn-clair', 'devis', ' data-r="devis"') : '') + btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Nouvelle commande', 'cmd-neuve', 'btn-orange', 'plus') : '')) +
     '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cmd" type="search" placeholder="Rechercher : n°, client, travail…" value="' + esc(S.f.cmdQ) + '" aria-label="Rechercher"></label></div>' +
-    '<div class="puces" style="margin-bottom:14px">' + FILTRES_CMD.map(x => '<button class="puce' + (S.f.cmdFiltre === x.k ? ' actif' : '') + '" data-act="filtre-cmd" data-k="' + x.k + '">' + x.l + '</button>').join('') + '</div>' +
+    '<div class="puces onglets ong-n" style="margin-bottom:14px">' + FILTRES_CMD.map(x => { const n = S.data.commandes.filter(c => filtreCmd(c, x.k)).length; return '<button class="puce' + (S.f.cmdFiltre === x.k ? ' actif' : '') + '" data-act="filtre-cmd" data-k="' + x.k + '">' + x.l + (x.k !== 'toutes' ? '<em>' + n + '</em>' : '') + '</button>'; }).join('') + '</div>' +
     '<div id="liste-cmd">' + listeCommandes() + '</div>';
 };
 function listeCommandes() {
@@ -839,7 +875,8 @@ function detailCommande(id) {
   const corps = '<div class="detail-grille"><div><span>Client</span><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<div class="muet">' + esc(c.clientTel) + '</div>' : '') + '</div>' +
     '<div><span>Statut</span>' + badge(devis ? 'Devis · ' + c.statut : c.statut, devis ? 'b-violet' : null) + ' ' + (argent ? etatPaiement(c) : '') + '</div>' +
     '<div><span>Créé le</span>' + dhfmt(toDate(c.createdAt)) + (c.createdBy ? ' <span class="muet" style="display:inline">par ' + esc(c.createdBy) + '</span>' : '') + '</div>' +
-    '<div><span>' + (devis ? 'Validité' : 'Livraison prévue') + '</span>' + (c.dateLivraison ? dfmt(new Date(c.dateLivraison + 'T00:00')) : '—') + '</div>' +
+    '<div><span>' + (devis ? 'Valable jusqu\'au' : 'Livraison prévue') + '</span>' + ((devis ? validiteDe(c) : c.dateLivraison) ? dfmt(new Date((devis ? validiteDe(c) : c.dateLivraison) + 'T00:00')) : '—') + (c.priorite === 'urgente' ? ' ' + badge('Urgent', 'b-rouge') : '') + '</div>' +
+    (devis && c.dateLivraison && c.dateValidite ? '<div><span>Livraison souhaitée</span>' + dfmt(new Date(c.dateLivraison + 'T00:00')) + '</div>' : '') +
     (!devis ? '<div><span>Responsable</span>' + esc(c.responsable || '—') + '</div>' : '') + (c.devisNumero ? '<div><span>Issu du devis</span>' + esc(c.devisNumero) + '</div>' : '') + '</div>' +
     (!devis && c.statut !== 'annulée' ? '<div class="champ" style="margin:0"><label>Avancement (appuyez sur une étape)</label></div><div class="etapes">' + ETAPES.map((e, i) => '<button class="etape' + (i < idx ? ' faite' : i === idx ? ' courante' : '') + '" data-etape="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>' : '') +
     '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px;margin-bottom:14px"><table class="tab"><thead><tr><th>Désignation</th><th class="num">Qté</th>' + (argent ? '<th class="num">P.U.</th><th class="num">Montant</th>' : '') + '</tr></thead><tbody>' +
@@ -847,6 +884,8 @@ function detailCommande(id) {
     (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' + (num(c.avoirs) ? '<div>Avoirs : −' + fcfa(c.avoirs) + '</div>' : '') + (c.factureNumero ? '<div class="muet">Facture ' + esc(c.factureNumero) + '</div>' : '') +
       (!devis ? '<div>Payé : <b style="color:var(--vert)">' + fcfa(c.paye) + '</b> · Reste : <b style="color:' + (reste(c) ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' : '') +
     (texteTech(c) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
+    ((c.lignes || []).some(l => l.carac) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Caractéristiques :</b> ' + (c.lignes || []).filter(l => l.carac).map(l => esc(l.designation) + ' : ' + esc(l.carac)).join(' · ') + '</div>' : '') +
+    ((c.fichiers || []).length ? '<div class="champ" style="margin:0 0 6px"><label>Documents du dossier</label></div><div class="pjs" style="margin-bottom:12px">' + fichiersHtml(c.fichiers) + '</div>' : '') +
     (c.notes ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + '</div></div><div style="display:flex;gap:4px"><button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' + (estAdmin() ? '<button class="btn-icone" data-suppr-pay="' + p.id + '" aria-label="Supprimer ce paiement" title="Supprimer">' + I('supprimer') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') : '');
   const pied = [];
@@ -856,6 +895,9 @@ function detailCommande(id) {
   if (!devis && argent && c.factureId) pied.push('<button class="btn btn-clair btn-petit" data-a="avoir">Avoir</button>');
   if (!devis && argent && c.statut === 'prête') pied.push('<button class="btn btn-orange btn-petit" data-a="livrer">' + I('livraison') + 'Remettre au client</button>');
   if (c.clientTel) pied.push('<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'WhatsApp</button>');
+  if (devis && argent && peut('comptoir')) pied.push('<button class="btn btn-clair btn-petit" data-a="dupliquer">' + I('rapports') + 'Dupliquer</button>');
+  if (devis && argent && (c.statut || 'en attente') === 'en attente') pied.push('<button class="btn btn-clair btn-petit" data-a="envoye">Marquer envoyé</button>');
+  if (devis && argent) pied.push('<button class="btn btn-clair btn-petit" data-a="archiver">' + (c.archive ? 'Désarchiver' : 'Archiver') + '</button>');
   if (devis && argent && c.statut !== 'refusé') pied.push('<button class="btn btn-clair btn-petit" data-a="refuser">Refusé</button><button class="btn btn-orange btn-petit" data-a="convertir">' + I('ok') + 'Accepté → Commande</button>');
   if (!devis && argent && c.statut !== 'annulée' && reste(c) > 0) pied.push('<button class="btn btn-orange btn-petit" data-a="encaisser">' + I('argent') + 'Encaisser</button>');
   if (!devis && estAdmin() && c.statut !== 'annulée' && c.statut !== 'livrée') pied.push('<button class="btn btn-danger btn-petit" data-a="annuler">Annuler la commande</button>');
@@ -892,6 +934,9 @@ function detailCommande(id) {
         else if (act === 'atelier') imprimer('atelier', c);
         else if (act === 'wa') whatsapp(c);
         else if (act === 'encaisser') { fermer(); formPaiement(c); }
+        else if (act === 'dupliquer') { if (S.cpt && S.cpt.lignes.length && !await confirmer('Remplacer le panier en cours par une copie de ' + c.numero + ' ?', 'Remplacer')) return; fermer(); cptDepuis(c); S.cptVise = 'devis'; location.hash = '#/comptoir'; toast('Copie de ' + c.numero + ' au prix du jour : vérifiez puis enregistrez'); }
+        else if (act === 'envoye') { ecrire(db.collection('commandes').doc(id).update({ statut: 'envoyé', envoyeLe: new Date().toISOString(), updatedAt: now() })); fermer(); toast('Devis marqué envoyé'); }
+        else if (act === 'archiver') { ecrire(db.collection('commandes').doc(id).update({ archive: !c.archive, updatedAt: now() })); fermer(); toast(c.archive ? 'Devis désarchivé' : 'Devis archivé'); }
         else if (act === 'refuser') { ecrire(db.collection('commandes').doc(id).update({ statut: 'refusé', updatedAt: now() })); fermer(); toast('Devis marqué refusé'); }
         else if (act === 'convertir') {
           if (!await confirmer('Transformer ce devis en commande ? Il recevra un numéro de commande et partira en production.', 'Transformer')) return;
@@ -1294,7 +1339,7 @@ POST.parametres = c => {
 const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 const RUBRIQUES = [
   { k: 'tdb', lib: 'Tableau de bord', ic: 'accueil', c: '#2563EB', sous: 'Accueil, rapports, alertes et activité du jour', p: ['tableau', 'moi', 'rapports'] },
-  { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'commandes', 'clients', 'catalogue', 'vitrine'] },
+  { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'devis', 'commandes', 'clients', 'catalogue', 'vitrine'] },
   { k: 'prod', lib: 'Production et logistique', ic: 'atelier', c: '#7C3AED', sous: 'Atelier, réalisations, livraisons et suivi des travaux', p: ['production', 'realisations', 'livraisons'] },
   { k: 'fin', lib: 'Finance et comptabilité', ic: 'facture', c: '#EA7C0C', sous: 'Facturation, caisse, dépenses, finances du groupe et calculateur', p: ['facturation', 'caisse', 'finances', 'calculateur'] },
   { k: 'stock', lib: 'Stocks et approvisionnement', ic: 'stock', c: '#0891B2', sous: 'Stock, achats, fournisseurs et consommables', p: ['stock'] },
@@ -1462,23 +1507,124 @@ async function passerEtape(c, s) {
   if (s === 'prête' && c.clientTel && await confirmer('La commande ' + c.numero + ' est prête. Prévenir le client sur WhatsApp ?', 'Prévenir le client')) whatsapp(c, 'prete');
 }
 
-/* ============ Comptoir ============ */
-function cptInit() {
-  if (!S.cpt) S.cpt = { clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false };
-  return S.cpt;
+/* ============ Comptoir : moteur commun des devis et des commandes ============ */
+/* Sept familles de prestations ; la famille se déduit du service, ou se fixe dans le catalogue */
+const FAMILLES_PRS = [['A', 'Impression'], ['B', 'Conception graphique'], ['C', 'Reliure et finition'], ['D', 'Photocopie et numérisation'], ['E', 'Fournitures et matériel'], ['F', 'Services administratifs et documentaires'], ['G', 'Autres prestations']];
+const libFam = k => (FAMILLES_PRS.find(f => f[0] === k) || ['', ''])[1];
+function familleDe(p) {
+  if (!p) return 'G';
+  if (p.famille && FAMILLES_PRS.some(f => f[0] === p.famille)) return p.famille;
+  const n = norm(p.nom || p.designation || ''), t = n + ' ' + norm(p.categorie || '');
+  if (/^photocopie|scan|numeris/.test(n)) return 'D';
+  if (/conception|maquette|graphi|logo|design/.test(t)) return 'B';
+  if (/reliure|plastif|finition|pellicul|agrafage|massicot/.test(t) && !/livre|bulletin|memoire|brochure/.test(n)) return 'C';
+  if (/redaction|saisie|mise en forme|traitement de texte|traduction|demarche|formulaire/.test(t)) return 'F';
+  if (/fourniture|papeterie|vente|materiel|rame|stylo|enveloppe|chemise|classeur/.test(t)) return 'E';
+  if (/impression|imprim|photocopie|carte|bulletin|livre|brochure|grand format|banderole|affiche|flyer|kakemono|scolaire|memoire|carnet|calendrier|sticker|autocollant|bache|textile|t-shirt|objet/.test(t)) return 'A';
+  return 'G';
 }
+const CPT_VIDE = () => ({ clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false, priorite: 'normale', validite: '', frais: '', fichiers: [], ouv: {} });
+/* Brouillon enregistré automatiquement sur cet appareil (7 jours), pour ne jamais perdre une saisie */
+function brouillonCpt() {
+  try { const b = JSON.parse(localStorage.getItem('dg-cpt-brouillon') || 'null'); if (!b || !b.k || (S.user && b.par && b.par !== S.user.uid) || Date.now() - num(b.at) > 7 * 864e5) return null; return (b.k.lignes || []).length || b.k.clientNom ? b : null; } catch (e) { return null; }
+}
+function cptSauver() {
+  try { const k = S.cpt; if (!k || (!k.lignes.length && !String(k.clientNom || '').trim())) localStorage.removeItem('dg-cpt-brouillon'); else localStorage.setItem('dg-cpt-brouillon', JSON.stringify({ vise: S.cptVise || '', k: Object.assign({}, k, { serviceId: '', cfg: null }), at: Date.now(), par: S.user ? S.user.uid : '' })); } catch (e) { /* mémoire pleine : on continue */ }
+}
+const cptOublier = () => { try { localStorage.removeItem('dg-cpt-brouillon'); } catch (e) { /* rien */ } };
+function cptInit() {
+  if (!S.cpt) {
+    const b = brouillonCpt();
+    if (b) { S.cpt = Object.assign(CPT_VIDE(), b.k, { serviceId: '', cfg: null }); if (!S.cptVise) S.cptVise = b.vise || ''; S.cptRepris = true; }
+    else S.cpt = CPT_VIDE();
+  }
+  const k = S.cpt; if (!k.fichiers) k.fichiers = []; if (!k.ouv) k.ouv = {}; if (k.fam && !FAMILLES_PRS.some(f => f[0] === k.fam)) k.fam = '';
+  return k;
+}
+/* Remise par prestation : le prix unitaire devient le prix net, pour que factures et reçus restent justes */
+function cptRemise(l) {
+  const q = Math.max(1e-9, num(l.qte) || 1);
+  if (l.brut == null) l.brut = montantLigne(l) + num(l.remiseL);
+  const rl = Math.min(num(l.remiseL), num(l.brut));
+  l.remiseL = rl; l.montant = Math.max(0, Math.round(num(l.brut) - rl)); l.pu = Math.round(l.montant / q * 100) / 100;
+  return l;
+}
+/* Reprendre une ancienne opération (ou dupliquer un devis) : client et prestations, au prix du jour */
+function cptDepuis(c) {
+  const k = S.cpt = CPT_VIDE();
+  k.clientNom = c.clientNom || ''; k.clientTel = c.clientTel || ''; k.notes = c.notes || ''; k.priorite = c.priorite || 'normale';
+  k.lignes = (c.lignes || []).filter(l => !/^(Livraison · |Frais supplémentaires)/.test(l.designation || '')).map(l => {
+    const p = l.produitId && S.data.produits.find(x => x.id === l.produitId);
+    if (p && l.config && p.actif !== false) { const n = cptLigneDe(p, JSON.parse(JSON.stringify(l.config))); n.carac = l.carac || ''; if (!n.montant) { n.montant = montantLigne(l); n.pu = num(l.pu); n.prixManuel = true; } return n; }
+    return { designation: l.designation, qte: num(l.qte) || 1, pu: num(l.puBrut || l.pu), montant: Math.round((num(l.qte) || 1) * num(l.puBrut || l.pu)), prixManuel: true, famille: l.famille || familleDe(l), carac: l.carac || '' };
+  });
+  cptSauver();
+}
+function cptReprendre() {
+  const base = S.data.commandes.slice().sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+  const liste = q => base.filter(c => !q || norm([c.numero, c.clientNom, resumeLignes(c)].join(' ')).indexOf(norm(q)) >= 0).slice(0, 40).map(c => '<button class="item" data-rep="' + c.id + '"><div class="haut"><div><div class="titre">' + esc(c.clientNom) + '</div><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></div><div class="fort num">' + fcfa(c.total) + '</div></div></button>').join('') || '<p class="muet">Aucune opération trouvée.</p>';
+  modal({
+    titre: 'Reprendre une ancienne opération',
+    corps: '<p class="muet" style="margin-top:0">Le client et les prestations sont recopiés au prix du jour. L\'opération d\'origine ne change pas.</p><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="rep-q" type="search" placeholder="Client, numéro, prestation…" aria-label="Rechercher"></label><div class="liste-rep" id="rep-l">' + liste('') + '</div>',
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button>',
+    ouvert: (el, fermer) => {
+      const q = $('#rep-q', el); q.oninput = () => { $('#rep-l', el).innerHTML = liste(q.value); };
+      el.addEventListener('click', async e => {
+        const b = e.target.closest('[data-rep]'); if (!b) return;
+        const c = S.data.commandes.find(x => x.id === b.dataset.rep); if (!c) return;
+        if (S.cpt && S.cpt.lignes.length && !await confirmer('Remplacer le panier en cours par ' + c.numero + ' ?', 'Remplacer')) return;
+        fermer(); cptDepuis(c); if (S.route === 'comptoir') page(); else location.hash = '#/comptoir';
+        toast('Opération ' + c.numero + ' reprise : vérifiez puis enregistrez');
+      });
+    }
+  });
+}
+/* Pièces jointes du dossier (photo, PDF, Word, Excel), rangées dans le Google Drive de l'entreprise */
+const TYPES_DOC = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const lireDataURL = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error('Lecture du fichier impossible')); r.readAsDataURL(f); });
+async function envoyerDocDrive(file, nom) {
+  const url = lienSur(acc().relaisUrl); if (!url) throw new Error('Le Google Drive de l\'entreprise n\'est pas encore relié (Paramètres).');
+  const ext = (String(file.name).split('.').pop() || '').toLowerCase(), image = /^image\//.test(file.type) || /^(jpe?g|png|webp|heic)$/.test(ext);
+  let data;
+  if (image) data = await compresserImage(file);
+  else {
+    const mime = TYPES_DOC[ext]; if (!mime) throw new Error('Type non accepté : images, PDF, Word ou Excel.');
+    if (file.size > 10 * 1024 * 1024) throw new Error('Fichier trop lourd (10 Mo au plus).');
+    data = (await lireDataURL(file)).replace(/^data:[^;]*;base64,/, 'data:' + mime + ';base64,');
+  }
+  const jeton = S.user.getIdToken ? await S.user.getIdToken() : '';
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'document', jeton, nom: String(nom || 'document').slice(0, 80), data }) });
+  const j = await r.json(); if (!j || !j.ok || !j.id) throw new Error((j && j.erreur) || 'Envoi refusé'); return j.id;
+}
+function cptJoindre(photo) {
+  const k = cptInit(), inp = document.createElement('input');
+  inp.type = 'file'; inp.multiple = !photo; inp.accept = photo ? 'image/*' : 'image/*,.pdf,.doc,.docx,.xls,.xlsx'; if (photo) inp.setAttribute('capture', 'environment');
+  inp.onchange = async () => {
+    const fs = Array.from(inp.files || []); if (!fs.length) return;
+    for (const f of fs) {
+      toast('Envoi de ' + f.name + '…');
+      try { const id = await envoyerDocDrive(f, (k.clientNom || 'Client') + ' - ' + f.name.replace(/\.[^.]+$/, '')); k.fichiers.push({ id, nom: f.name, type: f.type || '' }); cptSauver(); if (S.route === 'comptoir') cptRendrePanier(); toast(f.name + ' joint au dossier'); }
+      catch (e) { toast(e.message || 'Envoi impossible', true); }
+    }
+  };
+  inp.click();
+}
+const lienDoc = x => 'https://drive.google.com/file/d/' + encodeURIComponent(x.id) + '/view';
+const fichiersHtml = (l, retirer) => (l || []).map((x, i) => '<div class="pj"><a href="' + lienDoc(x) + '" target="_blank" rel="noopener">' + I(/^image/.test(x.type) ? 'image' : 'facture') + '<span>' + esc(x.nom) + '</span></a>' + (retirer ? '<button type="button" class="btn-icone" data-act="cpt-pj-suppr" data-i="' + i + '" aria-label="Retirer le fichier">' + I('x') + '</button>' : '') + '</div>').join('');
 const cliDe = nom => nom ? S.data.clients.find(x => norm(x.nom) === norm(nom)) : null;
 const TYPES_CLI = { particulier: 'Particulier', entreprise: 'Entreprise / administration', etablissement: 'Établissement scolaire', auteur: 'Auteur' };
 PAGES.comptoir = function () {
   cptInit();
-  return entete(S.cptVise === 'devis' ? 'Comptoir · nouveau devis' : 'Comptoir', S.cptVise === 'devis' ? 'Composez le devis, puis appuyez sur « Enregistrer le devis »' : 'Nouvelle prise en charge, du client à la facture', btn('Ligne libre', 'cpt-libre', 'btn-clair', 'plus') + btn('Tout effacer', 'cpt-vider', 'btn-clair', 'x')) +
+  const dv = S.cptVise === 'devis';
+  return entete(dv ? 'Nouveau devis' : 'Comptoir · nouvelle commande', (dv ? 'Cochez les prestations, puis « Enregistrer le devis »' : 'Du client à la facture, plusieurs prestations dans un même dossier') + ' · brouillon enregistré automatiquement', (dv && peut('devis') ? btn('Tous les devis', 'aller', 'btn-clair', 'devis', ' data-r="devis"') : '') + btn('Tout effacer', 'cpt-vider', 'btn-clair', 'x')) +
+    '<div class="cpt-assist"><button data-act="cpt-photo">' + I('image') + '<span>Photographier</span></button><button data-act="cpt-joindre">' + I('facture') + '<span>Joindre un fichier</span></button><button data-act="cpt-reprendre">' + I('rapports') + '<span>Reprendre</span></button><button data-act="cpt-libre">' + I('plus') + '<span>Prestation libre</span></button></div>' +
     '<div class="cpt"><div class="cpt-g">' +
     '<section class="carte carte-pad"><h2><span class="pas">1</span>Client</h2><datalist id="dl-cpt-cli">' + S.data.clients.map(x => '<option value="' + esc(x.nom) + '">').join('') + '</datalist>' +
     '<div class="ligne-champs">' + champ('Nom du client', '<input id="cpt-nom" list="dl-cpt-cli" autocomplete="off" placeholder="Nom, école, entreprise…" value="' + esc(S.cpt.clientNom) + '">') +
     champ('Téléphone / WhatsApp', '<input id="cpt-tel" type="tel" inputmode="tel" placeholder="07 00 00 00 00" value="' + esc(S.cpt.clientTel) + '">') + '</div><div id="cpt-cli-info"></div></section>' +
-    '<section class="carte carte-pad"><h2><span class="pas">2</span>Service</h2><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="cpt-q" type="search" placeholder="Chercher un service…" value="' + esc(S.cpt.q) + '" aria-label="Chercher un service"></label><div id="cpt-fam" class="puces" style="margin-bottom:12px"></div><div id="cpt-services" class="svc-grille"></div></section>' +
+    '<section class="carte carte-pad"><h2><span class="pas">2</span>Prestations <span class="muet" style="font-weight:500;font-size:13px">· cochez-en plusieurs ; touchez un nom pour régler papier, couleur, finitions</span></h2><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="cpt-q" type="search" placeholder="Chercher une prestation…" value="' + esc(S.cpt.q) + '" aria-label="Chercher un service"></label><div id="cpt-fam" class="puces" style="margin-bottom:12px"></div><div id="cpt-services" class="svc-grille"></div></section>' +
     '<section class="carte carte-pad" id="cpt-config"></section></div>' +
-    '<div class="cpt-d"><section class="carte carte-pad cpt-panier" id="cpt-panier"></section></div></div>';
+    '<div class="cpt-d"><section class="carte carte-pad cpt-panier" id="cpt-panier"></section></div></div><div class="cpt-barre" id="cpt-barre"></div>';
 };
 function cptClient() { return cliDe(S.cpt.clientNom); }
 function cptRendreClient() {
@@ -1492,22 +1638,23 @@ function cptRendreClient() {
 }
 function cptServices() {
   const q = norm(S.cpt.q), f = S.cpt.fam;
-  return S.data.produits.filter(p => p.actif !== false && (!f || (p.categorie || 'Divers') === f) && (!q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0)).sort((a, b) => a.nom.localeCompare(b.nom));
+  return S.data.produits.filter(p => p.actif !== false && (!f || familleDe(p) === f) && (!q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0)).sort((a, b) => a.nom.localeCompare(b.nom));
 }
 function cptRendreServices() {
-  const fams = Array.from(new Set(S.data.produits.filter(p => p.actif !== false).map(p => p.categorie || 'Divers'))).sort();
-  $('#cpt-fam').innerHTML = ['', ...fams].map(x => '<button class="puce' + (S.cpt.fam === x ? ' actif' : '') + '" data-act="cpt-fam" data-k="' + esc(x) + '">' + esc(x || 'Tous') + '</button>').join('');
+  const actifs = S.data.produits.filter(p => p.actif !== false), dans = id => S.cpt.lignes.filter(l => l.produitId === id).length;
+  $('#cpt-fam').innerHTML = '<button class="puce' + (!S.cpt.fam ? ' actif' : '') + '" data-act="cpt-fam" data-k="">Toutes</button>' + FAMILLES_PRS.filter(f => actifs.some(p => familleDe(p) === f[0])).map(f => { const n = S.cpt.lignes.filter(l => (l.famille || familleDe(l)) === f[0]).length; return '<button class="puce' + (S.cpt.fam === f[0] ? ' actif' : '') + '" data-act="cpt-fam" data-k="' + f[0] + '"><b class="fam-l">' + f[0] + '</b> ' + esc(f[1]) + (n ? '<em>' + n + '</em>' : '') + '</button>'; }).join('');
   const l = cptServices();
-  $('#cpt-services').innerHTML = l.length ? l.map(p => '<button class="svc' + (S.cpt.serviceId === p.id ? ' actif' : '') + '" data-act="cpt-svc" data-id="' + p.id + '"><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : (aRecette(p) ? 'prix calculé' : 'prix à saisir')) + '</span></button>').join('')
+  $('#cpt-services').innerHTML = l.length ? l.map(p => { const n = dans(p.id); return '<button class="svc' + (S.cpt.serviceId === p.id ? ' actif' : '') + (n ? ' coche' : '') + '" data-act="cpt-svc" data-id="' + p.id + '"><span class="svc-ck" data-act="cpt-coche" data-id="' + p.id + '" role="checkbox" aria-checked="' + (n ? 'true' : 'false') + '" aria-label="Cocher ' + esc(p.nom) + '">' + (n ? I('ok') : '') + '</span><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : (aRecette(p) ? 'prix calculé' : 'prix à saisir')) + '</span></button>'; }).join('')
     : '<p class="muet" style="margin:0">Aucun service. ' + (estAdmin() ? 'Installez les services DG depuis le Catalogue.' : '') + '</p>';
 }
 function cptRendreConfig() {
   const el = $('#cpt-config'); if (!el) return;
   const p = S.data.produits.find(x => x.id === S.cpt.serviceId);
-  if (!p) { el.innerHTML = '<h2><span class="pas">3</span>Configuration</h2><p class="muet" style="margin:0">Choisissez un service ci-dessus.</p>'; return; }
+  el.hidden = !p;
+  if (!p) { el.innerHTML = ''; return; }
   const k = p.calc || {}, cfg = S.cpt.cfg || (S.cpt.cfg = cfgDefaut(p));
   const bascule = (lib, cle, val) => '<button class="puce' + (cfg[cle] === val ? ' actif' : '') + '" data-act="cpt-set" data-k="' + cle + '" data-v="' + val + '">' + lib + '</button>';
-  el.innerHTML = '<h2><span class="pas">3</span>' + esc(p.nom) + '</h2>' +
+  el.innerHTML = '<h2><span class="pas">' + I('reglages') + '</span>Régler · ' + esc(p.nom) + '</h2>' +
     '<div class="ligne-champs">' + champ(k.pagesVar ? 'Nombre d\'exemplaires' : 'Quantité (' + esc(p.unite || 'unité') + ')', '<input id="cpt-qte" type="number" inputmode="numeric" min="1" value="' + esc(cfg.qte) + '">') +
     (k.pagesVar ? champ('Pages par exemplaire', '<input id="cpt-pages" type="number" inputmode="numeric" min="1" value="' + esc(cfg.pages) + '">') : '') + '</div>' +
     ((k.papiers || []).length > 1 ? champ('Papier', '<select id="cpt-papier">' + k.papiers.map(id => { const a = article(id); return a ? '<option value="' + id + '"' + (cfg.papierId === id ? ' selected' : '') + '>' + esc(a.nom) + '</option>' : ''; }).join('') + '</select>') : '') +
@@ -1534,46 +1681,79 @@ function cptMajPrix() {
 }
 function cptLigneDe(p, cfg) {
   const r = calculer(p, cfg, cptClient());
-  return { produitId: p.id, config: JSON.parse(JSON.stringify(cfg)), designation: designer(p, cfg, r), qte: r.q, pu: r.final ? Math.round(r.final / r.q * 100) / 100 : 0, montant: r.final, cout: Math.round(r.cout), conso: r.conso, technique: techniqueDe(p, cfg), sousPlancher: r.sousPlancher };
+  return { produitId: p.id, config: JSON.parse(JSON.stringify(cfg)), designation: designer(p, cfg, r), qte: r.q, pu: r.final ? Math.round(r.final / r.q * 100) / 100 : 0, montant: r.final, brut: r.final, cout: Math.round(r.cout), conso: r.conso, technique: techniqueDe(p, cfg), sousPlancher: r.sousPlancher, famille: familleDe(p), unite: p.unite || 'unité' };
 }
 function cptRecalculer() {
-  S.cpt.lignes = S.cpt.lignes.map(l => { const p = l.produitId && S.data.produits.find(x => x.id === l.produitId); return p && !l.prixManuel ? cptLigneDe(p, l.config) : l; });
+  S.cpt.lignes = S.cpt.lignes.map(l => { const p = l.produitId && S.data.produits.find(x => x.id === l.produitId); if (!p || l.prixManuel || !l.config) return l; const n = cptLigneDe(p, l.config); n.carac = l.carac || ''; n.remiseL = l.remiseL || 0; return n.remiseL ? cptRemise(n) : n; });
 }
 const montantLigne = l => l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu);
 function cptTotaux() {
   const k = S.cpt, st = k.lignes.reduce((s, l) => s + montantLigne(l), 0), r = remisesSpe()[k.remiseSpe === '' ? -1 : +k.remiseSpe], z = zonesLiv()[k.zone === '' ? -1 : +k.zone];
   const remSpe = r ? arrondir(st * num(r.pct) / 100, 5) : 0, offerte = z && livOfferteDes() > 0 && st >= livOfferteDes(), liv = z && !offerte ? num(z.prix) : 0;
-  return { st, r, remSpe, z, liv, offerte, tot: Math.max(0, st - remSpe - num(k.remise) + liv) };
+  const frais = num(k.frais);
+  return { st, r, remSpe, z, liv, offerte, frais, tot: Math.max(0, st - remSpe - num(k.remise) + liv + frais) };
 }
-const cptTotauxHtml = t => '<div>Sous-total : <b>' + fcfa(t.st) + '</b></div>' + (t.remSpe ? '<div>Remise « ' + esc(t.r.nom) + ' » (−' + fq(t.r.pct) + ' %) : <b>−' + fcfa(t.remSpe) + '</b></div>' : '') + (num(S.cpt.remise) ? '<div>Remise : <b>−' + fcfa(num(S.cpt.remise)) + '</b></div>' : '') + (t.z ? '<div>Livraison ' + esc(t.z.nom) + ' : <b>' + (t.offerte ? 'offerte' : fcfa(t.liv)) + '</b></div>' : '') + '<div class="grand">Total : ' + fcfa(t.tot) + '</div>';
+const cptTotauxHtml = t => '<div>Sous-total : <b>' + fcfa(t.st) + '</b></div>' + (t.remSpe ? '<div>Remise « ' + esc(t.r.nom) + ' » (−' + fq(t.r.pct) + ' %) : <b>−' + fcfa(t.remSpe) + '</b></div>' : '') + (num(S.cpt.remise) ? '<div>Remise : <b>−' + fcfa(num(S.cpt.remise)) + '</b></div>' : '') + (t.z ? '<div>Livraison ' + esc(t.z.nom) + ' : <b>' + (t.offerte ? 'offerte' : fcfa(t.liv)) + '</b></div>' : '') + (t.frais ? '<div>Frais supplémentaires : <b>' + fcfa(t.frais) + '</b></div>' : '') + '<div class="grand">Total : ' + fcfa(t.tot) + '</div>';
 function cptRendrePanier() {
   const el = $('#cpt-panier'); if (!el) return;
-  const k = S.cpt, T = tarif(), TT = cptTotaux(), tot = TT.tot, RS = remisesSpe(), ZL = zonesLiv();
-  el.innerHTML = '<h2><span class="pas">4</span>Panier et validation</h2>' +
-    (k.lignes.length ? '<div class="panier">' + k.lignes.map((l, i) => '<div class="pl"><div class="pl-t"><b>' + esc(l.designation) + '</b><div class="muet">' + fq(l.qte) + ' × ' + fcfa(l.pu) + (l.sousPlancher ? ' · <span style="color:var(--rouge)">sous le plancher</span>' : '') + '</div></div>' +
-      '<div class="pl-m"><input aria-label="Montant de la ligne" inputmode="numeric" data-mt="' + i + '" value="' + Math.round(montantLigne(l)) + '"' + (estAdmin() || !l.produitId || l.prixManuel ? '' : ' readonly') + '><button class="btn-icone" data-act="cpt-suppr" data-i="' + i + '" aria-label="Retirer">' + I('x') + '</button></div></div>').join('') + '</div>'
-      : '<p class="muet">Le panier est vide. Configurez un service puis appuyez sur « Ajouter ».</p>') +
-    '<div class="ligne-champs" style="margin-top:12px">' + (RS.length ? champ('Remise spéciale (accordée par le DG)', '<select id="cpt-rspe"><option value="">Aucune</option>' + RS.map((r, i) => '<option value="' + i + '"' + (String(i) === String(k.remiseSpe) ? ' selected' : '') + '>' + esc(r.nom) + ' · −' + fq(r.pct) + ' %</option>').join('') + '</select>') : '') +
-      champ('Remise globale (F)', '<input id="cpt-remise" inputmode="numeric" placeholder="0" value="' + esc(k.remise) + '">') + '</div>' +
-    '<div class="ligne-champs">' + (ZL.length ? champ('Livraison', '<select id="cpt-zone"><option value="">Pas de livraison</option>' + ZL.map((z, i) => '<option value="' + i + '"' + (String(i) === String(k.zone) ? ' selected' : '') + '>' + esc(z.nom) + (num(z.prix) ? ' · ' + fcfa(z.prix) : ' · gratuit') + '</option>').join('') + '</select>') : '') +
-      champ('Livraison promise', '<input id="cpt-liv" type="date" value="' + esc(k.dateLivraison) + '">') + '</div>' +
+  const k = S.cpt, T = tarif(), TT = cptTotaux(), tot = TT.tot, RS = remisesSpe(), ZL = zonesLiv(), dv = S.cptVise === 'devis';
+  const sec = (cle, titre, resume, corps, ouvert) => '<details class="cpt-sec" data-sec="' + cle + '"' + ((k.ouv[cle] != null ? k.ouv[cle] : ouvert) ? ' open' : '') + '><summary><b>' + titre + '</b><span>' + resume + '</span></summary><div class="cpt-sec-c">' + corps + '</div></details>';
+  const nbRem = k.lignes.reduce((s, l) => s + num(l.remiseL), 0) + num(k.remise) + TT.remSpe;
+  el.innerHTML = '<h2><span class="pas">3</span>' + (dv ? 'Le devis' : 'La commande') + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + k.lignes.length + ' prestation(s)</span></h2>' +
+    (k.lignes.length ? '<div class="panier">' + k.lignes.map((l, i) => '<div class="pl pl2" data-l="' + i + '"><div class="pl-h"><div class="pl-t"><b>' + esc(l.designation) + '</b><div class="muet">' + esc(libFam(l.famille || familleDe(l))) + (l.sousPlancher ? ' · <span style="color:var(--rouge)">sous le plancher</span>' : '') + '</div></div>' +
+      '<div class="pl-m"><input aria-label="Montant de la ligne" inputmode="numeric" data-mt="' + i + '" value="' + Math.round(montantLigne(l)) + '"' + (estAdmin() || !l.produitId || l.prixManuel ? '' : ' readonly') + '><button class="btn-icone" data-act="cpt-suppr" data-i="' + i + '" aria-label="Retirer">' + I('x') + '</button></div></div>' +
+      '<div class="pl-g"><label><small>Quantité' + (l.unite ? ' (' + esc(l.unite) + ')' : '') + '</small><input inputmode="decimal" data-q="' + i + '" value="' + esc(fq(l.qte)) + '"></label><label class="pl-c"><small>Caractéristiques</small><input data-c="' + i + '" value="' + esc(l.carac || '') + '" placeholder="Format, papier, couleurs…"></label><label><small>Remise (F)</small><input inputmode="numeric" data-r="' + i + '" value="' + (num(l.remiseL) ? num(l.remiseL) : '') + '" placeholder="0"></label></div></div>').join('') + '</div>'
+      : '<p class="muet">Aucune prestation. Cochez les services voulus (même de familles différentes) ou ajoutez une prestation libre.</p>') +
+    sec('rem', 'Remises et frais', nbRem || num(k.frais) ? (nbRem ? '−' + fcfa(nbRem) : '') + (num(k.frais) ? ' +' + fcfa(num(k.frais)) : '') : 'aucune',
+      '<div class="ligne-champs">' + (RS.length ? champ('Remise spéciale (accordée par le DG)', '<select id="cpt-rspe"><option value="">Aucune</option>' + RS.map((r, i) => '<option value="' + i + '"' + (String(i) === String(k.remiseSpe) ? ' selected' : '') + '>' + esc(r.nom) + ' · −' + fq(r.pct) + ' %</option>').join('') + '</select>') : '') +
+      champ('Remise globale (F)', '<input id="cpt-remise" inputmode="numeric" placeholder="0" value="' + esc(k.remise) + '">') + '</div>' + champ('Frais supplémentaires (F)', '<input id="cpt-frais" inputmode="numeric" placeholder="0" value="' + esc(k.frais) + '">') +
+      (!estAdmin() ? '<p class="muet" style="margin:0">Au-delà de 10 % de remise, l\'accord de la direction est nécessaire.</p>' : ''), false) +
+    sec('del', 'Délais et conditions', [k.dateLivraison ? 'livraison ' + dcourt(new Date(k.dateLivraison + 'T00:00')) : '', k.priorite === 'urgente' ? 'urgent' : '', dv ? 'valable ' + (num(k.validite) || num(T.validiteDevis) || 15) + ' j' : ''].filter(Boolean).join(' · ') || 'à préciser',
+      '<div class="ligne-champs">' + champ(dv ? 'Livraison souhaitée' : 'Livraison promise', '<input id="cpt-liv" type="date" value="' + esc(k.dateLivraison) + '">') + champ('Priorité', '<select id="cpt-prio"><option value="normale"' + (k.priorite !== 'urgente' ? ' selected' : '') + '>Normale</option><option value="urgente"' + (k.priorite === 'urgente' ? ' selected' : '') + '>Urgente</option></select>') + '</div>' +
+      '<div class="ligne-champs">' + (dv ? champ('Validité du devis (jours)', '<input id="cpt-valid" inputmode="numeric" placeholder="' + (num(T.validiteDevis) || 15) + '" value="' + esc(k.validite) + '">') : '') + (ZL.length ? champ('Livraison', '<select id="cpt-zone"><option value="">Pas de livraison</option>' + ZL.map((z, i) => '<option value="' + i + '"' + (String(i) === String(k.zone) ? ' selected' : '') + '>' + esc(z.nom) + (num(z.prix) ? ' · ' + fcfa(z.prix) : ' · gratuit') + '</option>').join('') + '</select>') : '') + '</div>', !dv) +
+    sec('doc', 'Documents', k.fichiers.length ? k.fichiers.length + ' fichier(s)' : 'aucun', (k.fichiers.length ? '<div class="pjs">' + fichiersHtml(k.fichiers, true) + '</div>' : '<p class="muet" style="margin:0 0 8px">Photo du modèle, fichier du client, pro forma…</p>') +
+      '<div class="actions">' + btn('Photographier', 'cpt-photo', 'btn-clair btn-petit', 'image') + btn('Joindre un fichier', 'cpt-joindre', 'btn-clair btn-petit', 'facture') + '</div>', false) +
     '<div class="totaux">' + cptTotauxHtml(TT) + '</div>' +
-    '<div class="ligne-champs">' + champ('Acompte versé (F)', '<input id="cpt-acompte" inputmode="numeric" placeholder="' + (tot ? 'conseillé : ' + fcfa(arrondir(tot * num(T.acomptePct) / 100, T.arrondi)) : '0') + '" value="' + esc(k.acompte) + '">') + champ('Mode de paiement', '<select id="cpt-mode">' + MODES.map(m => '<option' + (m === k.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>') + '</div>' +
-    champ('Consignes pour l\'atelier', '<textarea id="cpt-notes" placeholder="Fichier reçu par WhatsApp, couleurs, remarques…">' + esc(k.notes) + '</textarea>') +
-    '<div class="cpt-actions">' + btn('Enregistrer le devis', 'cpt-devis', S.cptVise === 'devis' ? 'btn-orange' : 'btn-clair', 'commandes') + btn('Valider la commande', 'cpt-commande', S.cptVise === 'devis' ? 'btn-clair' : 'btn-orange', 'ok') + '</div>';
-  const majTot = () => { const g = $('.totaux', el); if (g) g.innerHTML = cptTotauxHtml(cptTotaux()); const a = $('#cpt-acompte', el), t = cptTotaux().tot; if (a) a.placeholder = t ? 'conseillé : ' + fcfa(arrondir(t * num(T.acomptePct) / 100, T.arrondi)) : '0'; };
-  const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) majTot(); }; };
-  [['#cpt-rspe', 'remiseSpe'], ['#cpt-zone', 'zone']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k[cle] = x.value; majTot(); }; });
-  bind('#cpt-remise', 'remise', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-acompte', 'acompte'); bind('#cpt-notes', 'notes');
-  const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; };
-  $$('[data-mt]', el).forEach(x => x.oninput = () => { const l = k.lignes[+x.dataset.mt]; l.montant = num(x.value); l.pu = Math.round(l.montant / Math.max(1, num(l.qte)) * 100) / 100; l.prixManuel = true; bind('#cpt-remise', 'remise', true); $('#cpt-remise', el).dispatchEvent(new Event('input')); });
+    (!dv ? '<div class="ligne-champs">' + champ('Acompte versé (F)', '<input id="cpt-acompte" inputmode="numeric" placeholder="' + (tot ? 'conseillé : ' + fcfa(arrondir(tot * num(T.acomptePct) / 100, T.arrondi)) : '0') + '" value="' + esc(k.acompte) + '">') + champ('Mode de paiement', '<select id="cpt-mode">' + MODES.map(m => '<option' + (m === k.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>') + '</div>' : '') +
+    champ(dv ? 'Observations' : 'Consignes pour l\'atelier', '<textarea id="cpt-notes" placeholder="' + (dv ? 'Conditions particulières, remarques pour le client…' : 'Fichier reçu par WhatsApp, couleurs, remarques…') + '">' + esc(k.notes) + '</textarea>') +
+    '<div class="cpt-actions">' + btn('Enregistrer le devis', 'cpt-devis', dv ? 'btn-orange' : 'btn-clair', 'commandes') + btn('Valider la commande', 'cpt-commande', dv ? 'btn-clair' : 'btn-orange', 'ok') + '</div>';
+  const majTot = () => {
+    const t = cptTotaux(), g = $('.totaux', el); if (g) g.innerHTML = cptTotauxHtml(t);
+    const a = $('#cpt-acompte', el); if (a) a.placeholder = t.tot ? 'conseillé : ' + fcfa(arrondir(t.tot * num(T.acomptePct) / 100, T.arrondi)) : '0';
+    cptBarre(); cptSauver();
+  };
+  const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) majTot(); else cptSauver(); }; };
+  [['#cpt-rspe', 'remiseSpe'], ['#cpt-zone', 'zone'], ['#cpt-prio', 'priorite']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k[cle] = x.value; majTot(); }; });
+  bind('#cpt-remise', 'remise', true); bind('#cpt-frais', 'frais', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-valid', 'validite'); bind('#cpt-acompte', 'acompte'); bind('#cpt-notes', 'notes');
+  const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; cptSauver(); };
+  $$('details[data-sec]', el).forEach(d => d.addEventListener('toggle', () => { k.ouv[d.dataset.sec] = d.open; }));
+  const majLigne = i => { const x = $('[data-mt="' + i + '"]', el); if (x) x.value = Math.round(montantLigne(k.lignes[i])); majTot(); };
+  $$('[data-mt]', el).forEach(x => x.oninput = () => { const i = +x.dataset.mt, l = k.lignes[i]; l.brut = num(x.value) + num(l.remiseL); l.prixManuel = true; cptRemise(l); majTot(); });
+  $$('[data-q]', el).forEach(x => x.oninput = () => {
+    const i = +x.dataset.q, l = k.lignes[i], q = num(x.value); if (!(q > 0)) return;
+    const p = l.produitId && S.data.produits.find(y => y.id === l.produitId);
+    if (p && l.config && !l.prixManuel) { const cfg = Object.assign({}, l.config, { qte: q }), n = cptLigneDe(p, cfg); n.carac = l.carac || ''; n.remiseL = l.remiseL || 0; k.lignes[i] = n.remiseL ? cptRemise(n) : n; }
+    else { const pub = num(l.brut != null ? l.brut : montantLigne(l)) / Math.max(1e-9, num(l.qte) || 1); l.qte = q; l.brut = Math.round(pub * q); if (l.config) l.config.qte = q; cptRemise(l); }
+    majLigne(i);
+  });
+  $$('[data-c]', el).forEach(x => x.oninput = () => { k.lignes[+x.dataset.c].carac = x.value; cptSauver(); });
+  $$('[data-r]', el).forEach(x => x.oninput = () => { const i = +x.dataset.r; k.lignes[i].remiseL = num(x.value); cptRemise(k.lignes[i]); majLigne(i); });
+  cptBarre(); cptSauver();
+}
+/* Barre du bas (téléphone) : total toujours visible et action principale à portée du pouce */
+function cptBarre() {
+  const b = $('#cpt-barre'); if (!b || !S.cpt) return;
+  const dv = S.cptVise === 'devis', n = S.cpt.lignes.length;
+  b.innerHTML = '<div class="cb-t"><small>' + n + ' prestation(s)</small><b>' + fcfa(cptTotaux().tot) + '</b></div><button class="btn btn-clair btn-petit" data-act="cpt-voir">Détails</button>' + btn(dv ? 'Enregistrer le devis' : 'Valider', dv ? 'cpt-devis' : 'cpt-commande', 'btn-orange btn-petit', 'ok');
+  b.hidden = !n && !S.cpt.clientNom;
 }
 POST.tableau = () => { majCloche(); lancerDiapo(); setTimeout(alerteMessages, 400); if (acc().fil) setTimeout(marquerLus, 1500); };
 POST.comptoir = c => {
   cptRendreClient(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
   const nom = $('#cpt-nom', c), tel = $('#cpt-tel', c), q = $('#cpt-q', c);
   nom.oninput = () => { S.cpt.clientNom = nom.value; const x = cliDe(nom.value); if (x && x.tel && !tel.value) { tel.value = x.tel; S.cpt.clientTel = x.tel; } cptRendreClient(); cptRecalculer(); cptMajPrix(); cptRendrePanier(); };
-  tel.oninput = () => { S.cpt.clientTel = tel.value; };
+  tel.oninput = () => { S.cpt.clientTel = tel.value; cptSauver(); };
+  if (S.cptRepris) { S.cptRepris = false; toast('Brouillon repris : la saisie en cours a été conservée'); }
   q.oninput = () => { S.cpt.q = q.value; cptRendreServices(); };
 };
 async function cptEnregistrer(type) {
@@ -1586,31 +1766,36 @@ async function cptEnregistrer(type) {
   if (sous.length && estAdmin() && !await confirmer('Un ou plusieurs prix sont sous le prix plancher (coût de revient + marge minimale). Continuer quand même ?', 'Continuer')) return;
   if (demandeAccord && !await confirmer('Un prix est sous le plancher (coût de revient + marge minimale). La commande sera enregistrée mais bloquée à l\'atelier jusqu\'à l\'accord du PDG ou de l\'administrateur. Continuer ?', 'Enregistrer et demander l\'accord')) return;
   if (sous.length && !estAdmin() && type === 'devis') toast('Attention : un prix du devis est sous le plancher.', true);
+  const brutL = k.lignes.reduce((s, l) => s + num(l.brut != null ? l.brut : montantLigne(l)), 0), remL = k.lignes.reduce((s, l) => s + num(l.remiseL), 0);
+  if (!estAdmin() && remL + num(k.remise) > Math.round(brutL * 0.1)) return toast('Remise de plus de 10 % : elle doit être accordée par la direction.', true);
   const b = db.batch(), nom = k.clientNom.trim(), tel = k.clientTel.trim();
   let cli = cliDe(nom), clientId;
   if (cli) { clientId = cli.id; if (tel && tel !== cli.tel) b.update(db.collection('clients').doc(clientId), { tel, whatsapp: tel }); }
   else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, { nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }); }
-  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null }));
+  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
   const TT = cptTotaux();
   if (TT.z && (TT.liv > 0 || TT.offerte)) lignes.push({ designation: 'Livraison · ' + TT.z.nom + (TT.offerte ? ' (offerte)' : ''), qte: 1, pu: TT.liv, montant: TT.liv, produitId: '', config: null, cout: 0, conso: {}, technique: null });
+  if (TT.frais) lignes.push({ designation: 'Frais supplémentaires', qte: 1, pu: TT.frais, montant: TT.frais, produitId: '', config: null, cout: 0, conso: {}, technique: null, famille: 'G' });
   const st = lignes.reduce((s, l) => s + l.montant, 0), rem = num(k.remise) + TT.remSpe, total = Math.max(0, st - rem);
   const tech = (k.lignes.find(l => l.technique) || {}).technique || {};
   const devis = type === 'devis', acompte = devis ? 0 : num(k.acompte);
   if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
   const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
-  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
+  const valJ = devis ? (num(k.validite) || num(tarif().validiteDevis) || 15) : 0;
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
+    validiteJours: valJ, dateValidite: devis ? isoJour(new Date(Date.now() + valJ * 864e5)) : '', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
     historique: [{ statut: devis ? 'en attente' : 'reçue', le: new Date().toISOString(), par: S.profil.nom }], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
   if (demandeAccord) envoyerDemande('plancher', 'Prix sous le plancher : ' + numero + ' · ' + nom + ' · ' + fcfa(total), { commandeId: ref.id, numero, total }, b);
   if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
-  ecrire(b.commit()); S.cpt = null; page();
+  ecrire(b.commit()); S.cpt = null; cptOublier(); page();
   toast((devis ? 'Devis ' : 'Commande ') + numero + ' enregistré' + (devis ? '' : 'e'));
   setTimeout(() => detailCommande(ref.id), 250);
 }
 function cptLigneLibre() {
   modal({
-    titre: 'Ligne libre', corps: '<form id="f-ll">' + champ('Désignation', input('designation', '', 'required placeholder="Ex. : Conception d\'un logo"')) + '<div class="ligne-champs">' + champ('Quantité', input('qte', '1', 'inputmode="decimal"')) + champ('Prix unitaire (F)', input('pu', '', 'inputmode="numeric"')) + '</div></form>',
-    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ll">' + I('plus') + 'Ajouter au panier</button>',
-    ouvert: (el, fermer) => { $('#b-ll', el).onclick = () => { const f = $('#f-ll', el), d = v(f, 'designation'), q = num(v(f, 'qte')) || 1, pu = num(v(f, 'pu')); if (!d) return toast('Indiquez la désignation.', true); S.cpt.lignes.push({ designation: d, qte: q, pu, montant: q * pu, prixManuel: true }); fermer(); cptRendrePanier(); }; }
+    titre: 'Prestation personnalisée', corps: '<form id="f-ll">' + champ('Désignation', input('designation', '', 'required placeholder="Ex. : Conception d\'un logo"')) + '<div class="ligne-champs">' + champ('Quantité', input('qte', '1', 'inputmode="decimal"')) + champ('Prix unitaire (F)', input('pu', '', 'inputmode="numeric"')) + '</div>' + champ('Famille', select('famille', [{ v: '', l: 'Automatique' }].concat(FAMILLES_PRS.map(f => ({ v: f[0], l: f[0] + ' · ' + f[1] }))), '')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ll">' + I('plus') + 'Ajouter</button>',
+    ouvert: (el, fermer) => { $('#b-ll', el).onclick = () => { const f = $('#f-ll', el), d = v(f, 'designation'), q = num(v(f, 'qte')) || 1, pu = num(v(f, 'pu')); if (!d) return toast('Indiquez la désignation.', true); S.cpt.lignes.push({ designation: d, qte: q, pu, montant: q * pu, brut: q * pu, prixManuel: true, famille: v(f, 'famille') || familleDe({ nom: d }) }); fermer(); cptRendreServices(); cptRendrePanier(); }; }
   });
 }
 
@@ -1834,7 +2019,8 @@ function formProduit(p) {
   const rowsO = l => l.map(o => '<div class="rl ro" data-o><input data-k="nom" value="' + esc(o.nom || '') + '" placeholder="Nom (ex. Plastification)" aria-label="Nom de la finition"><select data-k="articleId">' + optArt(o.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(o.qte == null ? 1 : o.qte) + '" aria-label="Quantité par exemplaire"><input data-k="minutes" inputmode="decimal" value="' + esc(o.minutes || 0) + '" aria-label="Minutes par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
   const corps = '<form id="f-prod"><datalist id="dl-cat">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
     champ('Nom du service', input('nom', p.nom, 'required placeholder="Ex. : Bulletin scolaire A4"')) +
-    '<div class="ligne-champs">' + champ('Famille', input('categorie', p.categorie, 'list="dl-cat"')) + champ('Unité de vente', input('unite', p.unite, 'placeholder="page, exemplaire, carte…"')) + '</div>' +
+    '<div class="ligne-champs">' + champ('Catégorie', input('categorie', p.categorie, 'list="dl-cat"')) + champ('Unité de vente', input('unite', p.unite, 'placeholder="page, exemplaire, carte…"')) + '</div>' +
+    champ('Famille dans les devis et commandes', select('famille', [{ v: '', l: 'Automatique (' + libFam(familleDe(Object.assign({}, p, { famille: '' }))) + ')' }].concat(FAMILLES_PRS.map(f => ({ v: f[0], l: f[0] + ' · ' + f[1] }))), p.famille || '')) +
     '<div class="ligne-champs">' + champ('Prix public par unité (F) · vide = prix calculé', input('prix', p.prix || '', 'inputmode="numeric" placeholder="calculé"')) + champ('Prix couleur par unité (si différent)', input('prixCouleur', p.prixCouleur || '', 'inputmode="numeric" placeholder="calculé"')) + '</div><div class="ligne-champs">' + champ('Visible au comptoir', select('actif', [{ v: '1', l: 'Oui' }, { v: '0', l: 'Non (masqué)' }], p.actif === false ? '0' : '1')) + '</div>' +
     '<p class="lbl">Tarif dégressif (facultatif)</p><div class="paliers">' + pal.map((x, i) => '<div class="rl"><span class="muet">À partir de</span><input name="pmin' + i + '" inputmode="numeric" value="' + esc(x.min || '') + '" aria-label="Quantité minimum"><span class="muet">unités :</span><input name="ppx' + i + '" inputmode="numeric" value="' + esc(x.prix || '') + '" aria-label="Prix unitaire"><span class="muet">F</span></div>').join('') + '</div>' +
     '<p class="lbl">Tarif dégressif couleur (facultatif)</p><div class="paliers">' + palC.map((x, i) => '<div class="rl"><span class="muet">À partir de</span><input name="pcmin' + i + '" inputmode="numeric" value="' + esc(x.min || '') + '" aria-label="Quantité minimum en couleur"><span class="muet">unités :</span><input name="pcpx' + i + '" inputmode="numeric" value="' + esc(x.prix || '') + '" aria-label="Prix unitaire en couleur"><span class="muet">F</span></div>').join('') + '</div>' +
@@ -1859,7 +2045,7 @@ function formProduit(p) {
         const chk = n => f.querySelector('[name=' + n + ']').checked;
         const paliers = [0, 1, 2].map(i => ({ min: num(v(f, 'pmin' + i)), prix: num(v(f, 'ppx' + i)) })).filter(x => x.min > 0 && x.prix > 0);
         const paliersCouleur = [0, 1, 2].map(i => ({ min: num(v(f, 'pcmin' + i)), prix: num(v(f, 'pcpx' + i)) })).filter(x => x.min > 0 && x.prix > 0);
-        return { nom: v(f, 'nom'), categorie: v(f, 'categorie') || 'Divers', unite: v(f, 'unite') || 'unité', prix: num(v(f, 'prix')), prixCouleur: num(v(f, 'prixCouleur')), actif: v(f, 'actif') === '1', paliers, paliersCouleur,
+        return { nom: v(f, 'nom'), categorie: v(f, 'categorie') || 'Divers', famille: v(f, 'famille') || '', unite: v(f, 'unite') || 'unité', prix: num(v(f, 'prix')), prixCouleur: num(v(f, 'prixCouleur')), actif: v(f, 'actif') === '1', paliers, paliersCouleur,
           calc: { format: v(f, 'format'), poses: num(v(f, 'poses')) || 1, coefFace: num(v(f, 'coefFace')) || 1, margePct: v(f, 'margePct'), pagesVar: chk('pagesVar'), rv: chk('rv'), couleurDef: chk('couleurDef'),
             papiers: $$('[data-pap]', el).filter(x => x.checked).map(x => x.value), encreNB: v(f, 'encreNB'), encreCoul: v(f, 'encreCoul'), unites: lireU(), options: lireO(), minutes: num(v(f, 'minutes')), minutesFixe: num(v(f, 'minutesFixe')) } };
       };
@@ -3856,7 +4042,8 @@ const AIDE_PAGES = {
   comptoir: ['Le comptoir', '<p>C\'est ici qu\'on reçoit le client, en trois temps :</p><ol><li><b>Client</b> : cherchez-le ou créez-le (le nom et le téléphone suffisent).</li><li><b>Service</b> : choisissez le travail, la quantité, le papier, la couleur, les finitions. Le prix se calcule tout seul.</li><li><b>Panier</b> : ajoutez, indiquez l\'acompte et la date promise, puis validez.</li></ol><p>La commande part directement à l\'atelier et le reçu peut être imprimé ou envoyé par WhatsApp.</p>'],
   production: ['L\'atelier', '<p>Tous les travaux à réaliser, rangés en colonnes selon leur étape (reçue, maquette, BAT validé, impression, finition, prête).</p><p>Appuyez sur un travail pour le faire avancer. Quand il est « prêt », le caissier peut prévenir le client par WhatsApp.</p>'],
   livraisons: ['Les livraisons', '<p>Les travaux prêts à remettre aux clients. Au moment de la remise, encaissez le reste à payer et faites signer le bon de livraison.</p>'],
-  commandes: ['Commandes et devis', '<p>La liste de toutes les commandes et de tous les devis. Utilisez les filtres en haut (en cours, devis, impayées…).</p><p>Un <b>devis</b> est une proposition de prix : il devient une commande quand le client l\'accepte.</p>'],
+  commandes: ['Gestion des commandes', '<p>Toutes les commandes, rangées par étape : en attente, maquette et BAT, production, finition, prêtes, livrées. Le chiffre sur chaque onglet indique combien de commandes s\'y trouvent.</p><p>« Nouvelle commande » ouvre le comptoir : on y coche plusieurs prestations de familles différentes dans un même dossier.</p>'],
+  devis: ['Gestion des devis', '<p>Tous les devis, rangés par état : brouillon, en attente, envoyé, accepté, refusé, expiré, archivé.</p><ol><li>« Nouveau devis » : cochez les prestations, joignez les documents, fixez la validité.</li><li>Envoyez-le par WhatsApp : il passe en « Envoyé ».</li><li>Quand le client accepte, « Accepté → Commande » le transforme sans rien retaper.</li></ol><p>Un devis dont la date de validité est passée devient « Expiré » tout seul : vous pouvez le dupliquer au prix du jour.</p>'],
   clients: ['Les clients', '<p>Votre carnet de clients, avec l\'historique de leurs commandes et ce qu\'ils vous doivent. Vous pouvez leur donner une remise permanente.</p>'],
   catalogue: ['Catalogue et tarifs', '<p>La liste de tous les services que vous vendez. Chaque service a une <b>recette</b> (papier, encre, consommables, temps) qui permet de calculer son coût et son prix.</p><p>Bouton « Paramètres de calcul » : main-d\'œuvre, frais généraux, marges, arrondi.</p>'],
   calculateur: ['Le calculateur', '<p>Pour chaque service, il compare le <b>coût de revient</b>, le <b>prix conseillé</b> et votre <b>prix public</b>, et calcule la <b>marge réelle</b>.</p><p>Une ligne rouge = un service vendu trop bas : à corriger.</p><p>Les prix ne s\'affichent qu\'une fois les achats de consommables saisis dans Stock et achats.</p>'],
@@ -4636,6 +4823,7 @@ function whatsapp(c, motif) {
   if (motif === 'prete') t = 'Bonjour ' + c.clientNom + ', votre commande ' + c.numero + ' (' + resumeLignes(c) + ') est PRÊTE chez ' + e.nom + '.' + (reste(c) ? ' Reste à payer : ' + fcfa(reste(c)) + '.' : '') + ' Merci et à bientôt !';
   else t = 'Bonjour ' + c.clientNom + ',\n' + (c.type === 'devis' ? 'Voici votre devis ' : 'Récapitulatif de votre commande ') + c.numero + ' chez ' + e.nom + ' :\n' + (c.lignes || []).map(l => '• ' + l.designation + ' × ' + num(l.qte) + ' = ' + fcfa(num(l.qte) * num(l.pu))).join('\n') + (num(c.remise) ? '\nRemise : −' + fcfa(c.remise) : '') + '\nTOTAL : ' + fcfa(c.total) + (c.type === 'commande' ? '\nPayé : ' + fcfa(c.paye) + ' · Reste : ' + fcfa(reste(c)) : '') + (c.dateLivraison && c.type === 'commande' ? '\nLivraison prévue : ' + dfmt(new Date(c.dateLivraison + 'T00:00')) : '') + '\nMerci pour votre confiance !';
   window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  if (c.type === 'devis' && (c.statut || 'en attente') === 'en attente' && c.id && !estTerrain()) ecrire(db.collection('commandes').doc(c.id).update({ statut: 'envoyé', envoyeLe: new Date().toISOString(), updatedAt: now() }));
 }
 
 /* ============ Actions (boutons) ============ */
@@ -4781,8 +4969,24 @@ const ACT = {
   'cpt-set': d => { S.cpt.cfg[d.k] = d.v === 'true'; cptRendreConfig(); },
   'cpt-opt': d => { const o = S.cpt.cfg.options || (S.cpt.cfg.options = []), i = o.indexOf(d.k); if (i >= 0) o.splice(i, 1); else o.push(d.k); cptRendreConfig(); },
   'cpt-ajouter': () => { const p = S.data.produits.find(x => x.id === S.cpt.serviceId); if (!p) return; const l = cptLigneDe(p, S.cpt.cfg); if (!l.montant) l.prixManuel = true; S.cpt.lignes.push(l); S.cpt.serviceId = ''; S.cpt.cfg = null; cptRendreServices(); cptRendreConfig(); cptRendrePanier(); toast('Ajouté au panier'); if (window.innerWidth < 1100) { const z = $('#cpt-panier'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
-  'cpt-suppr': d => { S.cpt.lignes.splice(+d.i, 1); cptRendrePanier(); },
-  'cpt-vider': async () => { if (!S.cpt || (!S.cpt.lignes.length && !S.cpt.clientNom) || await confirmer('Effacer le client et le panier en cours ?', 'Tout effacer', true)) { S.cpt = null; page(); } },
+  'cpt-suppr': d => { S.cpt.lignes.splice(+d.i, 1); cptRendreServices(); cptRendrePanier(); },
+  'cpt-vider': async () => { if (!S.cpt || (!S.cpt.lignes.length && !S.cpt.clientNom) || await confirmer('Effacer le client et le panier en cours ?', 'Tout effacer', true)) { S.cpt = null; cptOublier(); page(); } },
+  'cpt-coche': d => {
+    const p = S.data.produits.find(x => x.id === d.id); if (!p) return;
+    const k = S.cpt, deja = k.lignes.some(l => l.produitId === p.id);
+    if (deja) { k.lignes = k.lignes.filter(l => l.produitId !== p.id); toast(p.nom + ' retiré'); }
+    else { const l = cptLigneDe(p, cfgDefaut(p)); if (!l.montant) l.prixManuel = true; k.lignes.push(l); toast(p.nom + ' coché' + (l.montant ? '' : ' : indiquez le prix')); }
+    cptRendreServices(); cptRendrePanier();
+  },
+  'cpt-photo': () => cptJoindre(true),
+  'cpt-joindre': () => cptJoindre(false),
+  'cpt-reprendre': () => cptReprendre(),
+  'cpt-pj-suppr': d => { S.cpt.fichiers.splice(+d.i, 1); cptRendrePanier(); },
+  'cpt-voir': () => { const z = $('#cpt-panier'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+  'cmd-neuve': () => { S.cptVise = 'commande'; location.hash = '#/comptoir'; },
+  'devis-neuf': () => { S.cptVise = 'devis'; location.hash = '#/comptoir'; },
+  'devis-onglet': d => { S.f.dvOng = d.k; page(); },
+  'devis-brouillon': () => { const b = brouillonCpt(); if (b) S.cptVise = b.vise || 'devis'; location.hash = '#/comptoir'; },
   'cpt-libre': () => cptLigneLibre(),
   'cpt-devis': () => cptEnregistrer('devis'),
   'cpt-commande': () => cptEnregistrer('commande'),
