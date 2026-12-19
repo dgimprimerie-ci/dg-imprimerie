@@ -13,14 +13,41 @@ const AFFICHAGES = [
   ['icones', 'Menu à icônes', 'Menu réduit à des icônes : plus de place pour les tableaux (PC, tablette).', ['#111', '#F6F5F2', '#fff', '#F5A623', 'icones']],
   ['tuiles', 'Tuiles', 'Pas de menu latéral : l\'accueil affiche de grandes tuiles, comme sur un téléphone.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'tuiles']],
   ['contraste', 'Contraste élevé', 'Noir sur blanc, bordures épaisses : lisible en plein soleil.', ['#000', '#fff', '#fff', '#FFB000', 'contraste']],
-  ['ecole', 'Bleu DG SCHOOLS', 'Les couleurs bleues de DG SCHOOLS, pour l\'équipe des écoles.', ['#0F2A4A', '#F3F6FA', '#fff', '#4DA3FF', '']]];
+  ['verre', 'Verre dépoli', 'Repris de DG SCHOOLS : cartes translucides sur un fond en dégradé. Élégant, très moderne.', ['#111', 'linear-gradient(135deg,#2a2a2a,#F5A623)', 'rgba(255,255,255,.75)', '#F5A623', 'verre']],
+  ['bandeau', 'Bandeau nuit et or', 'Repris de DG SCHOOLS : chaque page s\'ouvre sur un grand bandeau sombre et doré.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'bandeau']]];
+/* Thèmes de couleurs, repris de la banque de DG SCHOOLS : [nom, menu, menu 2, accent (boutons), couleur des liens, fond] */
+const COULEURS = [
+  ['dg', 'Orange DG (d\'origine)', '#111111', '#1C1C1C', '#F5A623', '#9A5800', '#F6F5F2'],
+  ['nuitor', 'Nuit et or', '#1B1F4B', '#262B66', '#F5B301', '#0A7F58', '#EEF0F8'],
+  ['emeraude', 'Émeraude royale', '#064E3B', '#065F46', '#F5B301', '#047857', '#ECF5F1'],
+  ['ocean', 'Océan', '#0C4A6E', '#075985', '#FBBF24', '#0369A1', '#EEF5FA'],
+  ['bleu', 'Bleu royal', '#172554', '#1E3A8A', '#F5B301', '#1D4ED8', '#EEF2FB'],
+  ['bordeaux', 'Bordeaux royal', '#4C0519', '#6B0F2A', '#F5B301', '#9F1239', '#F8EEF1'],
+  ['sable', 'Sable du désert', '#5B3A1A', '#734B24', '#F59E0B', '#B45309', '#F7F1E8'],
+  ['cuivre', 'Minuit et cuivre', '#111827', '#1F2937', '#F59E0B', '#C2410C', '#F1F2F5'],
+  ['ardoise', 'Ardoise et ciel', '#1E293B', '#334155', '#38BDF8', '#0284C7', '#EEF2F6'],
+  ['lagon', 'Lagon', '#134E4A', '#115E59', '#FACC15', '#0F766E', '#ECF6F5'],
+  ['indigo', 'Indigo', '#1E1B4B', '#312E81', '#FBBF24', '#4338CA', '#EFEFFA'],
+  ['foret', 'Forêt', '#14321F', '#1C4A2C', '#EAB308', '#15803D', '#EEF4EF'],
+  ['graphite', 'Graphite', '#18181B', '#27272A', '#22C55E', '#16A34A', '#F2F2F3']];
+const coulActuelle = () => { try { const c = localStorage.getItem('dg-coul'); return COULEURS.some(x => x[0] === c) ? c : 'dg'; } catch (e) { return 'dg'; } };
+function appliquerCoul(k) {
+  try { localStorage.setItem('dg-coul', k); } catch (e) { /* stockage indisponible */ }
+  const r = document.documentElement, t = COULEURS.find(x => x[0] === k), V = ['--noir', '--noir2', '--noir3', '--orange', '--orange-fonce', '--orange-texte', '--orange-pale', '--fond'];
+  V.forEach(v => r.style.removeProperty(v)); r.dataset.coul = k;
+  if (!t || k === 'dg') return;
+  const a = r.dataset.aff, sombre = a === 'nuit';
+  if (a === 'contraste') return;   /* le contraste élevé garde le noir et blanc */
+  r.style.setProperty('--orange', t[4]); r.style.setProperty('--orange-fonce', t[5]);
+  if (!sombre) { r.style.setProperty('--noir', t[2]); r.style.setProperty('--noir2', t[3]); r.style.setProperty('--noir3', 'color-mix(in srgb,' + t[3] + ' 80%,#fff)'); r.style.setProperty('--orange-texte', t[5]); r.style.setProperty('--orange-pale', 'color-mix(in srgb,' + t[4] + ' 16%,#fff)'); r.style.setProperty('--fond', t[6]); }
+}
 const affActuel = () => { try { const a = localStorage.getItem('dg-aff'); return AFFICHAGES.some(x => x[0] === a) ? a : 'classique'; } catch (e) { return 'classique'; } };
 function appliquerAff(id) {
   document.documentElement.dataset.aff = id;
   try { localStorage.setItem('dg-aff', id); } catch (e) { /* stockage indisponible */ }
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = ({ nuit: '#121212', clair: '#ffffff', contraste: '#000000', ecole: '#0F2A4A' })[id] || '#111111';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = ({ nuit: '#121212', clair: '#ffffff', contraste: '#000000' })[id] || '#111111';
 }
-appliquerAff(affActuel());
+appliquerAff(affActuel()); appliquerCoul(coulActuelle());
 
 /* ============ Firebase ============ */
 firebase.initializeApp(window.FIREBASE_CONFIG);
@@ -916,13 +943,15 @@ function formEmploye(x) {
 /* ----- Paramètres ----- */
 function miniAff(c) {
   const [sb, fond, carte, acc, l] = c, lignes = '<i style="background:' + acc + '"></i><i style="background:' + (fond === '#121212' ? '#3a3a3a' : '#d9d5ce') + '"></i><i style="background:' + (fond === '#121212' ? '#3a3a3a' : '#d9d5ce') + ';width:70%"></i>';
-  const contenu = '<span class="m-c" style="background:' + fond + '">' + (l === 'tuiles' ? '<span class="m-t" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:1">' + ('<i style="background:' + carte + ';height:auto;border:1px solid #ddd"></i>').repeat(8) + '</span>' : '<span style="background:' + carte + ';border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:' + (l === 'compact' ? 2 : l === 'confort' ? 6 : 4) + 'px;flex:1' + (l === 'contraste' ? ';border:2px solid #000' : '') + '">' + lignes + '</span>') + '</span>';
+  const contenu = '<span class="m-c" style="background:' + fond + '">' + (l === 'bandeau' ? '<i style="background:' + sb + ';height:14px;width:100%;border-radius:4px"></i>' : '') + (l === 'tuiles' ? '<span class="m-t" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:1">' + ('<i style="background:' + carte + ';height:auto;border:1px solid #ddd"></i>').repeat(8) + '</span>' : '<span style="background:' + carte + ';border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:' + (l === 'compact' ? 2 : l === 'confort' ? 6 : 4) + 'px;flex:1' + (l === 'contraste' ? ';border:2px solid #000' : '') + '">' + lignes + '</span>') + '</span>';
   if (l === 'haut') return '<span class="mini" style="flex-direction:column"><i style="height:12px;background:' + sb + '"></i>' + contenu + '</span>';
   if (l === 'tuiles') return '<span class="mini" style="flex-direction:column"><i style="height:10px;background:' + sb + '"></i>' + contenu + '</span>';
   return '<span class="mini"><i class="m-s" style="background:' + sb + (l === 'icones' ? ';width:11%' : '') + (sb === '#fff' ? ';border-right:1px solid #ddd' : '') + '"></i>' + contenu + '</span>';
 }
 const carteAffichage = () => '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Affichage</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Choisissez le style qui vous convient. Le réglage vaut pour <b>cet appareil seulement</b> : chacun peut avoir le sien (par exemple « Compact » sur le PC de la caisse, « Grand confort » sur la tablette).</p>' +
-  '<div class="affs">' + AFFICHAGES.map(([id, lib, desc, c]) => '<button type="button" class="aff-c' + (affActuel() === id ? ' actif' : '') + '" data-act="aff" data-k="' + id + '" aria-pressed="' + (affActuel() === id) + '">' + miniAff(c) + '<b>' + esc(lib) + '</b><small>' + esc(desc) + '</small></button>').join('') + '</div></div>';
+  '<p class="lbl">1. Style d\'affichage</p><div class="affs">' + AFFICHAGES.map(([id, lib, desc, c]) => '<button type="button" class="aff-c' + (affActuel() === id ? ' actif' : '') + '" data-act="aff" data-k="' + id + '" aria-pressed="' + (affActuel() === id) + '">' + miniAff(c) + '<b>' + esc(lib) + '</b><small>' + esc(desc) + '</small></button>').join('') + '</div>' +
+  '<p class="lbl" style="margin-top:18px">2. Couleurs (thèmes de DG SCHOOLS)</p><div class="couls">' + COULEURS.map(([id, lib, n1, n2, ac, tx, fo]) => '<button type="button" class="coul-c' + (coulActuelle() === id ? ' actif' : '') + '" data-act="coul" data-k="' + id + '" aria-pressed="' + (coulActuelle() === id) + '"><span class="pastilles"><i style="background:' + n1 + '"></i><i style="background:' + ac + '"></i><i style="background:' + tx + '"></i><i style="background:' + fo + '"></i></span>' + esc(lib) + '</button>').join('') + '</div>' +
+  (affActuel() === 'contraste' ? '<p class="muet" style="margin:8px 0 0">Le style « Contraste élevé » garde le noir et blanc : les couleurs ne s\'y appliquent pas.</p>' : '') + '</div>';
 PAGES.parametres = function () {
   const e = ent(), a = estAdmin();
   return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() + carteAffichage() +
@@ -3373,7 +3402,7 @@ const AIDE = [
   [['Tarif dégressif couleur'], 'Tarif dégressif couleur', '<p>Comme le tarif dégressif, mais pour les impressions <b>en couleur</b>.</p><p class="ex">Exemple : 50 F la page couleur ; à partir de 51 pages : 40 F ; à partir de 151 : 30 F.</p><p>Il s\'applique seulement si un « prix couleur » est rempli.</p>'],
   [['Remises spéciales du directeur général'], 'Remises spéciales', '<p>Les réductions que vous autorisez d\'avance. Donnez un nom clair et un pourcentage.</p><p class="ex">Exemple : « Ancien client » −10 %, « École partenaire » −15 %.</p><p>Au comptoir, le caissier n\'a qu\'à choisir dans la liste.</p>'],
   [['Zones de livraison'], 'Zones de livraison', '<p>Les zones où vous livrez et le prix de chacune. Gardez « Retrait sur place » à 0 F.</p><p class="ex">Exemple : Abobo 500 F, communes voisines 1 000 F, autres communes 2 000 F.</p>'],
-  [['Affichage'], 'Styles d\'affichage', '<p>Dix façons d\'afficher l\'application. Touchez un style : il s\'applique tout de suite, sans rien perdre.</p><ul><li><b>Compact</b> : plus d\'informations à l\'écran, idéal sur PC.</li><li><b>Grand confort</b> : tout est plus grand, idéal sur tablette.</li><li><b>Menu en haut</b>, <b>Menu à icônes</b>, <b>Tuiles</b> : d\'autres façons de naviguer.</li><li><b>Nuit</b> et <b>Contraste élevé</b> : pour le soir ou le plein soleil.</li></ul><p>Le choix est enregistré <b>sur cet appareil seulement</b>.</p>'],
+  [['Affichage'], 'Styles d\'affichage', '<p>Dix façons d\'afficher l\'application. Touchez un style : il s\'applique tout de suite, sans rien perdre.</p><ul><li><b>Compact</b> : plus d\'informations à l\'écran, idéal sur PC.</li><li><b>Grand confort</b> : tout est plus grand, idéal sur tablette.</li><li><b>Menu en haut</b>, <b>Menu à icônes</b>, <b>Tuiles</b> : d\'autres façons de naviguer.</li><li><b>Nuit</b> et <b>Contraste élevé</b> : pour le soir ou le plein soleil.</li><li><b>Verre dépoli</b> et <b>Bandeau nuit et or</b> : repris de DG SCHOOLS.</li></ul><p>Choisissez ensuite les <b>couleurs</b> : douze thèmes repris de DG SCHOOLS, combinables avec chaque style.</p><p>Le choix est enregistré <b>sur cet appareil seulement</b>.</p>'],
   /* ---------- Indicateurs ---------- */
   [['Reste à encaisser'], 'Reste à encaisser', '<p>Le total que les clients doivent encore payer sur leurs commandes.</p>'],
   [['Commandes en cours'], 'Commandes en cours', '<p>Les commandes reçues qui ne sont pas encore livrées.</p>'],
@@ -3675,7 +3704,8 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
-  aff: d => { appliquerAff(d.k); page(); toast('Style « ' + (AFFICHAGES.find(x => x[0] === d.k) || [])[1] + ' » appliqué sur cet appareil'); },
+  coul: d => { appliquerCoul(d.k); page(); toast('Couleurs « ' + (COULEURS.find(x => x[0] === d.k) || [])[1] + ' » appliquées sur cet appareil'); },
+  aff: d => { appliquerAff(d.k); appliquerCoul(coulActuelle()); page(); toast('Style « ' + (AFFICHAGES.find(x => x[0] === d.k) || [])[1] + ' » appliqué sur cet appareil'); },
   'remises-zones': () => formRemisesZones(),
   'installer-depart': () => installerDepart(),
   achat: d => formAchat(d.id ? article(d.id) : null),

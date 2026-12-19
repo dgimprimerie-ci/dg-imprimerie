@@ -539,10 +539,21 @@ body.lecture .aide-q{pointer-events:auto}
 [data-aff=contraste] .nav a{color:#fff}[data-aff=contraste] .nav .grp{color:#ddd}
 [data-aff=contraste] a{text-decoration:underline}[data-aff=contraste] .nav a,[data-aff=contraste] .bottomnav a,[data-aff=contraste] .menu-plus a,[data-aff=contraste] a.btn{text-decoration:none}
 [data-aff=contraste] .bottomnav{border-top:2px solid #000}
-/* 10. Bleu DG SCHOOLS */
-[data-aff=ecole]{--noir:#0F2A4A;--noir2:#173A63;--noir3:#21497A;--orange:#4DA3FF;--orange-fonce:#1F6FD1;--orange-texte:#0D4F9E;--orange-pale:#E8F1FD;--fond:#F3F6FA;--bord:#DCE4EE;--ligne:#E6EDF5;--pale:#F6F9FC;--pale2:#E6EDF5;--survol:#F6F9FC}
-[data-aff=ecole] .nav a{color:#C9D6E6}[data-aff=ecole] .nav .grp{color:#7F95B2}[data-aff=ecole] .moi .role{color:#9FB3CC}
-[data-aff=ecole] .btn-orange:hover{background:#6CB4FF}
+/* 10. Verre dépoli (repris de DG SCHOOLS) */
+[data-aff=verre] body{background:linear-gradient(135deg,var(--noir) 0%,var(--noir2) 38%,color-mix(in srgb,var(--orange) 55%,var(--noir2)) 100%) fixed}
+[data-aff=verre]{--carte:rgba(255,255,255,.80);--bord:rgba(255,255,255,.55);--champ:rgba(255,255,255,.92);--ombre:0 8px 30px rgba(0,0,0,.18)}
+[data-aff=verre] .carte{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+[data-aff=verre] .sidebar{background:rgba(0,0,0,.28);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+[data-aff=verre] .entete h1,[data-aff=verre] .entete .sous{color:#fff}
+[data-aff=verre] .topbar{background:rgba(0,0,0,.35)}
+@media (max-width:900px){[data-aff=verre] .carte,[data-aff=verre] .sidebar{backdrop-filter:none;-webkit-backdrop-filter:none}[data-aff=verre]{--carte:rgba(255,255,255,.9)}}
+/* 11. Bandeau nuit et or (repris de DG SCHOOLS) */
+[data-aff=bandeau] .entete{background:linear-gradient(135deg,var(--noir) 0%,var(--noir2) 100%);color:#fff;padding:22px 24px;border-radius:18px;position:relative;overflow:hidden;align-items:center}
+[data-aff=bandeau] .entete::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 12px,transparent 12px 24px);pointer-events:none}
+[data-aff=bandeau] .entete h1{color:#fff}[data-aff=bandeau] .entete .sous{color:var(--orange)}
+[data-aff=bandeau] .entete .actions{position:relative;z-index:1}
+[data-aff=bandeau] .entete .aide-q{background:transparent;border-color:var(--orange);color:var(--orange)}
+@media (max-width:900px){[data-aff=bandeau] .entete{padding:16px;border-radius:14px}}
 /* Choix du style dans les Paramètres */
 .affs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .aff-c{display:flex;flex-direction:column;gap:6px;text-align:left;padding:8px;border:2px solid var(--bord);border-radius:13px;background:var(--carte);cursor:pointer;color:var(--texte)}
@@ -555,3 +566,8 @@ body.lecture .aide-q{pointer-events:auto}
 [data-aff=nuit] .b-violet{background:#2C2142;color:#C9AEF5}
 [data-aff=contraste] .b-gris,[data-aff=contraste] .b-orange,[data-aff=contraste] .b-bleu,[data-aff=contraste] .b-vert,[data-aff=contraste] .b-rouge,[data-aff=contraste] .b-violet{border:1.5px solid currentColor}
 .mini .m-t i{width:auto!important;height:auto!important}
+
+.couls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.coul-c{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:9px 10px;border:2px solid var(--bord);border-radius:12px;background:var(--carte);cursor:pointer;font-weight:600;font-size:13px;color:var(--texte);text-align:left;min-height:44px}
+.coul-c.actif{border-color:var(--orange-fonce);box-shadow:0 0 0 3px var(--orange-pale)}
+.pastilles{display:flex;gap:4px}.pastilles i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
