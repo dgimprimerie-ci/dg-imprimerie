@@ -481,6 +481,7 @@ function allerA(r) {
   $$('.bottomnav [data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === r || (!enBas && a.dataset.nav === 'plus')));
   page(); window.scrollTo(0, 0);
 }
+window.addEventListener('scroll', () => { const f = document.querySelector('.fab-qr'); if (f) f.classList.toggle('petit', window.scrollY > 60); }, { passive: true });
 window.addEventListener('hashchange', () => allerA(location.hash.replace('#/', '') || 'tableau'));
 function page() {
   const c = $('#contenu'); if (!c || !PAGES[S.route]) return;
@@ -587,7 +588,7 @@ function filBandeHtml() {
   const L = []; messagesPourMoi().forEach(m => L.push(['Équipe', m.t])); (A.offres || []).filter(Boolean).forEach(o => L.push(['Offre', o])); (A.slogans || []).filter(Boolean).forEach(t => L.push(['', t]));
   if (!L.length) return '';
   const h = L.map(x => '<span>' + (x[0] ? '<em>' + x[0] + '</em>' : '') + esc(x[1]) + '</span>').join(''), sec = Math.max(16, L.length * ({ lente: 9, normale: 6.5, rapide: 4.5 }[A.vitesse] || 6.5));
-  return '<section class="fil-b" aria-label="Le fil DG"><b>Le fil DG</b><div class="fil-b-z"><p style="animation-duration:' + Math.round(sec) + 's">' + h + '<i aria-hidden="true" style="display:contents">' + h + '</i></p></div>' + (estAdmin() ? '<a href="#/messages" aria-label="Écrire un message au personnel" title="Écrire un message">' + I('crayon') + '</a>' : '') + '</section>';
+  return '<section class="fil-b" aria-label="Le fil DG"><b>Le fil DG</b><div class="fil-b-z"><p style="animation-duration:' + Math.round(sec) + 's">' + h + '<i aria-hidden="true" style="display:contents">' + h + '</i></p></div>' + (estAdmin() ? '<button class="fil-reg" data-act="deco-reglage" aria-label="Régler le décor et l\'apparition des images" title="Décor et images">' + I('reglages') + '</button><a href="#/messages" aria-label="Écrire un message au personnel" title="Écrire un message">' + I('crayon') + '</a>' : '') + '</section>';
 }
 /* Situation de la caisse : quatre chiffres, comme sur l'accueil de DG SCHOOLS */
 function bilanHtml() {
@@ -4244,8 +4245,8 @@ const FLUX_ACC = (() => {
 /* Le QR de paiement n'apparaît qu'à ceux qui encaissent (direction, gérant, caisse) */
 function qrHeroHtml() {
   if (!peut('comptoir')) return '';
-  if (lienWave()) { majWaveQr(); return '<button class="hx-qr" data-act="wave-qr" aria-label="Scanner et payer via Wave : afficher le QR code en grand"><em class="v1" aria-hidden="true">Scanner &amp; payer</em><img class="wave-qr-mini" alt="QR code Wave Business" src="' + (S.waveQrMini || '') + '"><em class="v2" aria-hidden="true">via Wave</em></button>'; }
-  return estAdmin() ? '<a class="hx-qr vide" href="#/parametres" aria-label="Ajouter le QR code Wave Business"><em class="v1" aria-hidden="true">Ajouter</em>' + I('qr') + '<em class="v2" aria-hidden="true">QR Wave</em></a>' : '';
+  if (lienWave()) { majWaveQr(); return '<button class="hx-qr" data-act="wave-qr" aria-label="Payer par Wave : afficher le QR code en grand"><img class="wave-qr-mini" alt="QR code Wave Business" src="' + (S.waveQrMini || '') + '"><span>Payer par Wave</span></button>'; }
+  return estAdmin() ? '<a class="hx-qr vide" href="#/parametres" aria-label="Ajouter le QR code Wave Business">' + I('qr') + '<span>Ajouter QR Wave</span></a>' : '';
 }
 /* Dix décors animés derrière l'en-tête, au choix dans Messages et accueil */
 const FONDS_ACC = [['ondes', 'Ondes de couleurs'], ['aurore', 'Aurore lumineuse'], ['bulles', 'Bulles d\'encre'], ['trame', 'Trame d\'impression'], ['rayons', 'Rayons DG'], ['confettis', 'Confettis CMJN'], ['vagues', 'Vagues douces'], ['rubans', 'Rubans de papier'], ['reperes', 'Repères d\'imprimeur'], ['etoiles', 'Étincelles dorées'], ['aucun', 'Sans décor (fond uni)']];
@@ -4518,6 +4519,10 @@ const ACT = {
   'ptg-moi': async () => { if (ptg().libre !== true) return toast('Présentez votre carte au responsable pour pointer.', true); try { const r = await pointer(S.user.uid, S.profil.nom, 'soi'); toast(r === 'arrivee' ? 'Votre arrivée est enregistrée' : r === 'depart' ? 'Votre départ est enregistré' : r === 'deja' ? 'Vous avez pointé votre arrivée il y a moins de 30 minutes' : 'Votre journée est déjà pointée', r === 'deja'); } catch (e) { toast('Pointage impossible. Vérifiez la connexion.', true); } },
   'ptg-scan': () => { fermerTout(); ouvrirScan(); },
   'scan-gen': () => ouvrirScan(true),
+  'deco-reglage': () => modal({ titre: 'Décor et images de l\'accueil', corps: '<p class="muet" style="margin-top:0">Le changement s\'applique tout de suite, pour toute l\'équipe.</p>' +
+      champ('Décor animé derrière l\'en-tête', select('fond', FONDS_ACC.map(m => ({ v: m[0], l: m[1] })), fondAcc())) + champ('Apparition des images du bandeau', select('trans', TRANS_ACC.map(m => ({ v: m[0], l: m[1] })), transAcc())),
+    pied: '<button class="btn btn-orange" data-ferme>Terminer</button>',
+    ouvert: el => { $$('select', el).forEach(x => { x.onchange = async () => { await sauverAccueil({ [x.name]: x.value }, 'Réglage enregistré'); journaliser('accueil', 'Accueil : ' + (x.name === 'fond' ? 'décor' : 'apparition des images') + ' changé'); page(); lancerDiapo(); }; }); } }),
   'pin-oubli': () => modal({ titre: 'Refaire mon code PIN', corps: '<p class="muet" style="margin-top:0">Saisissez le mot de passe de votre compte. L\'ancien code sera effacé et vous en choisirez un nouveau (4 à 6 chiffres).</p><form id="f-pin-oubli">' + champ('Mot de passe du compte', '<input name="mdp" type="password" autocomplete="current-password" required>') + '</form>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" data-ok>Continuer</button>',
     ouvert: el => { const f = $('#f-pin-oubli', el), go = async e => { if (e) e.preventDefault(); const m = v(f, 'mdp'); if (!m) return;
       try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, m)); await db.collection('secrets').doc(S.user.uid).set({ pinHash: null, pinSel: null }, { merge: true }); S.secret = Object.assign({}, S.secret, { pinHash: null, pinSel: null }); journaliser('securite', 'Code PIN effacé avec le mot de passe (code oublié)'); fermerTout(); page(); toast('Choisissez votre nouveau code PIN'); }

@@ -1141,7 +1141,6 @@ img.acc-ph{object-position:50% 0}
 @keyframes etl{50%{opacity:.75;transform:scale(1.25) rotate(45deg)}}
 @media (prefers-reduced-motion:reduce){.hx-fond *{animation:none!important}}
 /* Apparition des images */
-.acc-diapo[class*=" tr-"] .dia{transition:none}
 .acc-diapo.tr-droite .dia{transform:translateX(-100%)}
 .acc-diapo.tr-droite .dia.on{transform:none;transition:transform .9s cubic-bezier(.22,.8,.22,1)}
 .acc-diapo.tr-droite .dia.sort{transform:translateX(100%);transition:transform .9s cubic-bezier(.22,.8,.22,1)}
@@ -1287,3 +1286,33 @@ img.acc-ph{object-position:50% 0}
 .hx-qr img.wave-qr-mini{padding:2px;border-radius:0;background:rgba(255,255,255,.72);box-shadow:none;outline:1px solid rgba(255,255,255,.9);image-rendering:pixelated}
 .hx-qr em{text-shadow:0 0 3px #fff,0 0 2px #fff}
 @media (max-width:900px){.topbar{padding-bottom:9px}}
+
+/* v27 : QR avec « Payer par Wave » dessous, fil DG sous l'image (sans la recouvrir), image un peu plus haute, contours arrondis */
+.hx-qr{flex-direction:column;align-items:center;gap:3px}
+.hx-qr span{display:block;font-size:10px;font-weight:700;color:#0B8DCB;white-space:nowrap;background:color-mix(in srgb,var(--carte) 88%,transparent);border-radius:6px;padding:1px 5px}
+.hx-qr em{display:none}
+:root{--arr:22px}
+.acc-m .acc-b{border-radius:var(--arr)}
+.bil-c,.bil-b{border-radius:var(--arr)}
+.acc-m .carte,.acc-m .suivi{border-radius:var(--arr)}
+.acc-m-b .suivi .cj-t{border-radius:var(--arr) var(--arr) 0 0}
+.acc-m .tk-b{border-radius:calc(var(--arr) - 6px)!important}
+.acc-m .suivi-c div,.acc-m .suivi .acc-al a{border-radius:calc(var(--arr) - 8px)}
+.hx{border-radius:calc(var(--arr) + 6px) calc(var(--arr) + 6px) 0 0}
+@media (max-width:900px){
+  .acc-m .fil-b{margin-top:0;border-radius:0 0 var(--arr) var(--arr)}
+  .acc-m .fil-b>b{border-radius:0 0 0 var(--arr)}
+  .hx-e .hx-dia{height:150px}
+  .hx-e .hx-tuiles{top:46px}
+  .hx-dia .dia-pts{bottom:8px}
+  .acc-tete{margin-bottom:10px}
+}
+
+.fil-b>.fil-reg{flex:none;display:flex;align-items:center;padding:0 4px 0 10px;background:none;border:0;color:inherit;opacity:.45;cursor:pointer}
+.fil-b>.fil-reg svg{width:15px;height:15px}
+.fil-b>.fil-reg:hover,.fil-b>.fil-reg:focus-visible{opacity:1}
+@media (max-width:900px){
+  .fab-qr{transition:width .25s,height .25s,opacity .25s,bottom .25s}
+  .fab-qr.petit{width:42px;height:42px;opacity:.82;border-width:2px}
+  .fab-qr.petit svg{width:20px;height:20px}
+}
