@@ -1655,3 +1655,5 @@ img.acc-ph{object-position:50% 0}
 .hi-l .hi-l{max-height:none}
 #hi-l{max-height:60vh;overflow-y:auto}
 .hi-dos{margin:4px 0 14px}
+/* v39 : en arabe, chaque bloc garde l'ordre naturel de sa propre langue (montants et textes français non inversés) */
+[dir=rtl] .contenu *,[dir=rtl] .modal *{unicode-bidi:plaintext}
