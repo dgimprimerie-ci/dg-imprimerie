@@ -175,6 +175,7 @@ const P = {
   ecole: '<path d="M3 10 12 5l9 5-9 5z"/><path d="M7 12v5c1.5 1.5 3 2 5 2s3.5-.5 5-2v-5"/><path d="M21 10v6"/>',
   bouclier: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   comptoir: '<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',
+  micro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
   atelier: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   livraison: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   facture: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
@@ -884,6 +885,9 @@ function detailCommande(id) {
     (!devis && c.statut !== 'annulée' ? '<div class="champ" style="margin:0"><label>Avancement (appuyez sur une étape)</label></div><div class="etapes">' + ETAPES.map((e, i) => '<button class="etape' + (i < idx ? ' faite' : i === idx ? ' courante' : '') + '" data-etape="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>' : '') +
     '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px;margin-bottom:14px"><table class="tab"><thead><tr><th>Désignation</th><th class="num">Qté</th>' + (argent ? '<th class="num">P.U.</th><th class="num">Montant</th>' : '') + '</tr></thead><tbody>' +
     (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td>' + (argent ? '<td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
+    (!devis && c.statut !== 'annulée' && (c.lignes || []).filter(l => !LIGNE_HORS(l)).length ? '<div class="suivi-l"><div class="suivi-l-h"><b>Suivi par prestation</b><span class="muet">' + avancementL(c).faites + ' / ' + avancementL(c).n + ' terminée(s)</span></div>' +
+      (c.lignes || []).map((l, i) => LIGNE_HORS(l) ? '' : (() => { const stL = statutL(l), fin = stL === 'livrée'; return '<div class="sl"><div class="sl-h"><b>' + esc(l.designation) + '</b>' + badge(stL === 'livrée' ? 'livrée' + (num(l.livre) < num(l.qte) ? '' : '') : stL, BADGE_L[stL]) + '</div>' + (l.carac ? '<div class="muet">' + esc(l.carac) + '</div>' : '') + (num(l.livre) > 0 && !fin ? '<div class="muet">' + fq(l.livre) + ' / ' + fq(l.qte) + ' déjà remis</div>' : '') +
+        (!fin && c.statut !== 'livrée' ? '<div class="sl-ch">' + STATUTS_L.map(x => '<button type="button" class="' + (x === stL ? 'on' : '') + '" data-lst="' + i + '" data-st="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>' : '') + (l.statutPar ? '<div class="muet sl-p">' + esc(l.statutPar) + ' · ' + dhfmt(new Date(l.statutLe)) + '</div>' : '') + '</div>'; })()).join('') + '</div>' : '') +
     (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' + (num(c.avoirs) ? '<div>Avoirs : −' + fcfa(c.avoirs) + '</div>' : '') + (c.factureNumero ? '<div class="muet">Facture ' + esc(c.factureNumero) + '</div>' : '') +
       (!devis ? '<div>Payé : <b style="color:var(--vert)">' + fcfa(c.paye) + '</b> · Reste : <b style="color:' + (reste(c) ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' : '') +
     (texteTech(c) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
@@ -911,6 +915,8 @@ function detailCommande(id) {
     titre: (devis ? 'Devis ' : 'Commande ') + c.numero, large: true, corps, pied: pied.join(''),
     ouvert: (el, fermer) => {
       el.addEventListener('click', async e => {
+        const lst = e.target.closest('[data-lst]');
+        if (lst) { const i = +lst.dataset.lst, st = lst.dataset.st; if (statutL(c.lignes[i]) === st) return; fermer(); majStatutLigne(c, i, st); setTimeout(() => detailCommande(id), 450); return; }
         const et = e.target.closest('[data-etape]');
         if (et) {
           const s = et.dataset.etape; if (s === c.statut) return;
@@ -1677,6 +1683,20 @@ function changerStatut(c, s, extra) {
   b.update(db.collection('commandes').doc(c.id), maj);
   return ecrire(b.commit());
 }
+/* Suivi individuel des prestations : chaque ligne a son statut ; la commande avance d'elle-même (jamais en arrière) */
+const STATUTS_L = ['à préparer', 'en attente', 'en production', 'en finition', 'terminée'];
+const RANG_L = { 'à préparer': 0, 'en attente': 0, 'en production': 3, 'en finition': 4, 'terminée': 5, livrée: 5 };
+const statutL = l => num(l.qte) > 0 && num(l.livre) >= num(l.qte) ? 'livrée' : (l.statut || 'à préparer');
+const BADGE_L = { 'à préparer': 'b-gris', 'en attente': 'b-orange', 'en production': 'b-bleu', 'en finition': 'b-violet', 'terminée': 'b-vert', livrée: 'b-violet' };
+const avancementL = c => { const L = (c.lignes || []).filter(l => !LIGNE_HORS(l)); return { n: L.length, faites: L.filter(l => RANG_L[statutL(l)] >= 5).length }; };
+function majStatutLigne(c, i, st) {
+  const lignes = (c.lignes || []).map((l, j) => j === i ? Object.assign({}, l, { statut: st, statutLe: new Date().toISOString(), statutPar: S.profil.nom }) : l);
+  const L = lignes.filter(l => !LIGNE_HORS(l)), rang = L.length ? Math.min(...L.map(l => RANG_L[statutL(l)] || 0)) : 0, cur = ETAPES.indexOf(c.statut);
+  ecrire(db.collection('commandes').doc(c.id).update({ lignes, updatedAt: now(), historique: FV.arrayUnion({ statut: (lignes[i].designation || 'prestation') + ' : ' + st, le: new Date().toISOString(), par: S.profil.nom }) }));
+  const c2 = Object.assign({}, c, { lignes });
+  if (rang > cur && rang <= ETAPES.indexOf('prête') && c.accordPlancher !== 'attente' && c.accordPlancher !== 'refuse') setTimeout(() => passerEtape(c2, ETAPES[rang]), 120);
+  else toast((lignes[i].designation || 'Prestation') + ' : ' + st);
+}
 async function passerEtape(c, s) {
   changerStatut(c, s);
   toast('Statut : ' + s + (!c.stockDeduit && ETAPES.indexOf(s) >= ETAPES.indexOf('impression') && (c.lignes || []).some(l => l.conso && Object.keys(l.conso).length) ? ' · stock mis à jour' : ''));
@@ -1772,6 +1792,75 @@ async function envoyerDocDrive(file, nom) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'document', jeton, nom: String(nom || 'document').slice(0, 80), data }) });
   const j = await r.json(); if (!j || !j.ok || !j.id) throw new Error((j && j.erreur) || 'Envoi refusé'); return j.id;
 }
+/* Dictée d'une commande : le téléphone transcrit (gratuit), l'application reconnaît les prestations du catalogue.
+   Rien n'est ajouté sans validation ; ce qui est incertain est signalé et décoché. */
+const NB_MOTS = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, cent: 100, cents: 100, mille: 1000 };
+function nombreMots(t) {
+  return t.replace(/\b((?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|soixante|cent|cents|mille)(?:[\s-]+(?:et[\s-]+)?(?:un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|soixante|cent|cents|mille))*)\b/gi, m => {
+    let tot = 0, cur = 0; m.toLowerCase().split(/[\s-]+/).filter(w => w !== 'et').forEach(w => { const v = NB_MOTS[w]; if (v === 100) cur = (cur || 1) * 100; else if (v === 1000) { tot += (cur || 1) * 1000; cur = 0; } else cur += v; });
+    return String(tot + cur);
+  });
+}
+const MOTS_VIDES = new Set(['de', 'des', 'du', 'la', 'le', 'les', 'en', 'a', 'au', 'aux', 'pour', 'et', 'ou', 'par', 'sur', 'avec', 'un', 'une', 'd', 'l', 'f', 'cfa', 'francs', 'franc', 'fcfa', 'exemplaires', 'exemplaire', 'pieces', 'piece', 'unites', 'unite', 'apporte', 'document']);
+const motsDe = t => norm(t).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w && !MOTS_VIDES.has(w)).map(w => w.replace(/s$/, ''));
+function lireDictee(texte) {
+  let t = nombreMots(' ' + String(texte || '') + ' '), client = '';
+  const mc = /\b(?:pour|client(?:e)?\s*:?)\s+((?:m\.?|mme|monsieur|madame|l'ecole|l'école|ecole|école|college|collège|mairie|cabinet|pharmacie)?\s*[A-Za-zÀ-ÿ'’\- ]{2,40}?)(?=[,.;]|$|\s+(?:veut|voudrait|commande|il|elle|\d))/i.exec(t);
+  if (mc) { client = mc[1].trim(); t = t.replace(mc[0], ' '); }
+  const produits = S.data.produits.filter(p => p.actif !== false).map(p => ({ p, m: motsDe(p.nom) }));
+  return { client, lignes: t.split(/\s*(?:[,;.]|\bpuis\b|\bensuite\b|\bplus\b|\bet aussi\b|\bainsi que\b|\bet\b(?=\s+\d))\s*/i).map(x => x.trim()).filter(x => /[a-zà-ÿ]/i.test(x) && x.length > 2).map(seg => {
+    const q = /(\d[\d .]*)\s*(?!f\b|fcfa|francs?\b)/i.exec(seg), prix = /(?:à|a|pour|au prix de)\s*(\d[\d .]*)\s*(?:f\b|fcfa|francs?)/i.exec(seg);
+    const qte = q ? parseInt(q[1].replace(/\D/g, ''), 10) || 1 : 1, mots = motsDe(seg.replace(prix ? prix[0] : '', ''));
+    let best = null, sc = 0;
+    produits.forEach(x => { if (!x.m.length) return; const com = x.m.filter(w => mots.indexOf(w) >= 0 || mots.some(m => m.length > 3 && (w.indexOf(m) === 0 || m.indexOf(w) === 0))).length; const v = com / x.m.length + com * 0.05; if (v > sc) { sc = v; best = x.p; } });
+    const sur = best && sc >= 0.5;
+    const libelle = seg.replace(prix ? prix[0] : '', '').replace(/^\s*\d[\d .]*\s*/, '').trim();
+    return { texte: seg, libelle: libelle.charAt(0).toUpperCase() + libelle.slice(1), qte, prix: prix ? parseInt(prix[1].replace(/\D/g, ''), 10) : 0, produit: best && sc >= 0.25 ? best : null, sur };
+  }) };
+}
+function cptDicter() {
+  const k = cptInit(), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, actif = false;
+  modal({
+    titre: 'Dicter la commande', large: true,
+    corps: '<p class="muet" style="margin-top:0">Parlez naturellement, par exemple : « pour l\'école Al-Fourqane, 1000 bulletins A5, 60 reliures spirale et 2 rames de papier ». ' + (SR ? '' : 'Ce navigateur ne transcrit pas la voix : utilisez le micro du clavier du téléphone, ou tapez le texte.') + '</p>' +
+      (SR ? '<button type="button" class="btn btn-noir dic-b" id="dic-go">' + I('micro') + 'Appuyer pour parler</button>' : '') +
+      '<textarea id="dic-t" placeholder="Le texte dicté apparaît ici ; vous pouvez le corriger."></textarea><button type="button" class="btn btn-clair btn-petit" id="dic-lire">' + I('loupe') + 'Comprendre le texte</button><div id="dic-res"></div>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="dic-ok" disabled>' + I('plus') + 'Ajouter les lignes cochées</button>',
+    ouvert: (el, fermer) => {
+      const ta = $('#dic-t', el), go = $('#dic-go', el), res = $('#dic-res', el), okb = $('#dic-ok', el); let lu = null;
+      const montrer = () => {
+        lu = lireDictee(ta.value);
+        res.innerHTML = (lu.client ? '<div class="info">Client compris : <b>' + esc(lu.client) + '</b>' + (k.clientNom ? ' (le client déjà saisi est gardé)' : '') + '</div>' : '') +
+          (lu.lignes.length ? '<div class="dic-l">' + lu.lignes.map((x, i) => '<label class="dic-i' + (x.sur ? '' : ' doute') + '"><input type="checkbox" data-dk="' + i + '"' + (x.sur ? ' checked' : '') + '><span class="dic-q"><input data-dq="' + i + '" inputmode="numeric" value="' + x.qte + '" aria-label="Quantité"></span><span class="dic-p"><select data-dp="' + i + '"><option value="">Prestation libre : « ' + esc(x.texte.slice(0, 40)) + ' »</option>' + S.data.produits.filter(p => p.actif !== false).sort((a, b) => a.nom.localeCompare(b.nom)).map(p => '<option value="' + p.id + '"' + (x.produit && x.produit.id === p.id ? ' selected' : '') + '>' + esc(p.nom) + '</option>').join('') + '</select><small>' + (x.sur ? 'reconnu' : x.produit ? 'à vérifier' : 'non reconnu : choisissez ou gardez en ligne libre') + ' · « ' + esc(x.texte) + ' »</small></span></label>').join('') + '</div>' : '<p class="muet">Aucune prestation comprise. Reformulez ou corrigez le texte.</p>');
+        okb.disabled = !lu.lignes.length;
+      };
+      $('#dic-lire', el).onclick = montrer;
+      if (go) go.onclick = () => {
+        if (actif && rec) { rec.stop(); return; }
+        rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true; const base = ta.value ? ta.value + ' ' : '';
+        rec.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; ta.value = base + t; };
+        rec.onend = () => { actif = false; go.classList.remove('on'); go.innerHTML = I('micro') + 'Appuyer pour parler'; if (ta.value.trim()) montrer(); };
+        rec.onerror = e => { toast(e.error === 'not-allowed' ? 'Autorisez le micro pour dicter.' : 'Micro indisponible : tapez ou dictez avec le clavier.', true); };
+        try { rec.start(); actif = true; go.classList.add('on'); go.innerHTML = I('micro') + 'J\'écoute… appuyer pour arrêter'; } catch (err) { toast('Micro indisponible.', true); }
+      };
+      okb.onclick = () => {
+        if (!lu) return; let n = 0;
+        lu.lignes.forEach((x, i) => {
+          if (!$('[data-dk="' + i + '"]', el).checked) return;
+          const q = Math.max(1, num($('[data-dq="' + i + '"]', el).value)), pid = $('[data-dp="' + i + '"]', el).value, p = pid && S.data.produits.find(y => y.id === pid);
+          if (p) { const l = cptLigneDe(p, Object.assign(cfgDefaut(p), { qte: q })); if (!l.montant) { l.prixManuel = true; if (x.prix) { l.montant = l.brut = x.prix * q; l.pu = x.prix; } } k.lignes.push(l); }
+          else k.lignes.push({ designation: x.libelle || x.texte, qte: q, pu: x.prix, montant: x.prix * q, brut: x.prix * q, prixManuel: true, famille: familleDe({ nom: x.texte }) });
+          n++;
+        });
+        if (lu.client && !k.clientNom) { k.clientNom = lu.client; const cl = cliDe(lu.client); if (cl && cl.tel) k.clientTel = cl.tel; }
+        fermer(); cptSauver(); if (S.route === 'comptoir') page(); else location.hash = '#/comptoir';
+        toast(n + ' prestation(s) ajoutée(s) : vérifiez quantités et prix');
+      };
+      if (!SR) ta.focus();
+    }
+  });
+}
 function cptJoindre(photo) {
   const k = cptInit(), inp = document.createElement('input');
   inp.type = 'file'; inp.multiple = !photo; inp.accept = photo ? 'image/*' : 'image/*,.pdf,.doc,.docx,.xls,.xlsx'; if (photo) inp.setAttribute('capture', 'environment');
@@ -1793,7 +1882,7 @@ PAGES.comptoir = function () {
   cptInit();
   const dv = S.cptVise === 'devis';
   return entete(dv ? 'Nouveau devis' : 'Comptoir · nouvelle commande', (dv ? 'Cochez les prestations, puis « Enregistrer le devis »' : 'Du client à la facture, plusieurs prestations dans un même dossier') + ' · brouillon enregistré automatiquement', (dv && peut('devis') ? btn('Tous les devis', 'aller', 'btn-clair', 'devis', ' data-r="devis"') : '') + btn('Tout effacer', 'cpt-vider', 'btn-clair', 'x')) +
-    '<div class="cpt-assist"><button data-act="cpt-photo">' + I('image') + '<span>Photographier</span></button><button data-act="cpt-joindre">' + I('facture') + '<span>Joindre un fichier</span></button><button data-act="cpt-reprendre">' + I('rapports') + '<span>Reprendre</span></button><button data-act="cpt-libre">' + I('plus') + '<span>Prestation libre</span></button></div>' +
+    '<div class="cpt-assist"><button data-act="cpt-photo">' + I('image') + '<span>Photographier</span></button><button data-act="cpt-joindre">' + I('facture') + '<span>Joindre un fichier</span></button><button data-act="cpt-reprendre">' + I('rapports') + '<span>Reprendre</span></button><button data-act="cpt-libre">' + I('plus') + '<span>Prestation libre</span></button><button data-act="cpt-dicter">' + I('micro') + '<span>Dicter</span></button></div>' +
     '<div class="cpt"><div class="cpt-g">' +
     '<section class="carte carte-pad"><h2><span class="pas">1</span>Client</h2><datalist id="dl-cpt-cli">' + S.data.clients.map(x => '<option value="' + esc(x.nom) + '">').join('') + '</datalist>' +
     '<div class="ligne-champs">' + champ('Nom du client', '<input id="cpt-nom" list="dl-cpt-cli" autocomplete="off" placeholder="Nom, école, entreprise…" value="' + esc(S.cpt.clientNom) + '">') +
@@ -2001,7 +2090,7 @@ PAGES.production = function () {
   const carte = c => {
     const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, retard = d && d < auj, i = ETAPES.indexOf(c.statut);
     return '<article class="kb-c' + (retard ? ' retard' : '') + '"><button class="kb-o" data-act="voir-commande" data-id="' + c.id + '"><b>' + esc(c.clientNom) + '</b><span class="muet">' + esc(c.numero) + '</span><span>' + esc(resumeLignes(c)) + '</span>' +
-      '<span class="kb-d">' + (d ? (retard ? 'En retard · ' : 'Livraison ') + dcourt(d) : 'Sans date') + (c.responsable ? ' · ' + esc(c.responsable) : '') + '</span>' + (c.accordPlancher === 'attente' ? badge('Accord en attente', 'b-orange') : c.accordPlancher === 'refuse' ? badge('Prix refusé', 'b-rouge') : '') + '</button>' +
+      '<span class="kb-d">' + (d ? (retard ? 'En retard · ' : 'Livraison ') + dcourt(d) : 'Sans date') + (c.responsable ? ' · ' + esc(c.responsable) : '') + '</span>' + (avancementL(c).n > 1 ? '<span class="kb-av">' + avancementL(c).faites + ' / ' + avancementL(c).n + ' prestations terminées</span>' : '') + (c.priorite === 'urgente' ? badge('Urgent', 'b-rouge') : '') + (c.accordPlancher === 'attente' ? badge('Accord en attente', 'b-orange') : c.accordPlancher === 'refuse' ? badge('Prix refusé', 'b-rouge') : '') + '</button>' +
       '<div class="kb-b">' + (i > 0 ? '<button class="btn-icone" data-act="kb-move" data-id="' + c.id + '" data-s="' + esc(ETAPES[i - 1]) + '" aria-label="Étape précédente">' + I('fleche-g') + '</button>' : '<span></span>') +
       '<button class="btn btn-clair btn-petit" data-act="kb-move" data-id="' + c.id + '" data-s="' + esc(ETAPES[i + 1]) + '">' + esc(ETAPES[i + 1]) + ' ' + I('fleche') + '</button></div></article>';
   };
@@ -5213,6 +5302,7 @@ const ACT = {
   'cpt-photo': () => cptJoindre(true),
   'cpt-joindre': () => cptJoindre(false),
   'cpt-reprendre': () => cptReprendre(),
+  'cpt-dicter': () => cptDicter(),
   'cpt-pj-suppr': d => { S.cpt.fichiers.splice(+d.i, 1); cptRendrePanier(); },
   'cpt-voir': () => { const z = $('#cpt-panier'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'enc-onglet': d => { S.f.encOng = d.k; page(); },
