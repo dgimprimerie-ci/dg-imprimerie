@@ -652,3 +652,20 @@ body.lecture .aide-q{pointer-events:auto}
 .fil-t{background:var(--noir);padding:9px 16px 8px}
 .fil-t::after{content:"";position:absolute;left:0;right:0;top:100%;height:16px;background:linear-gradient(var(--noir),transparent);pointer-events:none}
 .fil-p{padding-top:36px}
+
+/* Effet au clic : onde qui s'étend + éclat lumineux */
+.onde-rel{position:relative}.onde-clip{overflow:hidden}
+.onde{position:absolute;border-radius:50%;background:currentColor;opacity:.26;transform:scale(0);pointer-events:none;animation:onde .6s cubic-bezier(.2,.7,.3,1) forwards;z-index:1}
+.btn-clair .onde,.tk-b.t2 .onde,.svc .onde,.puce .onde,.menu-plus a .onde,.aff-c .onde,.coul-c .onde,.kb-c .onde,.etape .onde{background:var(--orange);opacity:.32}
+.eclat{position:absolute;top:-20%;bottom:-20%;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);pointer-events:none;animation:eclat .65s ease-out forwards;z-index:1}
+@keyframes onde{to{transform:scale(1);opacity:0}}
+@keyframes eclat{to{left:130%}}
+.btn,.tk-b,.puce,.svc,.aff-c,.coul-c,.menu-plus a,.kb-c{transition:transform .12s cubic-bezier(.2,.7,.3,1),box-shadow .15s,background .15s,border-color .15s}
+.btn:active,.puce:active,.svc:active,.aff-c:active,.coul-c:active,.menu-plus a:active{transform:scale(.96)}
+.tk-b:hover{box-shadow:0 6px 16px rgba(0,0,0,.16);transform:translateY(-1px)}
+.tk-b:active{transform:translateY(2px) scale(.98);box-shadow:none}
+.nav a,.bottomnav a{transition:background .15s,color .15s}
+.bottomnav a:active svg{transform:scale(.86)}.bottomnav svg{transition:transform .12s}
+.alerte-ligne{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:11px 16px;border-radius:13px;background:var(--rouge-pale);color:var(--rouge);text-decoration:none;font-size:14.5px}
+.alerte-ligne svg{width:19px;height:19px;flex:none}.alerte-ligne span{margin-left:auto;font-weight:700;text-decoration:underline}
+@media print{.onde,.eclat{display:none}}

@@ -10,11 +10,8 @@ const AFFICHAGES = [
   ['compact', 'Compact (bureau)', 'Texte plus petit, plus de lignes à l\'écran : idéal sur PC pour les listes et la caisse.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'compact']],
   ['confort', 'Grand confort', 'Texte et boutons agrandis : lecture facile, idéal sur tablette ou pour une vue fatiguée.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'confort']],
   ['haut', 'Menu en haut', 'Le menu devient une barre en haut : toute la largeur pour travailler (PC, tablette).', ['#111', '#F6F5F2', '#fff', '#F5A623', 'haut']],
-  ['icones', 'Menu à icônes', 'Menu réduit à des icônes : plus de place pour les tableaux (PC, tablette).', ['#111', '#F6F5F2', '#fff', '#F5A623', 'icones']],
-  ['tuiles', 'Tuiles', 'Pas de menu latéral : l\'accueil affiche de grandes tuiles, comme sur un téléphone.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'tuiles']],
   ['contraste', 'Contraste élevé', 'Noir sur blanc, bordures épaisses : lisible en plein soleil.', ['#000', '#fff', '#fff', '#FFB000', 'contraste']],
-  ['verre', 'Verre dépoli', 'Repris de DG SCHOOLS : cartes translucides sur un fond en dégradé. Élégant, très moderne.', ['#111', 'linear-gradient(135deg,#2a2a2a,#F5A623)', 'rgba(255,255,255,.75)', '#F5A623', 'verre']],
-  ['bandeau', 'Bandeau nuit et or', 'Repris de DG SCHOOLS : chaque page s\'ouvre sur un grand bandeau sombre et doré.', ['#111', '#F6F5F2', '#fff', '#F5A623', 'bandeau']]];
+  ['verre', 'Verre dépoli', 'Repris de DG SCHOOLS : cartes translucides sur un fond en dégradé. Élégant, très moderne.', ['#111', 'linear-gradient(135deg,#2a2a2a,#F5A623)', 'rgba(255,255,255,.75)', '#F5A623', 'verre']]];
 /* Thèmes de couleurs, repris de la banque de DG SCHOOLS : [nom, menu, menu 2, accent (boutons), couleur des liens, fond] */
 const COULEURS = [
   ['dg', 'Orange DG (d\'origine)', '#111111', '#1C1C1C', '#F5A623', '#9A5800', '#F6F5F2'],
@@ -472,7 +469,7 @@ PAGES.tableau = function () {
   const h = new Date().getHours();
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + filHtml() + tuilesAccueil() + touchesHtml() +
+    (peut('comptoir') ? btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + filHtml() + tuilesAccueil() + touchesHtml() +
     cartePromotion() + carteDemandes() + encadreAbonnements(true) +
     '<div class="grille g4" style="margin-bottom:16px' + (acc().chiffres ? '' : ';display:none') + '">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
@@ -480,16 +477,14 @@ PAGES.tableau = function () {
     stat('Commandes en cours', cours.length, cours.filter(c => c.statut === 'prête').length + ' prête(s) à livrer', 'commandes', ['#E8F0FC', '#164f96']) +
     (voirArgent ? stat('Reste à encaisser', fcfa(impayes), nbImp + ' commande(s) non soldée(s)', 'alerte', ['#FDECEC', '#a11f1f'])
       : stat('Alertes stock', alertes.length, 'article(s) sous le seuil', 'stock', ['#FDECEC', '#a11f1f'])) +
-    '</div><div class="grille g-tableau">' +
+    '</div>' + (alertes.length ? '<a class="alerte-ligne" href="#/stock">' + I('alerte') + '<b>' + alertes.length + ' article(s) à racheter</b><span>voir le stock</span></a>' : '') + '<div class="grille">' +
     '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/production">Voir l\'atelier</a></div>' +
     (aLivrer.length ? '<div class="tableau-wrap"><table class="tab"><tbody>' + aLivrer.map(c => {
       const d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, retard = d && d < auj;
       return '<tr class="clic" data-act="voir-commande" data-id="' + c.id + '"><td><div class="fort">' + esc(c.clientNom) + '</div><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></td>' +
         '<td>' + badge(c.statut) + '</td><td class="num"><div class="' + (retard ? 'fort' : '') + '" style="' + (retard ? 'color:var(--rouge)' : '') + '">' + (d ? dcourt(d) : '—') + '</div><div class="muet">livraison</div></td></tr>';
     }).join('') + '</tbody></table></div>' : vide('ok', 'Aucun travail en cours', 'Les nouvelles commandes apparaîtront ici.')) + '</div>' +
-    '<div class="carte carte-pad"><h2>Alertes stock</h2>' + (alertes.length ? alertes.slice(0, 6).map(a =>
-      '<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #F0EDE8"><div><div class="fort">' + esc(a.nom) + '</div><div class="muet">Seuil : ' + num(a.seuil) + ' ' + esc(a.unite || '') + '</div></div>' + badge(num(a.quantite) + ' ' + (a.unite || ''), 'b-rouge') + '</div>').join('') + '<p style="margin:12px 0 0"><a href="#/stock">Gérer le stock</a></p>'
-      : '<p class="muet" style="margin:0">Tout le stock est au-dessus des seuils.</p>') + '</div></div>' + reseauxHtml();
+    '</div>' + reseauxHtml();
 };
 const resumeLignes = c => (c.lignes || []).map(l => l.designation).filter(Boolean).join(', ').slice(0, 60) || '—';
 
@@ -983,7 +978,7 @@ POST.parametres = c => {
 };
 const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 PAGES.plus = function () {
-  return entete('Menu', '') + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>' + reseauxHtml();
+  return entete('Menu', '') + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 };
 
 /* ============ LOT 1 · Moteur de prix ============ */
@@ -3560,8 +3555,7 @@ function touchesDe() {
 function touchesHtml() {
   if (!acc().touchesOn || !peut('comptoir')) return '';
   const l = touchesDe(); if (!l.length) return '';
-  return '<section class="tk-zone"><h2 class="tk-h">Touches rapides du comptoir</h2><div class="tk">' + l.map((p, i) => '<button class="tk-b t' + (i % 4) + '" data-act="touche" data-id="' + p.id + '"><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : 'prix calculé') + '</span></button>').join('') +
-    '<button class="tk-b t2" data-act="aller" data-r="comptoir"><b>Autre service</b><span>ouvrir le comptoir</span></button></div></section>';
+  return '<section class="tk-zone"><h2 class="tk-h">Touches rapides du comptoir</h2><div class="tk">' + l.map((p, i) => '<button class="tk-b t' + (i % 4) + '" data-act="touche" data-id="' + p.id + '"><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : 'prix calculé') + '</span></button>').join('') + '</div></section>';
 }
 const lienWa = n => { let x = String(n || '').replace(/\D/g, ''); if (x.length === 10 && x[0] === '0') x = '225' + x; return x ? 'https://wa.me/' + x : ''; };
 const lienSur = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
@@ -3608,6 +3602,18 @@ POST.messages = c => {
     sauverAccueil({ fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
 };
 
+/* ============ Effet au clic : onde et éclat ============ */
+const SEL_ONDE = '.btn, .tk-b, .puce, .svc, .nav a, .bottomnav a, .bottomnav button, .menu-plus a, .aff-c, .coul-c, .etape, .kb-c, .btn-icone, .fil-ed, .res a';
+/* Sur l'événement « click » (jamais avant) : ajouter un élément pendant l'appui peut faire perdre le clic sur téléphone */
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest(SEL_ONDE); if (!el || el.disabled || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  if (!document.body.contains(el)) return;
+  const r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2, o = document.createElement('span');
+  if (getComputedStyle(el).position === 'static') el.classList.add('onde-rel'); el.classList.add('onde-clip');
+  o.className = 'onde'; o.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + ((e.clientX ? e.clientX - r.left : r.width / 2) - d / 2) + 'px;top:' + ((e.clientY ? e.clientY - r.top : r.height / 2) - d / 2) + 'px';
+  el.appendChild(o); setTimeout(() => o.remove(), 650);
+  if (el.matches('.tk-b, .btn-orange, .btn-noir, .nav a, .aff-c, .coul-c')) { const c = document.createElement('span'); c.className = 'eclat'; el.appendChild(c); setTimeout(() => c.remove(), 700); }
+}, true);
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
