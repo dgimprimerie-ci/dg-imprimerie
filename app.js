@@ -628,7 +628,7 @@ const modeleAcc = () => { const m = S.f.accVar || acc().modele; return MODELES_A
 /* Date du calendrier grégorien et date du calendrier hégirien (calcul d'Oumm al-Qura : un jour d'écart est possible avec l'observation de la lune) */
 function datesHtml() {
   const d = new Date(), g = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); let h = '';
-  try { h = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d).replace(/\s*(AH|ap\. H\.|de l[’']Hégire)\s*$/i, '') + ' H'; } catch (e) { h = ''; }
+  { const D = datesDuJour(); h = D.hy ? D.hj + ' ' + D.hm + ' ' + D.hy + ' H' : ''; }
   return '<div class="acc-dates"><span>' + I('cal') + esc(g.charAt(0).toUpperCase() + g.slice(1)) + '</span>' + (h && /\d{4}/.test(h) ? '<span>' + I('lune') + esc(h) + '</span>' : '') + '</div>';
 }
 /* Le fil DG en bande déroulante, sur une ligne, juste sous les images */
@@ -4429,8 +4429,11 @@ function salutLigne() {
 const nomComplet = () => { const c = S.user ? civDe(S.user.uid) : ''; return (c ? c + ' ' : '') + salutNom(); };
 /* Les deux calendriers : grégorien en français, hégirien (Oumm al-Qura) en français et en arabe */
 function datesDuJour() {
+  const MOIS_HIJ = ['Mouharram', 'Safar', 'Rabi‘ al-awwal', 'Rabi‘ ath-thani', 'Joumada al-oula', 'Joumada ath-thania', 'Rajab', 'Cha‘bane', 'Ramadan', 'Chawwal', 'Dhou al-qi‘da', 'Dhou al-hijja'];
   const d = new Date(), o = { jour: d.toLocaleDateString('fr-FR', { weekday: 'long' }), jc: d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''), j: d.getDate(), mois: d.toLocaleDateString('fr-FR', { month: 'long' }), mc: d.toLocaleDateString('fr-FR', { month: 'short' }), an: d.getFullYear(), hj: '', hm: '', hy: '', ar: '' };
-  try { new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(d).forEach(p => { if (p.type === 'day') o.hj = p.value; if (p.type === 'month') o.hm = p.value; if (p.type === 'year') o.hy = p.value; }); } catch (e) { /* calendrier indisponible */ }
+  /* Noms des mois hégiriens fixés ici : certains téléphones Android affichent à tort les mois grégoriens (« Juillet » pour Rajab) */
+  try { new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d).forEach(p => { if (p.type === 'day') o.hj = p.value; if (p.type === 'month') o.hm = MOIS_HIJ[parseInt(p.value, 10) - 1] || ''; if (p.type === 'year') o.hy = p.value.replace(/\D/g, ''); }); } catch (e) { /* calendrier indisponible */ }
+  if (!o.hm) o.hy = '';
   try { o.ar = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(d); } catch (e) { o.ar = ''; }
   if (!/^\d{4}$/.test(o.hy)) { o.hj = o.hm = o.hy = o.ar = ''; }
   return o;
