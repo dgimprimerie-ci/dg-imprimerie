@@ -684,6 +684,7 @@ function page() {
   c.innerHTML = (lecture ? '<div class="bandeau-lecture">' + I('loupe') + 'Consultation seule : ce module vous est ouvert en lecture.</div>' : '') + PAGES[S.route]();
   majCloche(); majPanneau();
   if (POST[S.route]) POST[S.route](c);
+  majInstall(c);
 }
 function majPanneau() {
   const z = $('#pc-pan'); if (!z) return; if (pcAct() !== 'cockpit' || !S.profil || estAssocie()) { z.innerHTML = ''; return; }
@@ -1568,9 +1569,10 @@ function formEmploye(x) {
       (nouveau ? champ('Identifiant de connexion (ou e-mail)', input('email', '', 'type="text" required autocapitalize="none" spellcheck="false" placeholder="ex. : moussa.traore"')) + '<p class="muet" style="margin:-6px 0 10px;font-size:12.5px">Sans e-mail : lettres, chiffres, point ou tiret, 3 caractères minimum. La personne se connecte avec cet identifiant et le mot de passe que vous lui remettez.</p>' + champ('Mot de passe provisoire (8 caractères minimum)', input('mdp', '', 'type="text" required minlength="8" autocomplete="off"')) : '<div class="info" style="background:var(--pale2);color:var(--texte)">Identifiant : <b>' + esc(x.email) + '</b></div>') +
       '<div class="ligne-champs">' + champ('Rôle', select('role', rolesOk.map(k => ({ v: k, l: ROLES[k] })), x.role)) + champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Désactivé (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</div></form>' +
       (nouveau ? '<p class="muet" style="margin:0">Donnez l\'e-mail et le mot de passe provisoire à l\'employé. Il pourra le changer avec « Mot de passe oublié ».</p>' : ''),
-    pied: (!nouveau && x.id !== S.user.uid ? '<button class="btn btn-clair" id="b-emp-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-emp">' + I('ok') + (nouveau ? 'Créer le compte' : 'Enregistrer') + '</button>',
+    pied: (!nouveau && x.id !== S.user.uid ? '<button class="btn btn-clair" id="b-emp-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + (!nouveau ? '<button class="btn btn-clair" id="b-emp-lien">' + I('installer') + 'Lien d\'installation</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-emp">' + I('ok') + (nouveau ? 'Créer le compte' : 'Enregistrer') + '</button>',
     ouvert: (el, fermer) => {
-      const rv = $('#b-emp-rev', el);
+      const rv = $('#b-emp-rev', el), bl = $('#b-emp-lien', el);
+      if (bl) bl.onclick = () => { fermer(); lienInstall(x, false); };
       if (rv) rv.onclick = async () => { if (await confirmer('Déconnecter ' + x.nom + ' de tous ses appareils ?', 'Déconnecter')) { await ecrire(db.collection('users').doc(x.id).update({ revoque: tSec(), updatedAt: now() }), 'Appareils de ' + x.nom + ' déconnectés'); journaliser('droits', x.nom + ' : appareils déconnectés'); } };
       $('#b-emp', el).onclick = async () => {
         const f = $('#f-emp', el), b = $('#b-emp', el);
@@ -1591,7 +1593,7 @@ function formEmploye(x) {
           const cred = await sec.auth().createUserWithEmailAndPassword(email, mdp);
           await sec.auth().signOut();
           await db.collection('users').doc(cred.user.uid).set(Object.assign(d, { email, createdAt: now() }));
-          fermer(); toast('Compte de ' + d.nom + ' créé · identifiant : ' + identDe(email)); journaliser('droits', 'Nouveau compte ' + d.nom + ' : ' + ROLES[d.role]);
+          fermer(); toast('Compte de ' + d.nom + ' créé · identifiant : ' + identDe(email)); lienInstall({ nom: d.nom, email }, true); journaliser('droits', 'Nouveau compte ' + d.nom + ' : ' + ROLES[d.role]);
         } catch (err) {
           b.disabled = false;
           toast((err.code || '').indexOf('email-already') >= 0 ? 'Cet identifiant (ou cet e-mail) a déjà un compte : choisissez-en un autre.' : 'Erreur : ' + (err.message || err.code), true);
@@ -1599,6 +1601,48 @@ function formEmploye(x) {
       };
     }
   });
+}
+
+/* ----- v48 : lien d'installation à remettre à l'employé (le mot de passe n'y figure jamais) ----- */
+const lienAppli = () => location.origin + location.pathname;
+function messageInstall(x) {
+  const prenom = String(x.nom || '').trim().split(/\s+/)[0] || '';
+  return 'Bonjour' + (prenom ? ' ' + prenom : '') + ',\nvoici l\'application de ' + ent().nom + '.\n\n1. Ouvrez ce lien : ' + lienAppli() + '\n2. Identifiant : ' + identDe(x.email) + '\n3. Mot de passe : remis par la direction.\n\nAprès la connexion, touchez « Installer » pour avoir l\'icône de l\'application sur votre téléphone.';
+}
+function lienInstall(x, cree) {
+  const msg = messageInstall(x);
+  modal({
+    titre: cree ? 'Compte créé' : 'Lien d\'installation',
+    corps: '<div class="li-kv"><span>Nom</span><b>' + esc(x.nom) + '</b></div><div class="li-kv"><span>Identifiant</span><b class="no-tr">' + esc(identDe(x.email)) + '</b></div>' +
+      (cree ? '<div class="li-kv"><span>Mot de passe</span><b>celui que vous venez de saisir</b></div>' : '') +
+      champ('Numéro WhatsApp de l\'employé (facultatif)', input('liTel', '', 'type="tel" inputmode="tel" placeholder="07 00 00 00 00"')) +
+      '<p class="muet" style="margin:-6px 0 10px;font-size:12.5px">Sans numéro, WhatsApp vous laissera choisir le contact.</p>' +
+      '<pre class="li-msg no-tr">' + esc(msg) + '</pre>' +
+      '<p class="li-note">' + I('bouclier') + 'Le mot de passe n\'est pas écrit dans le message : remettez-le de vive voix.</p>',
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button><button class="btn btn-clair" id="b-li-copier">Copier le message</button><button class="btn btn-vert" id="b-li-wa">' + I('message') + 'Envoyer par WhatsApp</button>',
+    ouvert: el => {
+      $('#b-li-copier', el).onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Message copié : collez-le dans WhatsApp ou un SMS'); } catch (e) { toast('Copie impossible : sélectionnez le texte à la main.', true); } };
+      $('#b-li-wa', el).onclick = () => { const t = telWa($('[name=liTel]', el).value); window.open('https://wa.me/' + t + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); };
+    }
+  });
+}
+
+/* ----- v48 : bandeau d'invitation à installer, sur l'accueil ----- */
+const estInstallee = () => !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const estIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function instVisible() {
+  if (!S.profil || estInstallee()) return false;
+  let t = 0; try { t = +localStorage.getItem('dg-inst') || 0; } catch (e) {}
+  if (Date.now() - t < 7 * 864e5) return false;
+  return !!S.installPrompt || estIOS();
+}
+function majInstall(c) {
+  if (S.route !== 'tableau' || !instVisible() || $('.inst', c)) return;
+  const d = document.createElement('section'); d.className = 'inst';
+  d.innerHTML = '<img src="icon-192.png" alt="" width="56" height="56"><div class="inst-t"><b>Installez l\'application</b><span>' +
+    (S.installPrompt ? 'Elle s\'ouvrira comme une vraie application, avec son icône sur l\'écran d\'accueil.' : 'Sur iPhone : dans Safari, touchez le bouton Partager, puis « Sur l\'écran d\'accueil ».') + '</span></div><div class="inst-b">' +
+    (S.installPrompt ? '<button class="btn btn-orange" data-act="installer">Installer</button>' : '') + '<button class="btn btn-clair" data-act="inst-tard">' + (S.installPrompt ? 'Plus tard' : 'Compris') + '</button></div>';
+  c.insertBefore(d, c.firstChild);
 }
 
 /* ----- Paramètres ----- */
@@ -5811,6 +5855,7 @@ const ACT = {
         catch (e) { b.disabled = false; toast(/wrong-password|invalid-credential/.test(e.code || '') ? 'Mot de passe actuel incorrect.' : 'Changement impossible : ' + (e.message || e.code), true); } }; } });
     try { await auth.sendPasswordResetEmail(S.user.email); toast('E-mail envoyé à ' + S.user.email + ' pour changer le mot de passe.'); } catch (e) { toast('Impossible d\'envoyer l\'e-mail.', true); } },
   installer: async () => { if (!S.installPrompt) return; S.installPrompt.prompt(); await S.installPrompt.userChoice; S.installPrompt = null; page(); },
+  'inst-tard': () => { try { localStorage.setItem('dg-inst', String(Date.now())); } catch (e) {} const b = $('.inst'); if (b) b.remove(); },
   sauvegarde: () => { const d = { exporteLe: new Date().toISOString(), entreprise: S.params }; COLL.forEach(c => { d[c] = S.data[c]; }); telecharger('sauvegarde-dg-imprimerie-' + isoJour(new Date()) + '.json', JSON.stringify(d, null, 1), 'application/json'); toast('Sauvegarde téléchargée'); }
 };
 document.addEventListener('click', e => {
@@ -5820,6 +5865,7 @@ document.addEventListener('click', e => {
 });
 
 /* ============ Application installable ============ */
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installPrompt = e; if (S.route === 'parametres') page(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installPrompt = e; if (S.route === 'parametres' || S.route === 'tableau') page(); });
+window.addEventListener('appinstalled', () => { S.installPrompt = null; const b = $('.inst'); if (b) b.remove(); });
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();

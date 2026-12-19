@@ -2041,3 +2041,15 @@ html[dir=rtl] #rap-zone{right:auto;left:16px}
 .cpa-w>div{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bord);margin-top:6px;flex-wrap:wrap}
 .cpa-w span{flex:1;min-width:180px}.cpa-w small{display:block;color:var(--gris);font-size:12.5px}
 @media (max-width:640px){.cpa-k{grid-template-columns:1fr}.cpa-s b{font-size:25px}}
+
+/* ===== v48 : invitation à installer et lien d'installation ===== */
+.inst{display:flex;align-items:center;gap:14px;background:#111;color:#fff;border-radius:16px;padding:14px 16px;margin:0 0 16px;box-shadow:0 8px 22px rgba(0,0,0,.18)}
+.inst img{width:56px;height:56px;border-radius:14px;flex:none}
+.inst-t{flex:1;min-width:0}.inst-t b{display:block;font-size:15.5px;margin-bottom:2px}.inst-t span{display:block;color:#d5cfc3;font-size:13px;line-height:1.4}
+.inst-b{display:flex;gap:8px;flex:none}
+@media (max-width:640px){.inst{flex-wrap:wrap}.inst-b{width:100%}.inst-b .btn{flex:1;justify-content:center}}
+.li-kv{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--bord,#e8e4dc);font-size:14px}.li-kv span{color:var(--gris,#6f6a62)}.li-kv:last-of-type{margin-bottom:12px}
+.li-msg{white-space:pre-wrap;word-break:break-word;background:#E9F7DF;color:#14301a;border-radius:12px;padding:12px;font:13px/1.5 inherit;font-family:inherit;margin:0 0 10px;max-height:210px;overflow:auto}
+.li-note{display:flex;gap:8px;align-items:flex-start;background:#FFF6E0;color:#6b4d00;border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.4;margin:0}.li-note svg{width:16px;height:16px;flex:none;margin-top:1px}
+
+@media (max-width:640px){.inst{margin-bottom:24px}}
