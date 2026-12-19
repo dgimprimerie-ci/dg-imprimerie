@@ -77,6 +77,9 @@ const now = () => FV.serverTimestamp();
 
 /* ============ Icônes ============ */
 const P = {
+  replier: '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
+  mega: '<path d="M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1z"/><path d="M18.5 8.5a5 5 0 0 1 0 7"/>',
+  crayon: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   accueil: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',
   commandes: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h7"/>',
   clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/>',
@@ -179,6 +182,7 @@ const NAV = [
   { id: 'chantier', lib: 'Projet d\'école', ic: 'chantier', g: 'Direction', roles: ['pdg'] },
   { id: 'finances', lib: 'Finances du groupe', ic: 'banque', g: 'Direction', roles: ['admin'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
+  { id: 'messages', lib: 'Messages et accueil', ic: 'mega', g: 'Réglages', roles: ['admin'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
   { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] }
 ];
@@ -382,6 +386,7 @@ function ecouter() {
     }, err => console.warn(c, err)));
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (estAdmin()) suivre(db.collection('demandes').orderBy('createdAt', 'desc').limit(200), 'demandes');
@@ -409,14 +414,18 @@ const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); re
 document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
 
 /* ============ Coque & navigation ============ */
+const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', equipe: '#FFC078', parametres: '#CED4DA' };
+const menuReduit = () => { try { return localStorage.getItem('dg-menu') === 'reduit'; } catch (e) { return false; } };
+function appliquerMenu(reduit) { document.documentElement.dataset.menu = reduit ? 'reduit' : 'grand'; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
+appliquerMenu(menuReduit());
 function coque() {
   const items = NAV.filter(n => peut(n.id));
   const p = S.profil, groupes = [];
   items.forEach(n => { let g = groupes.find(x => x.g === n.g); if (!g) groupes.push(g = { g: n.g, l: [] }); g.l.push(n); });
   const bas = (peut('comptoir') ? ['tableau', 'comptoir', 'production', 'caisse'] : ['tableau', 'production', 'stock', 'commandes']).filter(peut).slice(0, 4);
   const court = { tableau: 'Accueil', comptoir: 'Comptoir', production: 'Atelier', caisse: 'Caisse', stock: 'Stock', commandes: 'Commandes' };
-  $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo"><span class="logo-n">' + logoSVG(true) + '</span><span class="logo-c">' + logoSVG(false) + '</span></div><nav class="nav" aria-label="Menu principal">' +
-    groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('')).join('') +
+  $('#app').innerHTML = '<div class="shell"><aside class="sidebar"><div class="logo"><span class="logo-n">' + logoSVG(true) + '</span><span class="logo-c">' + logoSVG(false) + '</span><button class="btn-icone sb-bascule" data-act="menu-bascule" aria-label="Réduire ou agrandir le menu" title="Réduire ou agrandir le menu">' + I('replier') + '</button></div><nav class="nav" aria-label="Menu principal">' +
+    groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '" title="' + esc(n.lib) + '"><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + n.lib + '</span></a>').join('')).join('') +
     '</nav><div class="moi"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div>' +
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
     '<div class="main"><header class="topbar">' + marqueSVG() + '<span style="display:flex;gap:4px"><a class="btn-icone tb-accueil" href="#/tableau" aria-label="Accueil" title="Accueil">' + I('accueil') + '</a><button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter">' + I('sortie') + '</button></span></header>' +
@@ -463,9 +472,9 @@ PAGES.tableau = function () {
   const h = new Date().getHours();
   const voirArgent = role() !== 'operateur';
   return entete((h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir') + ', ' + S.profil.nom.split(' ')[0], new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + tuilesAccueil() +
+    (peut('comptoir') ? btn('Atelier', 'aller', 'btn-clair', 'atelier', ' data-r="production"') + btn('Nouvelle prise en charge', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : btn('Atelier', 'aller', 'btn-orange', 'atelier', ' data-r="production"'))) + filHtml() + tuilesAccueil() + touchesHtml() +
     cartePromotion() + carteDemandes() + encadreAbonnements(true) +
-    '<div class="grille g4" style="margin-bottom:16px">' +
+    '<div class="grille g4" style="margin-bottom:16px' + (acc().chiffres ? '' : ';display:none') + '">' +
     (voirArgent ? stat('Encaissé aujourd\'hui', fcfa(jour), pay.filter(p => toDate(p.date) >= auj).length + ' paiement(s)', 'argent', ['#E5F5EC', '#176b3b']) +
       stat('Encaissé ce mois', fcfa(moisT), MOIS[new Date().getMonth()] + ' ' + new Date().getFullYear(), 'caisse', ['#FFF4E0', '#8a4f00']) : '') +
     stat('Commandes en cours', cours.length, cours.filter(c => c.statut === 'prête').length + ' prête(s) à livrer', 'commandes', ['#E8F0FC', '#164f96']) +
@@ -480,7 +489,7 @@ PAGES.tableau = function () {
     }).join('') + '</tbody></table></div>' : vide('ok', 'Aucun travail en cours', 'Les nouvelles commandes apparaîtront ici.')) + '</div>' +
     '<div class="carte carte-pad"><h2>Alertes stock</h2>' + (alertes.length ? alertes.slice(0, 6).map(a =>
       '<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #F0EDE8"><div><div class="fort">' + esc(a.nom) + '</div><div class="muet">Seuil : ' + num(a.seuil) + ' ' + esc(a.unite || '') + '</div></div>' + badge(num(a.quantite) + ' ' + (a.unite || ''), 'b-rouge') + '</div>').join('') + '<p style="margin:12px 0 0"><a href="#/stock">Gérer le stock</a></p>'
-      : '<p class="muet" style="margin:0">Tout le stock est au-dessus des seuils.</p>') + '</div></div>';
+      : '<p class="muet" style="margin:0">Tout le stock est au-dessus des seuils.</p>') + '</div></div>' + reseauxHtml();
 };
 const resumeLignes = c => (c.lignes || []).map(l => l.designation).filter(Boolean).join(', ').slice(0, 60) || '—';
 
@@ -972,9 +981,9 @@ POST.parametres = c => {
   const f = $('#f-ent', c); if (!f || !estAdmin()) return;
   f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
 };
-const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
+const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 PAGES.plus = function () {
-  return entete('Menu', '') + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
+  return entete('Menu', '') + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>' + reseauxHtml();
 };
 
 /* ============ LOT 1 · Moteur de prix ============ */
@@ -1213,6 +1222,7 @@ function cptRendrePanier() {
   const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; };
   $$('[data-mt]', el).forEach(x => x.oninput = () => { const l = k.lignes[+x.dataset.mt]; l.montant = num(x.value); l.pu = Math.round(l.montant / Math.max(1, num(l.qte)) * 100) / 100; l.prixManuel = true; bind('#cpt-remise', 'remise', true); $('#cpt-remise', el).dispatchEvent(new Event('input')); });
 }
+POST.tableau = () => { setTimeout(alerteMessages, 400); };
 POST.comptoir = c => {
   cptRendreClient(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
   const nom = $('#cpt-nom', c), tel = $('#cpt-tel', c), q = $('#cpt-q', c);
@@ -3403,6 +3413,11 @@ const AIDE = [
   [['Remises spéciales du directeur général'], 'Remises spéciales', '<p>Les réductions que vous autorisez d\'avance. Donnez un nom clair et un pourcentage.</p><p class="ex">Exemple : « Ancien client » −10 %, « École partenaire » −15 %.</p><p>Au comptoir, le caissier n\'a qu\'à choisir dans la liste.</p>'],
   [['Zones de livraison'], 'Zones de livraison', '<p>Les zones où vous livrez et le prix de chacune. Gardez « Retrait sur place » à 0 F.</p><p class="ex">Exemple : Abobo 500 F, communes voisines 1 000 F, autres communes 2 000 F.</p>'],
   [['Affichage'], 'Styles d\'affichage', '<p>Dix façons d\'afficher l\'application. Touchez un style : il s\'applique tout de suite, sans rien perdre.</p><ul><li><b>Compact</b> : plus d\'informations à l\'écran, idéal sur PC.</li><li><b>Grand confort</b> : tout est plus grand, idéal sur tablette.</li><li><b>Menu en haut</b>, <b>Menu à icônes</b>, <b>Tuiles</b> : d\'autres façons de naviguer.</li><li><b>Nuit</b> et <b>Contraste élevé</b> : pour le soir ou le plein soleil.</li><li><b>Verre dépoli</b> et <b>Bandeau nuit et or</b> : repris de DG SCHOOLS.</li></ul><p>Choisissez ensuite les <b>couleurs</b> : douze thèmes repris de DG SCHOOLS, combinables avec chaque style.</p><p>Le choix est enregistré <b>sur cet appareil seulement</b>.</p>'],
+  [['Nouveau message au personnel'], 'Messages au personnel', '<p>Écrivez un message court : il défile dans le bandeau de l\'accueil de chaque employé concerné, jusqu\'à la date choisie.</p><p>Cochez « important » pour qu\'il s\'affiche aussi en fenêtre à l\'ouverture de l\'application.</p><p class="ex">Exemple : « Réunion d\'équipe lundi à 8 h ».</p>'],
+  [['Pour qui'], 'Pour qui ?', '<p><b>Tout le personnel</b> : tout le monde le voit.</p><p><b>L\'atelier</b> : seulement les opérateurs. <b>La caisse et l\'accueil</b> : seulement les caissiers.</p><p>Le PDG et le gérant voient tous les messages.</p>'],
+  [['Messages d\'accueil'], 'Messages d\'accueil', '<p>Les phrases qui défilent en permanence dans le bandeau : vos valeurs, vos promesses. Une phrase par ligne, courte de préférence.</p>'],
+  [['Offres du moment'], 'Offres du moment', '<p>Vos promotions en cours. Elles défilent entre les messages d\'accueil, avec l\'étiquette « Offre ».</p>'],
+  [['Choisir les touches rapides', 'Touches rapides du comptoir'], 'Touches rapides', '<p>De grosses touches, comme sur une caisse : un appui ouvre le comptoir avec le service déjà choisi. Il ne reste qu\'à indiquer la quantité.</p><p>Sans choix de votre part, ce sont vos services les plus vendus.</p>'],
   /* ---------- Indicateurs ---------- */
   [['Reste à encaisser'], 'Reste à encaisser', '<p>Le total que les clients doivent encore payer sur leurs commandes.</p>'],
   [['Commandes en cours'], 'Commandes en cours', '<p>Les commandes reçues qui ne sont pas encore livrées.</p>'],
@@ -3451,6 +3466,7 @@ const AIDE_PAGES = {
   finances: ['Finances du groupe', '<p>La santé financière de tout le groupe : résultat par pôle, argent disponible dans chaque compte, ce qu\'on vous doit et ce que vous devez, budget, et fichier Excel pour le comptable.</p>'],
   rapports: ['Rapports', '<p>Les chiffres sur une période : ventes, travaux les plus vendus, meilleurs clients, dépenses par catégorie. Exportables vers Excel.</p>'],
   equipe: ['L\'équipe', '<p>Les comptes de vos employés. Chacun a son propre identifiant et un rôle qui limite ce qu\'il peut voir et faire.</p>'],
+  messages: ['Messages et accueil', '<p>Ici, vous écrivez les messages qui défilent dans le bandeau de l\'accueil, vous réglez ce qui s\'affiche sur l\'accueil (bandeau, touches rapides, chiffres) et vous indiquez vos liens Facebook, TikTok et WhatsApp.</p>'],
   parametres: ['Paramètres', '<p>Les informations de l\'imprimerie imprimées sur vos documents, votre compte, l\'installation de l\'application et la sauvegarde.</p>']
 };
 
@@ -3510,6 +3526,87 @@ document.addEventListener('click', e => {
 }, true);
 let aideRaf = 0;
 new MutationObserver(() => { if (!aideRaf) aideRaf = requestAnimationFrame(() => { aideRaf = 0; poserAides(); }); }).observe(document.body, { childList: true, subtree: true });
+
+/* ============ Accueil vivant : fil DG (bandeau défilant), messages au personnel, touches rapides, réseaux ============ */
+const SLOGANS_DEF = ['Bienvenue chez DG Imprimerie', 'Votre satisfaction, notre première exigence', 'La qualité d\'abord : chaque travail est vérifié avant la livraison', 'Des prix jamais vus à Abidjan', 'Délai tenu, parole tenue', 'L\'imprimerie comme vous ne l\'avez jamais vue'];
+const CIBLES_MSG = { tous: 'Tout le personnel', atelier: 'L\'atelier', caisse: 'La caisse et l\'accueil' };
+const acc = () => Object.assign({ fil: true, touchesOn: true, chiffres: true, vitesse: 'normale', slogans: SLOGANS_DEF, offres: [], messages: [], touches: [], reseaux: {} }, S.accueil || {});
+const jourISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function messagesPourMoi() {
+  const r = role(), auj = jourISO();
+  return (acc().messages || []).filter(m => m && m.t && (!m.fin || m.fin >= auj) && (m.cible === 'tous' || !m.cible || estAdmin() || (m.cible === 'atelier' && r === 'operateur') || (m.cible === 'caisse' && r === 'caissier')));
+}
+function filHtml() {
+  const A = acc(); if (!A.fil) return estAdmin() ? '' : '';
+  const L = [];
+  messagesPourMoi().forEach(m => L.push('<p class="f-eq"><span>Équipe</span>' + esc(m.t) + '</p>'));
+  (A.slogans || []).filter(Boolean).forEach((t, i) => { L.push('<p class="f-s' + (i % 2 ? ' b' : '') + '">' + esc(t) + '</p>'); const o = (A.offres || []).filter(Boolean)[i]; if (o) L.push('<p class="f-of"><span>Offre</span>' + esc(o) + '</p>'); });
+  (A.offres || []).filter(Boolean).slice((A.slogans || []).length).forEach(o => L.push('<p class="f-of"><span>Offre</span>' + esc(o) + '</p>'));
+  if (!L.length) return '';
+  let piste = L.slice(); while (piste.length < 8) piste = piste.concat(L);
+  const sec = piste.length * ({ lente: 4.6, normale: 3.2, rapide: 2 }[A.vitesse] || 3.2);
+  return '<section class="fil" aria-label="Le fil DG"><div class="fil-t"><span>Le fil DG</span>' + (estAdmin() ? '<a href="#/messages" class="fil-ed">' + I('crayon') + 'Écrire un message</a>' : '') + '</div>' +
+    '<div class="fil-p" style="animation-duration:' + Math.round(sec) + 's">' + piste.join('') + '<span aria-hidden="true" style="display:contents">' + piste.join('') + '</span></div><div class="fil-f"></div></section>';
+}
+function touchesDe() {
+  const A = acc(), P0 = S.data.produits.filter(p => p.actif !== false);
+  let l = (A.touches || []).map(id => P0.find(p => p.id === id)).filter(Boolean);
+  if (!l.length) {
+    const n = {}; S.data.commandes.forEach(c => (c.lignes || []).forEach(x => { if (x.produitId) n[x.produitId] = (n[x.produitId] || 0) + 1; }));
+    l = P0.filter(p => num(p.prix) > 0).sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0) || num(a.prix) - num(b.prix)).slice(0, 12);
+  }
+  return l.slice(0, 12);
+}
+function touchesHtml() {
+  if (!acc().touchesOn || !peut('comptoir')) return '';
+  const l = touchesDe(); if (!l.length) return '';
+  return '<section class="tk-zone"><h2 class="tk-h">Touches rapides du comptoir</h2><div class="tk">' + l.map((p, i) => '<button class="tk-b t' + (i % 4) + '" data-act="touche" data-id="' + p.id + '"><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : 'prix calculé') + '</span></button>').join('') +
+    '<button class="tk-b t2" data-act="aller" data-r="comptoir"><b>Autre service</b><span>ouvrir le comptoir</span></button></div></section>';
+}
+const lienWa = n => { let x = String(n || '').replace(/\D/g, ''); if (x.length === 10 && x[0] === '0') x = '225' + x; return x ? 'https://wa.me/' + x : ''; };
+const lienSur = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+function reseauxHtml() {
+  const R = acc().reseaux || {}, L = [['Facebook', lienSur(R.facebook), 'r-fb'], ['TikTok', lienSur(R.tiktok), 'r-tt'], ['WhatsApp', lienWa(R.whatsapp), 'r-wa']].filter(x => x[1]);
+  if (!L.length) return estAdmin() ? '<p class="res-vide"><a href="#/messages">Ajoutez vos liens Facebook, TikTok et WhatsApp</a> : ils apparaîtront ici.</p>' : '';
+  return '<section class="res"><span>Suivez DG Imprimerie</span>' + L.map(([n, u, c]) => '<a class="' + c + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + n + '</a>').join('') + '</section>';
+}
+function alerteMessages() {
+  let vus = []; try { vus = JSON.parse(localStorage.getItem('dg-msg-vus') || '[]'); } catch (e) { /* rien */ }
+  const m = messagesPourMoi().find(x => x.important && vus.indexOf(x.id) < 0 && x.parUid !== (S.user || {}).uid); if (!m || $('.modal')) return;
+  try { localStorage.setItem('dg-msg-vus', JSON.stringify(vus.concat([m.id]).slice(-60))); } catch (e) { /* rien */ }
+  modal({ titre: 'Message de la direction', corps: '<p style="font-size:18px;line-height:1.5;font-weight:600;margin:0 0 10px">' + esc(m.t) + '</p><p class="muet" style="margin:0">' + esc(m.par || '') + ' · pour ' + esc((CIBLES_MSG[m.cible] || CIBLES_MSG.tous).toLowerCase()) + '</p>', pied: '<button class="btn btn-orange" data-ferme>J\'ai lu</button>' });
+}
+const sauverAccueil = (d, msg) => { S.accueil = Object.assign({}, S.accueil, d); return ecrire(db.collection('parametres').doc('accueil').set(d, { merge: true }), msg); };
+PAGES.messages = function () {
+  const A = acc(), auj = jourISO(), dans7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10), R = A.reseaux || {};
+  const M = (A.messages || []).slice().sort((a, b) => String(b.le || '').localeCompare(String(a.le || '')));
+  const P0 = S.data.produits.filter(p => p.actif !== false).sort((a, b) => a.nom.localeCompare(b.nom)), T = A.touches || [];
+  return entete('Messages et accueil', 'Le bandeau défilant, les messages au personnel, les touches rapides et vos réseaux') +
+    '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Nouveau message au personnel</h2><form id="f-msg">' +
+    champ('Votre message', '<textarea name="t" maxlength="240" placeholder="Ex. : Réunion d\'équipe lundi à 8 h" required></textarea>') +
+    '<div class="ligne-champs">' + champ('Pour qui ?', select('cible', Object.keys(CIBLES_MSG).map(k => ({ v: k, l: CIBLES_MSG[k] })), 'tous')) + champ('Défile jusqu\'au', input('fin', dans7, 'type="date" min="' + auj + '"')) + '</div>' +
+    '<label class="check"><input type="checkbox" name="important"> Message important : l\'afficher aussi en fenêtre à l\'ouverture</label>' +
+    '<div class="actions" style="margin-top:12px"><button type="submit" class="btn btn-orange">' + I('ok') + 'Publier dans le bandeau</button></div></form></div>' +
+    '<div class="carte carte-pad"><h2>Messages publiés</h2>' + (M.length ? M.map(m => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + esc(m.t) + '</div><div class="muet">' + esc(CIBLES_MSG[m.cible] || CIBLES_MSG.tous) + ' · ' + (m.fin && m.fin < auj ? 'terminé le ' : 'jusqu\'au ') + esc((m.fin || '').split('-').reverse().join('/')) + (m.important ? ' · important' : '') + '</div></div><div style="display:flex;gap:6px;align-items:center">' + (m.fin && m.fin < auj ? badge('Terminé', 'b-gris') : badge('En cours', 'b-vert')) + '<button class="btn-icone" data-act="msg-suppr" data-id="' + esc(m.id) + '" aria-label="Retirer ce message">' + I('x') + '</button></div></div>').join('') : '<p class="muet" style="margin:0">Aucun message pour l\'instant. Le bandeau affiche vos messages d\'accueil.</p>') + '</div></div>' +
+    '<div class="carte carte-pad"><h2>Réglages de l\'accueil</h2><form id="f-acc">' +
+    '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> Les chiffres du jour</label>' +
+    champ('Vitesse du bandeau', select('vitesse', [{ v: 'lente', l: 'Lente' }, { v: 'normale', l: 'Normale' }, { v: 'rapide', l: 'Rapide' }], A.vitesse)) +
+    champ('Messages d\'accueil (un par ligne)', '<textarea name="slogans" style="min-height:150px">' + esc((A.slogans || []).join('\n')) + '</textarea>') +
+    champ('Offres du moment (une par ligne)', '<textarea name="offres" placeholder="Ex. : Cartes de visite : 100 offertes pour 500 commandées">' + esc((A.offres || []).join('\n')) + '</textarea>') +
+    '<p class="lbl">Vos réseaux (affichés en bas de l\'accueil)</p>' + champ('Page Facebook (adresse complète)', input('facebook', R.facebook, 'placeholder="https://www.facebook.com/…" inputmode="url"')) + champ('Compte TikTok (adresse complète)', input('tiktok', R.tiktok, 'placeholder="https://www.tiktok.com/@…" inputmode="url"')) + champ('Numéro WhatsApp de l\'imprimerie', input('whatsapp', R.whatsapp, 'placeholder="07 00 00 00 00" inputmode="tel"')) +
+    '<details class="recette"><summary>Choisir les touches rapides (12 au maximum)</summary><p class="muet" style="margin:6px 0">Sans choix, l\'application affiche vos services les plus vendus.</p><div class="tk-choix">' + P0.map(p => '<label class="check"><input type="checkbox" data-tk value="' + p.id + '"' + (T.indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.nom) + '</label>').join('') + '</div></details>' +
+    '<div class="actions" style="margin-top:14px"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer les réglages</button></div></form></div></div>';
+};
+POST.messages = c => {
+  const f = $('#f-msg', c), g = $('#f-acc', c);
+  f.onsubmit = e => { e.preventDefault(); const t = v(f, 't').replace(/\s+/g, ' '); if (t.length < 3) return toast('Écrivez votre message.', true);
+    const m = { id: Date.now().toString(36), t, cible: v(f, 'cible') || 'tous', fin: v(f, 'fin') || jourISO(), important: f.querySelector('[name=important]').checked, par: S.profil.nom, parUid: S.user.uid, le: new Date().toISOString() };
+    sauverAccueil({ messages: (acc().messages || []).filter(x => !x.fin || x.fin >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)).concat([m]).slice(-40) }, 'Message publié dans le bandeau'); journaliser('message', 'Message au personnel : ' + t.slice(0, 80)); page(); };
+  g.onsubmit = e => { e.preventDefault(); const lignes = n => v(g, n).split('\n').map(x => x.trim().replace(/\s+/g, ' ')).filter(Boolean).slice(0, 20), ck = n => g.querySelector('[name=' + n + ']').checked;
+    const fb = v(g, 'facebook'), tt = v(g, 'tiktok'); if ((fb && !lienSur(fb)) || (tt && !lienSur(tt))) return toast('Les adresses Facebook et TikTok doivent commencer par https://', true);
+    const touches = $$('[data-tk]', g).filter(x => x.checked).map(x => x.value); if (touches.length > 12) return toast('12 touches rapides au maximum (' + touches.length + ' cochées).', true);
+    sauverAccueil({ fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
+};
 
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
@@ -3704,6 +3801,9 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
+  'menu-bascule': () => appliquerMenu(!menuReduit()),
+  touche: d => { const p = S.data.produits.find(x => x.id === d.id); if (!p) return; cptInit(); S.cpt.serviceId = p.id; S.cpt.cfg = cfgDefaut(p); S.cpt.q = ''; S.cpt.fam = ''; location.hash = '#/comptoir'; setTimeout(() => { const z = $('#cpt-config'); if (z && window.innerWidth < 1100) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = $('#cpt-qte'); if (q && window.innerWidth >= 900) { q.focus(); q.select(); } }, 250); },
+  'msg-suppr': async d => { if (!await confirmer('Retirer ce message du bandeau ?', 'Retirer', true)) return; sauverAccueil({ messages: (acc().messages || []).filter(m => m.id !== d.id) }, 'Message retiré'); page(); },
   coul: d => { appliquerCoul(d.k); page(); toast('Couleurs « ' + (COULEURS.find(x => x[0] === d.k) || [])[1] + ' » appliquées sur cet appareil'); },
   aff: d => { appliquerAff(d.k); appliquerCoul(coulActuelle()); page(); toast('Style « ' + (AFFICHAGES.find(x => x[0] === d.k) || [])[1] + ' » appliqué sur cet appareil'); },
   'remises-zones': () => formRemisesZones(),
