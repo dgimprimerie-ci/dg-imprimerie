@@ -338,7 +338,7 @@ const client = id => S.data.clients.find(c => c.id === id);
 function telWa(t) { let d = String(t || '').replace(/\D/g, ''); if (!d) return ''; if (d.length === 10) d = '225' + d; if (d.indexOf('00') === 0) d = d.slice(2); return d; }
 
 async function prochainNumero(type) {
-  const an = new Date().getFullYear(), cle = type + '_' + an, pre = ({ devis: 'DV', commande: 'CMD', facture: 'FAC', avoir: 'AV' })[type] || 'DOC';
+  const an = new Date().getFullYear(), cle = type + '_' + an, pre = ({ devis: 'DV', commande: 'CMD', facture: 'FAC', avoir: 'AV', livraison: 'BL' })[type] || 'DOC';
   const ref = db.collection('compteurs').doc('global');
   const tx = db.runTransaction(async t => { const d = await t.get(ref); const n = ((d.exists && d.data()[cle]) || 0) + 1; t.set(ref, { [cle]: n }, { merge: true }); return n; });
   const delai = new Promise(r => setTimeout(() => r(null), 5000));
@@ -890,6 +890,7 @@ function detailCommande(id) {
     ((c.lignes || []).some(l => l.carac) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Caractéristiques :</b> ' + (c.lignes || []).filter(l => l.carac).map(l => esc(l.designation) + ' : ' + esc(l.carac)).join(' · ') + '</div>' : '') +
     ((c.fichiers || []).length ? '<div class="champ" style="margin:0 0 6px"><label>Documents du dossier</label></div><div class="pjs" style="margin-bottom:12px">' + fichiersHtml(c.fichiers) + '</div>' : '') +
     (c.notes ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
+    ((c.livraisons || []).length ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Remises :</b>' + c.livraisons.map(x => '<div>' + esc(x.bl || '') + ' · ' + dhfmt(new Date(x.le)) + ' · ' + x.lignes.map(y => fq(y.qte) + ' ' + esc(y.designation)).join(', ') + ' · reçu par ' + esc(x.recuPar) + (x.signature ? ' · signé' : '') + '</div>').join('') + '</div>' : '') +
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + (p.reference ? ' · réf. ' + esc(p.reference) : '') + (p.annule ? ' · <b style="color:var(--rouge)">annulé</b>' : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + (p.preuve && p.preuve.id ? ' · <a href="' + lienDoc(p.preuve) + '" target="_blank" rel="noopener">preuve</a>' : '') + '</div></div><div style="display:flex;gap:4px">' + (num(p.montant) > 0 ? '<button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' : '') + (estAdmin() && num(p.montant) > 0 && !p.annule ? '<button class="btn-icone" data-annul-pay="' + p.id + '" aria-label="Annuler ce paiement" title="Annuler (avec motif)">' + I('x') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') +
       ((c.preuvesAttente || []).length ? '<div class="info" style="margin-top:10px"><b>En attente de vérification :</b>' + c.preuvesAttente.map(w => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span>' + fcfa(w.montant) + ' · ' + esc(w.mode) + (w.reference ? ' · réf. ' + esc(w.reference) : '') + '</span><span style="display:flex;gap:4px"><button class="btn btn-clair btn-petit" data-rej-w="' + esc(w.id) + '">Rejeter</button><button class="btn btn-vert btn-petit" data-conf-w="' + esc(w.id) + '">Confirmer</button></span></div>').join('') + '</div>' : '') : '');
   const pied = [];
@@ -897,7 +898,7 @@ function detailCommande(id) {
   if (!devis && c.statut !== 'annulée') pied.push('<button class="btn btn-clair btn-petit" data-a="atelier">' + I('commandes') + 'Fiche atelier</button>');
   if (argent) pied.push('<button class="btn btn-clair btn-petit" data-a="imprimer">' + I('imprimer') + (devis ? 'Imprimer le devis' : c.factureId ? 'Facture ' + esc(c.factureNumero || '') : 'Émettre la facture') + '</button>');
   if (!devis && argent && c.factureId) pied.push('<button class="btn btn-clair btn-petit" data-a="avoir">Avoir</button>');
-  if (!devis && argent && c.statut === 'prête') pied.push('<button class="btn btn-orange btn-petit" data-a="livrer">' + I('livraison') + 'Remettre au client</button>');
+  if (!devis && (argent || role() === 'livreur') && enCours(c) && lignesLiv(c).some(x => resteLivrer(x.l) > 0)) pied.push('<button class="btn ' + (c.statut === 'prête' || estPartielle(c) ? 'btn-orange' : 'btn-clair') + ' btn-petit" data-a="livrer">' + I('livraison') + (c.statut === 'prête' || estPartielle(c) ? 'Remettre au client' : 'Remise partielle') + '</button>');
   if (c.clientTel) pied.push('<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'WhatsApp</button>');
   if (devis && argent && peut('comptoir')) pied.push('<button class="btn btn-clair btn-petit" data-a="dupliquer">' + I('rapports') + 'Dupliquer</button>');
   if (devis && argent && (c.statut || 'en attente') === 'en attente') pied.push('<button class="btn btn-clair btn-petit" data-a="envoye">Marquer envoyé</button>');
@@ -2013,30 +2014,82 @@ PAGES.production = function () {
 };
 
 /* ============ Livraisons ============ */
+/* ============ Livraisons : remise totale ou partielle, réceptionnaire, signature facultative ============ */
+const LIGNE_HORS = l => /^(Livraison · |Frais supplémentaires)/.test(l.designation || '');
+const resteLivrer = l => Math.max(0, num(l.qte) - num(l.livre));
+const lignesLiv = c => (c.lignes || []).map((l, i) => ({ l, i })).filter(x => !LIGNE_HORS(x.l));
+const estPartielle = c => c.type === 'commande' && c.statut !== 'livrée' && c.statut !== 'annulée' && lignesLiv(c).some(x => num(x.l.livre) > 0);
+const enRetardLiv = c => enCours(c) && c.dateLivraison && c.dateLivraison < isoJour(new Date());
+const ONGLETS_LIV = [['remettre', 'À remettre'], ['retard', 'En retard'], ['partielles', 'Partielles'], ['livrees', 'Livrées'], ['bons', 'Bons de livraison']];
 PAGES.livraisons = function () {
-  const pretes = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'prête');
-  const livrees = S.data.commandes.filter(c => c.type === 'commande' && c.statut === 'livrée' && c.origine !== 'abonnement' && c.origine !== 'livre').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 15);
-  return entete('Livraisons', pretes.length + ' travail(aux) prêt(s) à remettre') +
-    (pretes.length ? '<div class="grille g3" style="margin-bottom:20px">' + pretes.map(c => '<div class="carte carte-pad"><div style="display:flex;justify-content:space-between;gap:8px"><div><b>' + esc(c.clientNom) + '</b><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + '</div></div>' + etatPaiement(c) + '</div>' +
-      '<div style="margin:10px 0" class="muet">' + (c.clientTel ? esc(c.clientTel) + ' · ' : '') + (reste(c) ? '<b style="color:var(--rouge)">Reste ' + fcfa(reste(c)) + '</b>' : 'Tout est payé') + '</div>' +
-      '<div class="actions">' + (c.clientTel ? '<button class="btn btn-vert btn-petit" data-act="livr-wa" data-id="' + c.id + '">' + I('message') + 'Prévenir</button>' : '') + '<button class="btn btn-orange btn-petit" data-act="livrer" data-id="' + c.id + '">' + I('ok') + 'Remettre au client</button></div></div>').join('') + '</div>'
-      : '<div class="carte" style="margin-bottom:20px">' + vide('ok', 'Rien à remettre', 'Les commandes passées à « prête » apparaissent ici.') + '</div>') +
-    '<div class="carte carte-pad"><h2>Dernières remises</h2>' + (livrees.length ? livrees.map(c => '<div class="ligne-liste" data-act="voir-commande" data-id="' + c.id + '"><div><b>' + esc(c.clientNom) + '</b> <span class="muet">· ' + esc(c.numero) + '</span><div class="muet">' + dhfmt(toDate(c.livraison && c.livraison.le ? c.livraison.le : c.updatedAt)) + (c.livraison && c.livraison.recuPar ? ' · reçu par ' + esc(c.livraison.recuPar) : '') + '</div></div>' + etatPaiement(c) + '</div>').join('') : '<p class="muet" style="margin:0">Aucune remise récente.</p>') + '</div>';
+  const ong = S.f.livOng || 'remettre', cmds = S.data.commandes.filter(c => c.type === 'commande');
+  const listes = {
+    remettre: cmds.filter(c => c.statut === 'prête' || estPartielle(c)).sort((a, b) => enRetardLiv(b) - enRetardLiv(a)),
+    retard: cmds.filter(enRetardLiv).sort((a, b) => (a.dateLivraison || '').localeCompare(b.dateLivraison || '')),
+    partielles: cmds.filter(estPartielle),
+    livrees: cmds.filter(c => c.statut === 'livrée' && c.origine !== 'abonnement' && c.origine !== 'livre').sort((a, b) => (toDate(b.updatedAt) || 0) - (toDate(a.updatedAt) || 0)).slice(0, 40)
+  };
+  const bons = []; cmds.forEach(c => (c.livraisons || []).forEach(x => bons.push({ c, x }))); bons.sort((a, b) => String(b.x.le).localeCompare(String(a.x.le)));
+  const jours = c => Math.round((debutJour(new Date()) - new Date(c.dateLivraison + 'T00:00')) / 864e5);
+  const carte = c => {
+    const L = lignesLiv(c), tq = L.reduce((s, x) => s + num(x.l.qte), 0), lq = L.reduce((s, x) => s + num(x.l.livre), 0), pct = tq ? Math.round(lq / tq * 100) : 0, ret = enRetardLiv(c);
+    return '<div class="carte carte-pad liv-c' + (ret ? ' retard' : '') + '"><div class="liv-h" data-act="voir-commande" data-id="' + c.id + '"><div><b>' + esc(c.clientNom) + '</b><div class="muet">' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + (c.dateLivraison ? ' · prévue ' + dcourt(new Date(c.dateLivraison + 'T00:00')) : '') + '</div></div>' +
+      (ret ? '<span class="liv-bd">' + badge('Retard ' + jours(c) + ' j', 'b-rouge') + (estPartielle(c) ? badge('Partielle ' + pct + ' %', 'b-orange') : '') + '</span>' : c.statut === 'livrée' ? badge('Livrée', 'b-violet') : estPartielle(c) ? badge('Partielle ' + pct + ' %', 'b-orange') : c.statut === 'prête' ? badge('Prête', 'b-vert') : badge(c.statut, 'b-gris')) + '</div>' +
+      (lq && c.statut !== 'livrée' ? '<div class="prog"><i style="width:' + pct + '%"></i></div>' : '') +
+      '<div class="liv-b"><span class="muet">' + (c.clientTel ? esc(c.clientTel) + ' · ' : '') + (reste(c) ? '<b style="color:var(--rouge)">Reste ' + fcfa(reste(c)) + '</b>' : 'Tout est payé') + '</span>' +
+      (c.statut !== 'livrée' ? '<span class="actions">' + (c.clientTel ? '<button class="btn btn-vert btn-petit" data-act="livr-wa" data-id="' + c.id + '">' + I('message') + 'Prévenir</button>' : '') + '<button class="btn btn-orange btn-petit" data-act="livrer" data-id="' + c.id + '">' + I('ok') + 'Remettre</button></span>' : '') + '</div></div>';
+  };
+  let corps;
+  if (ong === 'bons') corps = bons.length ? '<div class="carte carte-pad">' + bons.slice(0, 60).map(({ c, x }) => '<div class="ligne-liste"><div data-act="voir-commande" data-id="' + c.id + '"><b>' + esc(x.bl || 'Bon') + '</b> <span class="muet">· ' + esc(c.clientNom) + ' · ' + esc(c.numero) + '</span><div class="muet">' + dhfmt(new Date(x.le)) + ' · reçu par ' + esc(x.recuPar || '') + (x.partielle ? ' · partielle' : '') + (x.signature ? ' · signé' : '') + '</div></div><button class="btn-icone" data-act="liv-bon" data-id="' + c.id + '" data-bl="' + esc(x.bl || '') + '" aria-label="Réimprimer le bon">' + I('imprimer') + '</button></div>').join('') + '</div>' : '<div class="carte">' + vide('livraison', 'Aucun bon de livraison', 'Chaque remise crée un bon numéroté.') + '</div>';
+  else corps = listes[ong].length ? '<div class="grille g3">' + listes[ong].map(carte).join('') + '</div>' : '<div class="carte">' + vide('ok', ong === 'retard' ? 'Aucun retard' : 'Rien ici', ong === 'remettre' ? 'Les commandes prêtes ou en partie livrées apparaissent ici.' : '') + '</div>';
+  const n = { remettre: listes.remettre.length, retard: listes.retard.length, partielles: listes.partielles.length, livrees: 0, bons: 0 };
+  return entete('Livraisons', listes.remettre.length + ' à remettre' + (listes.retard.length ? ' · ' + listes.retard.length + ' en retard' : '')) +
+    '<div class="puces onglets ong-n" style="margin-bottom:14px">' + ONGLETS_LIV.map(([k, lib]) => '<button class="puce' + (ong === k ? ' actif' : '') + '" data-act="liv-onglet" data-k="' + k + '">' + lib + (n[k] ? '<em>' + n[k] + '</em>' : '') + '</button>').join('') + '</div>' + corps;
 };
 function formLivraison(c) {
-  const r = reste(c);
+  const r = reste(c), L = lignesLiv(c).filter(x => resteLivrer(x.l) > 0);
+  if (!L.length) return toast('Tout a déjà été remis pour cette commande.', true);
+  const st = { sig: false };
   modal({
-    titre: 'Remettre · ' + c.numero,
+    titre: 'Remettre · ' + c.numero, large: true,
     corps: (r ? '<div class="erreur">Il reste <b>' + fcfa(r) + '</b> à payer. Encaissez avant de remettre, sauf accord.</div>' : '<div class="info" style="background:var(--vert-pale);color:#176b3b">Commande entièrement payée.</div>') +
-      '<form id="f-livr">' + champ('Remis à (nom de la personne)', input('recuPar', c.clientNom, 'required')) + '<label class="check"><input type="checkbox" name="bon" checked> Imprimer le bon de livraison à signer</label></form>',
+      '<form id="f-livr"><div class="tableau-wrap liv-t"><table class="tab"><thead><tr><th>Prestation</th><th class="num">Commandé</th><th class="num">Déjà remis</th><th class="num">À remettre</th></tr></thead><tbody>' +
+      L.map(x => '<tr><td>' + esc(x.l.designation) + '</td><td class="num">' + fq(x.l.qte) + '</td><td class="num">' + fq(num(x.l.livre)) + '</td><td class="num"><input class="liv-q" data-i="' + x.i + '" data-max="' + resteLivrer(x.l) + '" inputmode="decimal" value="' + fq(resteLivrer(x.l)) + '" aria-label="Quantité remise : ' + esc(x.l.designation) + '"></td></tr>').join('') + '</tbody></table></div>' +
+      '<p class="muet" id="liv-res" style="margin:6px 0 12px"></p>' +
+      '<div class="ligne-champs">' + champ('Remis à (nom)', input('recuPar', c.clientNom, 'required')) + champ('Téléphone', input('tel', c.clientTel || '', 'type="tel" inputmode="tel"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Qualité', select('qualite', ['Le client', 'Un proche', 'Un employé du client', 'Un coursier', 'Autre'], 'Le client')) + champ('Mode de remise', select('mode', ['Retrait à la boutique', 'Livraison', 'Envoi (transport)'], c.livraisonZone ? 'Livraison' : 'Retrait à la boutique')) + '</div>' +
+      '<div id="liv-adr"' + (c.livraisonZone ? '' : ' hidden') + '>' + champ('Adresse de livraison', input('adresse', c.livraisonZone || '', 'placeholder="Quartier, repère…"')) + '</div>' +
+      champ('Commentaire (facultatif)', input('commentaire', '', 'placeholder="Ex. : 2 cartons, remis au gardien…"')) +
+      '<details class="cpt-sec liv-sig"><summary><b>Signature du client</b><span>facultative</span></summary><div class="cpt-sec-c"><canvas id="liv-can" width="600" height="200" aria-label="Zone de signature"></canvas><div class="actions" style="margin-top:6px"><button type="button" class="btn btn-clair btn-petit" id="liv-eff">Effacer</button></div></div></details>' +
+      '<label class="check"><input type="checkbox" name="bon" checked> Imprimer le bon de livraison</label></form>',
     pied: (r ? '<button class="btn btn-clair" id="b-livr-pay">' + I('argent') + 'Encaisser d\'abord</button>' : '') + '<button class="btn btn-orange" id="b-livr">' + I('ok') + 'Confirmer la remise</button>',
     ouvert: (el, fermer) => {
+      const f = $('#f-livr', el), res = $('#liv-res', el), bl = $('#b-livr', el);
+      const qs = () => $$('.liv-q', el).map(x => ({ i: +x.dataset.i, q: Math.max(0, Math.min(num(x.value), num(x.dataset.max))) }));
+      const majRes = () => { const q = qs(), tout = q.every(x => x.q >= num($('.liv-q[data-i="' + x.i + '"]', el).dataset.max)), rien = q.every(x => !x.q); res.textContent = rien ? 'Indiquez au moins une quantité.' : tout ? 'Remise complète : la commande passera « livrée ».' : 'Remise partielle : le reste restera à remettre.'; bl.innerHTML = I('ok') + (tout ? 'Confirmer la remise' : 'Remise partielle'); bl.disabled = rien; };
+      $$('.liv-q', el).forEach(x => x.oninput = majRes); majRes();
+      f.querySelector('[name=mode]').onchange = e => { $('#liv-adr', el).hidden = e.target.value === 'Retrait à la boutique'; };
+      /* signature au doigt, facultative */
+      const can = $('#liv-can', el), g = can.getContext('2d'); g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = '#111'; let dessin = false;
+      const pt = e => { const b = can.getBoundingClientRect(); return [(e.clientX - b.left) * can.width / b.width, (e.clientY - b.top) * can.height / b.height]; };
+      can.addEventListener('pointerdown', e => { dessin = true; st.sig = true; can.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); e.preventDefault(); });
+      can.addEventListener('pointermove', e => { if (!dessin) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); e.preventDefault(); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => can.addEventListener(t, () => { dessin = false; }));
+      $('#liv-eff', el).onclick = () => { g.clearRect(0, 0, can.width, can.height); st.sig = false; };
       const bp = $('#b-livr-pay', el); if (bp) bp.onclick = () => { fermer(); formPaiement(c); };
-      $('#b-livr', el).onclick = () => {
-        const f = $('#f-livr', el), recuPar = v(f, 'recuPar'), bon = f.querySelector('[name=bon]').checked;
-        changerStatut(c, 'livrée', { livraison: { le: new Date().toISOString(), par: S.profil.nom, recuPar } });
-        fermer(); toast('Commande remise au client');
-        if (bon) imprimer('livraison', Object.assign({}, c, { livraison: { le: new Date().toISOString(), recuPar } }));
+      bl.onclick = async () => {
+        const q = qs().filter(x => x.q > 0); if (!q.length) return toast('Indiquez au moins une quantité.', true);
+        const recuPar = v(f, 'recuPar').trim(); if (!recuPar) return toast('Indiquez qui reçoit la commande.', true);
+        bl.disabled = true;
+        const lignes = (c.lignes || []).map((l, i) => { const x = q.find(y => y.i === i); return x ? Object.assign({}, l, { livre: Math.round((num(l.livre) + x.q) * 100) / 100 }) : l; });
+        const complet = lignesLiv(Object.assign({}, c, { lignes })).every(x => resteLivrer(x.l) <= 0);
+        let signature = ''; if (st.sig) { const t = document.createElement('canvas'); t.width = 300; t.height = 100; t.getContext('2d').drawImage(can, 0, 0, 300, 100); signature = t.toDataURL('image/png'); }
+        const blNum = await prochainNumero('livraison'), le = new Date().toISOString();
+        const ev = { bl: blNum, le, par: S.profil.nom, recuPar, tel: v(f, 'tel'), qualite: v(f, 'qualite'), mode: v(f, 'mode'), adresse: v(f, 'mode') === 'Retrait à la boutique' ? '' : v(f, 'adresse'), commentaire: v(f, 'commentaire'), partielle: !complet, lignes: q.map(x => ({ i: x.i, designation: (c.lignes[x.i] || {}).designation || '', qte: x.q })), signature };
+        if (complet) changerStatut(c, 'livrée', { lignes, livraisons: FV.arrayUnion(ev), livraison: { le, par: S.profil.nom, recuPar, bl: blNum } });
+        else ecrire(db.collection('commandes').doc(c.id).update({ lignes, livraisons: FV.arrayUnion(ev), updatedAt: now(), historique: FV.arrayUnion({ statut: 'remise partielle ' + blNum, le, par: S.profil.nom }) }));
+        fermer(); toast(complet ? 'Commande remise au client · ' + blNum : 'Remise partielle enregistrée · ' + blNum);
+        if (f.querySelector('[name=bon]').checked) imprimerLivraison(Object.assign({}, c, { lignes }), ev);
       };
     }
   });
@@ -4918,12 +4971,15 @@ function imprimer(type, c, p) {
   $('#print-root').innerHTML = '<div class="doc">' + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   setTimeout(() => window.print(), 150);
 }
-function imprimerLivraison(c) {
-  const lv = c.livraison || {};
-  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>BON DE LIVRAISON</h1><div>Commande ' + esc(c.numero) + '</div><div>Remis le ' + dhfmt(toDate(lv.le) || new Date()) + '</div></div>' +
-    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + '</div></div>' +
-    '<table><thead><tr><th>Désignation</th><th class="num">Quantité</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td></tr>').join('') + '</tbody></table>' +
-    '<p>Reste à payer à la remise : <b>' + fcfa(reste(c)) + '</b></p><div class="doc-sign"><div>Reçu par : ' + esc(lv.recuPar || '') + '<br><br>Signature</div><div>Remis par : ' + esc(S.profil.nom) + '</div></div></div>';
+function imprimerLivraison(c, ev) {
+  const lv = ev || (c.livraisons && c.livraisons.length ? c.livraisons[c.livraisons.length - 1] : null) || c.livraison || {};
+  const lignes = lv.lignes && lv.lignes.length ? lv.lignes.map(x => { const l = (c.lignes || [])[x.i] || {}; return { designation: x.designation || l.designation, qte: x.qte, commande: num(l.qte), reste: Math.max(0, num(l.qte) - num(l.livre)) }; }) : (c.lignes || []).filter(l => !LIGNE_HORS(l)).map(l => ({ designation: l.designation, qte: num(l.qte), commande: num(l.qte), reste: 0 }));
+  const partiel = lignes.some(x => x.reste > 0);
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>BON DE LIVRAISON' + (partiel ? ' (PARTIEL)' : '') + '</h1>' + (lv.bl ? '<div>N° ' + esc(lv.bl) + '</div>' : '') + '<div>Commande ' + esc(c.numero) + '</div><div>Remis le ' + dhfmt(toDate(lv.le) || new Date()) + '</div></div>' +
+    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (lv.adresse ? '<br>' + esc(lv.adresse) : '') + '</div></div>' +
+    '<table><thead><tr><th>Désignation</th><th class="num">Commandé</th><th class="num">Remis ce jour</th>' + (partiel ? '<th class="num">Reste à remettre</th>' : '') + '</tr></thead><tbody>' + lignes.map(x => '<tr><td>' + esc(x.designation) + '</td><td class="num">' + fq(x.commande) + '</td><td class="num"><b>' + fq(x.qte) + '</b></td>' + (partiel ? '<td class="num">' + fq(x.reste) + '</td>' : '') + '</tr>').join('') + '</tbody></table>' +
+    (lv.commentaire ? '<p>' + esc(lv.commentaire) + '</p>' : '') +
+    '<p>Reste à payer à la remise : <b>' + fcfa(reste(c)) + '</b></p><div class="doc-sign"><div>Reçu par : ' + esc(lv.recuPar || '') + (lv.qualite && lv.qualite !== 'Le client' ? ' (' + esc(lv.qualite) + ')' : '') + '<br>' + (lv.signature ? '<img src="' + lv.signature + '" alt="Signature" style="height:60px">' : '<br>Signature') + '</div><div>Remis par : ' + esc(lv.par || S.profil.nom) + '</div></div></div>';
   setTimeout(() => window.print(), 150);
 }
 function imprimerAvoir(x) {
@@ -5177,6 +5233,8 @@ const ACT = {
   'prod-moi': d => { S.f.prodMoi = d.k; page(); },
   'kb-move': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return;
     if (c.accordPlancher === 'attente' || c.accordPlancher === 'refuse') return toast(c.accordPlancher === 'attente' ? 'En attente de l\'accord du PDG ou de l\'administrateur (prix sous le plancher).' : 'Prix refusé : l\'administrateur doit corriger la commande.', true); if (d.s === 'livrée' && peut('livraisons')) formLivraison(c); else passerEtape(c, d.s); },
+  'liv-onglet': d => { S.f.livOng = d.k; page(); },
+  'liv-bon': d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return; const ev = (c.livraisons || []).find(x => x.bl === d.bl); imprimerLivraison(c, ev); },
   livrer: d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) formLivraison(c); },
   'livr-wa': d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) whatsapp(c, 'prete'); },
   'fac-t': d => { S.f.facT = d.k; page(); },

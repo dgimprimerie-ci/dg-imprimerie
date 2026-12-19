@@ -1609,3 +1609,14 @@ img.acc-ph{object-position:50% 0}
 .enc-p.annule .enc-p-t b,.enc-p.annule>b{text-decoration:line-through;opacity:.6}
 .pst{font-style:normal;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:11.5px;font-weight:800;flex-shrink:0}
 @media (max-width:560px){.enc-modes .mo{font-size:10.5px}.enc-mt input{font-size:30px}}
+/* ===== v36 : livraisons ===== */
+.liv-c .liv-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;cursor:pointer}
+.liv-c.retard{border-left:4px solid var(--rouge)}
+.liv-c .liv-b{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.liv-c .actions{display:flex;gap:6px}
+.liv-c .prog,.prog{height:7px;border-radius:9px;background:var(--pale2,#F0EDE8);overflow:hidden;margin:10px 0 0}
+.prog i{display:block;height:100%;background:var(--vert)}
+.liv-t{border:1px solid var(--bord);border-radius:12px;margin-bottom:4px}
+.liv-q{width:80px;min-height:38px;text-align:right;padding:0 8px;border:1.5px solid var(--orange);border-radius:9px;font-weight:700;font-size:15px;background:var(--orange-pale)}
+#liv-can{width:100%;height:150px;border:1.5px dashed var(--bord);border-radius:12px;background:#fff;touch-action:none;display:block}
+.liv-bd{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
