@@ -107,6 +107,7 @@ const P = {
   pieces: '<ellipse cx="12" cy="6.500" rx="7" ry="2.800"/><path d="M5 6.500v4c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800v-4M5 10.500v4c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800v-4M5 14.500v3c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800v-3"/>',
   devis: '<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9.500 12h5M9.500 15.500h5M12 9.500v8.500"/>',
   barres: '<path d="M5 20V11h3.500v9zM10.250 20V5h3.500v15zM15.500 20v-7H19v7z"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4v-3"/>',
   argent: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
   alerte: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
@@ -465,7 +466,7 @@ function coque() {
     '</nav><div class="moi"><a class="moi-l" href="#/moi" title="Mon espace"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div></a>' +
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
     '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></header>' +
-    '<main class="contenu" id="contenu"></main></div>' +
+    '<main class="contenu" id="contenu"></main></div>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
     bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
     '<a href="#/plus" data-nav="plus">' + I('points') + '<span>Plus</span></a></nav></div>';
@@ -473,7 +474,7 @@ function coque() {
 function allerA(r) {
   if (!S.profil) return;
   if (!peut(r) || (!PAGES[r])) r = 'tableau';
-  S.route = r; if (r !== 'comptoir') S.cptVise = '';
+  S.route = r; if (r !== 'comptoir') S.cptVise = ''; noterVisite(r);
   if (location.hash !== '#/' + r) history.replaceState(null, '', '#/' + r);
   const enBas = !!$('.bottomnav [data-nav="' + r + '"]');
   $$('.nav [data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === r));
@@ -544,7 +545,7 @@ const sceneSvg = i => '<svg viewBox="0 0 420 170" preserveAspectRatio="xMaxYMax 
 function diapoHtml() {
   const L = (acc().bandeau || []).filter(x => /^[-\w]{20,}$/.test(String(x))).slice(0, 8), n = L.length || SCENES_ACC.length, i0 = (S.diapoI || 0) % n;
   const vues = L.length ? L.map(id => '<div class="dia-photo" style="background-image:url(https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1400)"></div>') : SCENES_ACC.map((x, i) => '<div class="dia-dessin">' + sceneSvg(i) + '</div>');
-  return DECOR_DEFS + '<div class="acc-diapo" data-n="' + n + '">' + vues.map((v, i) => '<div class="dia' + (i === i0 ? ' on' : '') + '">' + v + '</div>').join('') + '</div>' +
+  return DECOR_DEFS + '<div class="acc-diapo tr-' + (transAcc() === 'hasard' ? 'fondu' : transAcc()) + '" data-n="' + n + '">' + vues.map((v, i) => '<div class="dia' + (i === i0 ? ' on' : '') + '">' + v + '</div>').join('') + '</div>' +
     (n > 1 ? '<div class="dia-pts" aria-hidden="true">' + vues.map((v, i) => '<i' + (i === i0 ? ' class="on"' : '') + '></i>').join('') + '</div>' : '');
 }
 /* Une image glisse vers la gauche et laisse la place à la suivante, toutes les 5 secondes */
@@ -554,6 +555,7 @@ function lancerDiapo() {
   S.diapoT = setInterval(() => {
     const zone = $('.acc-diapo'); if (!zone) return clearInterval(S.diapoT); if (document.hidden) return;
     const D = $$('.dia', zone), P = $$('.dia-pts i'), a = D.findIndex(x => x.classList.contains('on')), b = (a + 1) % D.length;
+    if (transAcc() === 'hasard') { const T = TRANS_ACC.map(t => t[0]).filter(t => t !== 'hasard'); zone.className = 'acc-diapo tr-' + T[Math.floor(Math.random() * T.length)]; }
     D.forEach(x => x.classList.remove('sort')); D[a].classList.remove('on'); D[a].classList.add('sort'); D[b].classList.add('on');
     P.forEach((x, k) => x.classList.toggle('on', k === b)); S.diapoI = b;
   }, 5000);
@@ -586,6 +588,23 @@ function filBandeHtml() {
   if (!L.length) return '';
   const h = L.map(x => '<span>' + (x[0] ? '<em>' + x[0] + '</em>' : '') + esc(x[1]) + '</span>').join(''), sec = Math.max(16, L.length * ({ lente: 9, normale: 6.5, rapide: 4.5 }[A.vitesse] || 6.5));
   return '<section class="fil-b" aria-label="Le fil DG"><b>Le fil DG</b><div class="fil-b-z"><p style="animation-duration:' + Math.round(sec) + 's">' + h + '<i aria-hidden="true" style="display:contents">' + h + '</i></p></div>' + (estAdmin() ? '<a href="#/messages" aria-label="Écrire un message au personnel" title="Écrire un message">' + I('crayon') + '</a>' : '') + '</section>';
+}
+/* Situation de la caisse : quatre chiffres, comme sur l'accueil de DG SCHOOLS */
+function bilanHtml() {
+  if (role() === 'operateur' || !peut('caisse')) return '';
+  const auj = debutJour(new Date()), mois = debutMois(new Date()), il7 = new Date(auj.getTime() - 6 * 864e5);
+  const enc = S.data.paiements.filter(p => datePay(p) >= auj).reduce((s, p) => s + num(p.montant), 0);
+  const ca = actives().filter(c => toDate(c.createdAt) >= auj).reduce((s, c) => s + num(c.total), 0);
+  const so = soldesComptes(), dispo = COMPTES.reduce((s, c) => s + so[c].solde, 0), det = COMPTES.filter(c => so[c].solde).map(c => (c === 'Caisse espèces' ? 'Espèces' : c) + ' ' + fcfa(so[c].solde).replace(/\sF$/, ''));
+  const imp = actives().filter(c => reste(c) > 0), rst = imp.reduce((s, c) => s + reste(c), 0), fact = actives().reduce((s, c) => s + num(c.total), 0);
+  const depJ = S.data.depenses.filter(d => dateDep(d) >= auj).reduce((s, d) => s + num(d.montant), 0), depM = S.data.depenses.filter(d => dateDep(d) >= mois).reduce((s, d) => s + num(d.montant), 0), dep7 = S.data.depenses.filter(d => dateDep(d) >= il7).reduce((s, d) => s + num(d.montant), 0);
+  const e = dispo < 0 ? ['def', 'Caisse en déficit'] : !dispo ? ['vide', 'Caisse vide'] : dispo < dep7 ? ['tendue', 'Caisse tendue'] : ['ok', 'Caisse saine'];
+  const pct = fact ? Math.round((fact - rst) * 100 / fact) : 100, F = n => fcfa(n);
+  const T = [['Encaissé aujourd\'hui', F(enc), 'Chiffre d\'affaires du jour : ' + F(ca), '#1E8E4E', '#/caisse'], ['Argent disponible', F(dispo), det.join(' · ') || 'Aucun compte alimenté', '#111', '#/finances'], ['Reste à encaisser', F(rst), imp.length + ' commande(s) non soldée(s) · ' + pct + ' % recouvré', '#C62828', '#/commandes', 'impayees'], ['Dépenses du jour', F(depJ), 'Ce mois : ' + F(depM), '#E07A00', '#/caisse']];
+  const tete = '<div class="bil-t"><i>' + I('caisse') + '</i><h2>Situation de la caisse</h2><span class="bil-e e-' + e[0] + '"><i></i>' + e[1] + '</span></div>';
+  if ((S.f.bilVar || acc().bilan) === 'b') return '<section class="bil bil-b">' + tete + '<a class="bil-gros" href="#/finances"><span>Argent disponible</span><b>' + F(dispo) + '</b><small>' + esc(det.join(' · ') || 'Aucun compte alimenté') + '</small></a><div class="bil-3">' +
+    [T[0], T[2], T[3]].map(t => '<a href="' + t[4] + '"' + (t[5] ? ' data-act="acc-filtre" data-k="' + t[5] + '"' : '') + ' style="--c:' + t[3] + '"><span>' + t[0] + '</span><b>' + t[1] + '</b></a>').join('') + '</div><div class="bil-barre" title="Part encaissée des commandes"><i style="width:' + pct + '%"></i></div></section>';
+  return '<section class="bil bil-a">' + tete + '<div class="bil-g">' + T.map(t => '<a class="bil-c" href="' + t[4] + '"' + (t[5] ? ' data-act="acc-filtre" data-k="' + t[5] + '"' : '') + ' style="--c:' + t[3] + '"><span>' + t[0] + '</span><b>' + t[1] + '</b><small>' + esc(t[2]) + '</small></a>').join('') + '</div></section>';
 }
 function suiviHtml(cours, duJour, AL, modele) {
   const G = [['En attente', cours.filter(c => ['reçue', 'maquette', 'BAT validé'].indexOf(c.statut) >= 0).length, '#F5A623'], ['En production', cours.filter(c => c.statut === 'impression' || c.statut === 'finition').length, '#1F6FD1'], ['Prêtes à livrer', cours.filter(c => c.statut === 'prête').length, '#1E8E4E']];
@@ -625,9 +644,8 @@ PAGES.tableau = function () {
   const M = modeleAcc();
   return '<div class="acc-m acc-m-' + M + '">' + enteteHtml() +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
-    carteDemandes() +
-    '<div class="grille g2 acc-bloc">' + suiviHtml(cours, duJour, AL, M) + (acc().chiffres ? '<div class="carte carte-pad cj"><div class="cj-t"><i>' + I('rapports') + '</i><h2>Chiffres du jour</h2>' + (peut('rapports') ? '<a href="#/rapports" aria-label="Voir tous les rapports">' + I('chevrons') + '</a>' : '') + '</div>' +
-      ligne('barres', 'Commandes', duJour.length) + (voirArgent ? ligne('barres', 'Encaissements', F(jour)) + ligne('barres', 'Chiffre d\'affaires', F(caJour)) : ligne('barres', 'Articles sous le seuil', alertes.length)) + '</div>' : '') + '</div>' +
+    carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') +
+    '<div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' +
     tuilesAccueil() + touchesHtml() + murHtml() + railHtml() +
     cartePromotion() + encadreAbonnements(true) + '<div class="grille">' +
     '<div class="carte"><div class="carte-pad" style="padding-bottom:6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Travaux en cours</h2><a href="#/production">Voir l\'atelier</a></div>' +
@@ -1135,8 +1153,31 @@ POST.parametres = c => {
   f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
 };
 const tuilesAccueil = () => affActuel() !== 'tuiles' ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
+const RUBRIQUES = [
+  { k: 'tdb', lib: 'Tableau de bord', ic: 'accueil', c: '#2563EB', sous: 'Accueil, rapports, alertes et activité du jour', p: ['tableau', 'moi', 'rapports'] },
+  { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'commandes', 'clients', 'catalogue', 'vitrine'] },
+  { k: 'prod', lib: 'Production et logistique', ic: 'atelier', c: '#7C3AED', sous: 'Atelier, réalisations, livraisons et suivi des travaux', p: ['production', 'realisations', 'livraisons'] },
+  { k: 'fin', lib: 'Finance et comptabilité', ic: 'facture', c: '#EA7C0C', sous: 'Facturation, caisse, dépenses, finances du groupe et calculateur', p: ['facturation', 'caisse', 'finances', 'calculateur'] },
+  { k: 'stock', lib: 'Stocks et approvisionnement', ic: 'stock', c: '#0891B2', sous: 'Stock, achats, fournisseurs et consommables', p: ['stock'] },
+  { k: 'groupe', lib: 'Groupe et développement', ic: 'ecole', c: '#DB2777', sous: 'DG Éditions, établissements, projet d\'école, éducation, cellule scientifique', p: ['editions', 'etablissements', 'chantier', 'education', 'cellule'] },
+  { k: 'admin', lib: 'Administration et direction', ic: 'bouclier', c: '#4F46E5', sous: 'Équipe, pointage, cartes, messages, espace PDG et paramètres', p: ['equipe', 'pointage', 'messages', 'pdg', 'parametres'] }
+];
+const libPage = id => id === 'moi' ? (role() === 'pdg' ? 'Mon espace PDG' : 'Mon espace') : ((NAV.find(n => n.id === id) || {}).lib || id);
+const icPage = id => id === 'moi' ? 'equipe' : ((NAV.find(n => n.id === id) || {}).ic || 'accueil');
+const okPage = id => id === 'moi' ? !!S.user : !!NAV.find(n => n.id === id) && peut(id);
+/* Pages les plus ouvertes sur cet appareil */
+function noterVisite(r) { if (r === 'plus' || r === 'tableau') return; try { const f = JSON.parse(localStorage.getItem('dg-freq') || '{}'); f[r] = (f[r] || 0) + 1; localStorage.setItem('dg-freq', JSON.stringify(f)); } catch (e) { /* rien */ } }
+function pagesFrequentes() {
+  let f = {}; try { f = JSON.parse(localStorage.getItem('dg-freq') || '{}'); } catch (e) { /* rien */ }
+  const parDefaut = ['comptoir', 'commandes', 'caisse', 'production', 'clients', 'stock', 'pointage'];
+  return Object.keys(f).sort((a, b) => f[b] - f[a]).concat(parDefaut).filter((x, i, t) => t.indexOf(x) === i && okPage(x)).slice(0, 4);
+}
 PAGES.plus = function () {
-  return entete('Menu', esc(S.profil.nom) + ' · ' + esc(ROLES[role()] || '')) + '<div class="menu-plus">' + NAV.filter(n => peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div><button class="btn btn-clair menu-sortie" data-act="deconnexion">' + I('sortie') + 'Se déconnecter</button>';
+  const rub = (r, i) => { const L = r.p.filter(okPage); if (!L.length) return '';
+    return '<section class="rub" style="--c:' + r.c + '"><header><i>' + I(r.ic) + '</i><span><b>' + (i + 1) + '. ' + esc(r.lib) + '</b><small>' + esc(r.sous) + '</small></span><em>' + L.length + ' page' + (L.length > 1 ? 's' : '') + '</em></header>' +
+      '<div class="rub-l">' + L.map(id => '<a href="#/' + id + '"><i>' + I(icPage(id)) + '</i><span>' + esc(libPage(id)) + '</span></a>').join('') + '</div></section>'; };
+  return '<div class="plus-p"><h2 class="plus-h"><span class="et">★</span>Mes pages fréquentes</h2><div class="freq">' + pagesFrequentes().map(id => { const r = RUBRIQUES.find(x => x.p.indexOf(id) >= 0) || RUBRIQUES[0]; return '<a href="#/' + id + '" style="--c:' + r.c + '"><i>' + I(icPage(id)) + '</i><span>' + esc(libPage(id)) + '</span></a>'; }).join('') + '</div>' +
+    '<h2 class="plus-h">Toutes les rubriques</h2>' + RUBRIQUES.map(rub).join('') + '<button class="btn btn-clair menu-sortie" data-act="deconnexion">' + I('sortie') + 'Se déconnecter</button></div>';
 };
 
 /* ============ LOT 1 · Moteur de prix ============ */
@@ -1453,8 +1494,10 @@ PAGES.production = function () {
   };
   return entete('Atelier', l.length + ' travail(aux) en cours · ' + l.filter(c => c.dateLivraison && new Date(c.dateLivraison + 'T00:00') < auj).length + ' en retard',
     '<div class="puces"><button class="puce' + (!moi ? ' actif' : '') + '" data-act="prod-moi" data-k="">Tous</button><button class="puce' + (moi ? ' actif' : '') + '" data-act="prod-moi" data-k="1">Mes travaux</button></div>') +
+    '<div class="kb-res">' + cols.map(s => { const n = l.filter(c => (c.statut || 'reçue') === s).length; return '<span class="' + (n ? 'plein' : '') + '">' + badge(s) + '<b>' + n + '</b></span>'; }).join('') + '</div>' +
+    (l.length ? '' : '<div class="carte kb-rien">' + vide('ok', 'Aucun travail en cours', 'Les nouvelles commandes arriveront ici, étape par étape.') + '</div>') +
     '<div class="kanban">' + cols.map(s => { const cs = l.filter(c => (c.statut || 'reçue') === s).sort((a, b) => (a.dateLivraison || '9999').localeCompare(b.dateLivraison || '9999'));
-      return '<div class="kb-col"><div class="kb-h">' + badge(s) + '<span class="muet">' + cs.length + '</span></div>' + (cs.map(carte).join('') || '<p class="muet kb-v">Rien ici</p>') + '</div>'; }).join('') + '</div>';
+      return '<div class="kb-col' + (cs.length ? '' : ' vide') + '"><div class="kb-h">' + badge(s) + '<span class="muet">' + cs.length + '</span></div>' + (cs.map(carte).join('') || '<p class="muet kb-v">Rien ici</p>') + '</div>'; }).join('') + '</div>';
 };
 
 /* ============ Livraisons ============ */
@@ -1952,7 +1995,7 @@ PAGES.pdg = function () {
   if (!pdgOuvert()) {
     const bloque = S.pinBloque && Date.now() < S.pinBloque;
     return entete('Espace PDG', 'Accès protégé') + '<div class="carte carte-pad pin-carte"><h2>' + I('bouclier') + 'Code PIN</h2><p class="muet">Saisissez votre code pour ouvrir l\'Espace PDG.</p>' +
-      (bloque ? '<div class="erreur">Trop d\'essais. Réessayez dans quelques minutes.</div>' : '<form id="f-pin">' + champ('Code PIN', '<input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>') + '<button class="btn btn-orange btn-bloc" type="submit">Ouvrir</button></form>') + '</div>';
+      (bloque ? '<div class="erreur">Trop d\'essais. Réessayez dans quelques minutes.</div>' : '<form id="f-pin">' + champ('Code PIN', '<input name="pin" type="password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + '<button class="btn btn-orange btn-bloc" type="submit">Ouvrir</button></form>') + '<button class="lien-btn" data-act="pin-oubli">Code oublié ? Le refaire avec votre mot de passe</button></div>';
   }
   const t = S.f.pdgT || 'vue', nAtt = (S.data.demandes || []).filter(d => d.statut === 'attente').length, nouveaux = ((sec && sec.appareils) || []).filter(a => a.nouveau).length;
   return entete('Espace PDG', 'Visible de vous seul · se verrouille après 10 minutes sans activité', btn('Verrouiller', 'pdg-lock', 'btn-clair', 'bouclier')) +
@@ -3747,8 +3790,10 @@ PAGES.messages = function () {
     '<div class="actions" style="margin-top:12px"><button type="submit" class="btn btn-orange">' + I('ok') + 'Publier dans le bandeau</button></div></form></div>' +
     '<div class="carte carte-pad"><h2>Messages publiés</h2>' + (M.length ? M.map(m => '<div class="ligne-liste" style="cursor:default"><div><div class="fort">' + esc(m.t) + '</div><div class="muet">' + esc(CIBLES_MSG[m.cible] || CIBLES_MSG.tous) + ' · ' + (m.fin && m.fin < auj ? 'terminé le ' : 'jusqu\'au ') + esc((m.fin || '').split('-').reverse().join('/')) + (m.important ? ' · important' : '') + '</div>' + lecteursHtml(m) + '</div><div style="display:flex;gap:6px;align-items:center">' + (m.fin && m.fin < auj ? badge('Terminé', 'b-gris') : badge('En cours', 'b-vert')) + '<button class="btn-icone" data-act="msg-suppr" data-id="' + esc(m.id) + '" aria-label="Retirer ce message">' + I('x') + '</button></div></div>').join('') : '<p class="muet" style="margin:0">Aucun message pour l\'instant. Le bandeau affiche vos messages d\'accueil.</p>') + '</div></div>' +
     '<div class="carte carte-pad"><h2>Réglages de l\'accueil</h2><form id="f-acc">' +
-    '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> Les chiffres du jour</label><label class="check"><input type="checkbox" name="mur"' + (A.mur !== false ? ' checked' : '') + '> Le mur des travaux (images qui défilent)</label>' +
+    '<p class="lbl">Éléments affichés</p><label class="check"><input type="checkbox" name="fil"' + (A.fil ? ' checked' : '') + '> Le bandeau défilant (le fil DG)</label><label class="check"><input type="checkbox" name="touchesOn"' + (A.touchesOn ? ' checked' : '') + '> Les touches rapides du comptoir</label><label class="check"><input type="checkbox" name="chiffres"' + (A.chiffres ? ' checked' : '') + '> La situation de la caisse (quatre chiffres)</label><label class="check"><input type="checkbox" name="mur"' + (A.mur !== false ? ' checked' : '') + '> Le mur des travaux (images qui défilent)</label>' +
     '<div class="ligne-champs">' + champ('Modèle de l\'accueil', select('modele', MODELES_ACC.map(m => ({ v: m[0], l: m[1] })), A.modele || 'b')) + champ('Présentation des dates', select('entete', ENTETES_ACC.map(m => ({ v: m[0], l: m[1] })), A.entete || 'e')) + '</div>' +
+    '<div class="ligne-champs">' + champ('Décor animé derrière l\'en-tête', select('fond', FONDS_ACC.map(m => ({ v: m[0], l: m[1] })), A.fond || 'ondes')) + champ('Apparition des images du bandeau', select('trans', TRANS_ACC.map(m => ({ v: m[0], l: m[1] })), A.trans || 'gauche')) + '</div>' +
+    '<div class="ligne-champs">' + champ('Situation de la caisse', select('bilan', [{ v: 'a', l: 'Quatre cartes (comme DG SCHOOLS)' }, { v: 'b', l: 'Grand chiffre noir et or' }], A.bilan || 'a')) + '</div>' +
     champ('Vitesse du bandeau', select('vitesse', [{ v: 'lente', l: 'Lente' }, { v: 'normale', l: 'Normale' }, { v: 'rapide', l: 'Rapide' }], A.vitesse)) +
     champ('Messages d\'accueil (un par ligne)', '<textarea name="slogans" style="min-height:150px">' + esc((A.slogans || []).join('\n')) + '</textarea>') +
     champ('Offres du moment (une par ligne)', '<textarea name="offres" placeholder="Ex. : Cartes de visite : 100 offertes pour 500 commandées">' + esc((A.offres || []).join('\n')) + '</textarea>') +
@@ -3772,7 +3817,7 @@ POST.messages = c => {
     const fb = v(g, 'facebook'), tt = v(g, 'tiktok'); if ((fb && !lienSur(fb)) || (tt && !lienSur(tt))) return toast('Les adresses Facebook et TikTok doivent commencer par https://', true);
     const touches = $$('[data-tk]', g).filter(x => x.checked).map(x => x.value); if (touches.length > 12) return toast('12 touches rapides au maximum (' + touches.length + ' cochées).', true);
     const rel = v(g, 'relaisUrl'); if (rel && !/^https:\/\/script\.google\.com\/macros\/s\/[-\w]+\/exec$/.test(rel)) return toast('L\'adresse du relais doit ressembler à https://script.google.com/macros/s/…/exec', true);
-    sauverAccueil({ modele: v(g, 'modele') || 'b', entete: v(g, 'entete') || 'e', relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
+    sauverAccueil({ modele: v(g, 'modele') || 'b', entete: v(g, 'entete') || 'e', fond: v(g, 'fond') || 'ondes', trans: v(g, 'trans') || 'gauche', bilan: v(g, 'bilan') || 'a', relaisUrl: rel, mur: ck('mur'), fil: ck('fil'), touchesOn: ck('touchesOn'), chiffres: ck('chiffres'), vitesse: v(g, 'vitesse'), slogans: lignes('slogans'), offres: lignes('offres'), touches, reseaux: { facebook: fb, tiktok: tt, whatsapp: v(g, 'whatsapp') } }, 'Réglages de l\'accueil enregistrés'); page(); };
 };
 
 /* ============ Bibliothèque des réalisations (images sur le Google Drive de l'entreprise) et mur des travaux ============ */
@@ -3882,9 +3927,10 @@ function vitrineSuivre() {
   if (!estAdmin() || !S.vitPub || S.vitPub.ok !== true || !S.vitPret) return;
   clearTimeout(vitMinuterie); vitMinuterie = setTimeout(() => { if (S.data.produits.length && !vitAJour()) publierVitrine(false); }, 2500);
 }
-function dessinerQR(cv, texte) {
-  const dessiner = () => { const q = window.qrcode(0, 'M'); q.addData(texte); q.make(); const n = q.getModuleCount(), m = 4, k = Math.floor(cv.width / (n + m * 2)), o = Math.floor((cv.width - k * n) / 2), g = cv.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111';
+function dessinerQR(cv, texte, o2) {
+  o2 = o2 || {};
+  const dessiner = () => { const q = window.qrcode(0, 'M'); q.addData(texte); q.make(); const n = q.getModuleCount(), m = o2.marge == null ? 4 : o2.marge, k = Math.floor(cv.width / (n + m * 2)), o = Math.floor((cv.width - k * n) / 2), g = cv.getContext('2d');
+    if (o2.transparent) g.clearRect(0, 0, cv.width, cv.height); else { g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); } g.fillStyle = '#111';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(o + c * k, o + r * k, k, k); };
   if (window.qrcode) return dessiner();
   const s = document.createElement('script'); s.src = 'qrcode.js'; s.onload = dessiner; document.head.appendChild(s);
@@ -3952,7 +3998,7 @@ async function pointer(uid, nom, mode) {
 }
 const texteResultat = (r, nom) => r === 'arrivee' ? 'Arrivée enregistrée : ' + nom : r === 'depart' ? 'Départ enregistré : ' + nom : r === 'deja' ? nom + ' a déjà pointé son arrivée il y a moins de 30 minutes' : nom + ' a déjà pointé son arrivée et son départ aujourd\'hui';
 function chargerScript(src, cle) { return window[cle] ? Promise.resolve() : new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('Chargement impossible')); document.head.appendChild(s); }); }
-async function qrImage(texte, taille) { await chargerScript('qrcode.js', 'qrcode'); const cv = document.createElement('canvas'); cv.width = cv.height = taille || 300; dessinerQR(cv, texte); return cv.toDataURL('image/png'); }
+async function qrImage(texte, taille, o2) { await chargerScript('qrcode.js', 'qrcode'); const cv = document.createElement('canvas'); cv.width = cv.height = taille || 300; dessinerQR(cv, texte, o2); return cv.toDataURL('image/png'); }
 function carteHtml(u, qr) {
   const f = ficheDe(u.id), ph = f.photo ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.photo) + '&sz=w300' : '';
   return '<div class="cpro"><div class="cpro-t"><b><i>DG</i> IMPRIMERIE</b><span>ABIDJAN</span></div><div class="cpro-c"><div class="cpro-ph">' + (ph ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(ph) + '">' : '<span>' + esc(initiales(u.nom)) + '</span>') + '</div>' +
@@ -4055,11 +4101,22 @@ function formPointageManuel(u) {
   });
 }
 /* Lecture du QR code par la caméra : lecteur du navigateur s'il existe, sinon lecteur embarqué */
-function ouvrirScan() {
+function ouvrirScan(gen) {
   let flux = null, arret = false, lecteur = null; const vue = {};
   /* camera = true : la carte est lue par la caméra. Une carte qui reste devant l'objectif n'est comptée qu'une fois :
      elle doit avoir quitté l'image pendant 3 secondes avant d'être relue. */
+  const traiterGen = (texte, el, camera) => {
+    const t = String(texte || '').trim(), z = $('#scan-res', el); if (!t || !z) return;
+    if (camera) { const k = vue[t] || 0; vue[t] = Date.now(); if (Date.now() - k < 3000) return; }
+    if (/^https:\/\/[^/]*wave\.com\//i.test(t)) { z.className = 'scan-res info'; z.innerHTML = '<b>QR de paiement Wave</b>Ce code sert au client pour payer.'; return; }
+    const m = t.replace(/^DGI\|/, '').toUpperCase(), uid = Object.keys(ptg().fiches || {}).find(k => (ptg().fiches[k] || {}).mat === m), u = uid && S.data.users.find(x => x.id === uid);
+    if (u) { const f = ficheDe(uid), p = pointageDe(uid, jourTravail()); z.className = 'scan-res ' + (u.actif !== false ? 'ok' : 'ko'); z.innerHTML = '<b>' + esc(u.nom) + '</b>' + esc((f.poste || ROLES[u.role] || '') + ' · ' + m + ' · ' + (u.actif === false ? 'compte désactivé' : p && p.arrivee ? 'présent depuis ' + hm(toDate(p.arrivee)) : 'pas encore pointé aujourd\'hui')) + (peut('pointage') && estAdmin() ? '<button class="btn btn-clair btn-petit" data-act="ptg-scan" style="margin-top:8px">' + I('horloge') + 'Pointer cette carte</button>' : ''); return; }
+    const n = norm(t.replace(/^DGC\|/, '')), c = S.data.commandes.find(x => norm(x.numero) === n || x.id === t.replace(/^DGC\|/, ''));
+    if (c && peut('commandes')) { arret = true; fermerTout(); detailCommande(c.id); return; }
+    z.className = 'scan-res ko'; z.textContent = 'Code inconnu : ' + t.slice(0, 60);
+  };
   const traiter = async (texte, el, camera) => {
+    if (gen) return traiterGen(texte, el, camera);
     const mat = String(texte || '').replace(/^DGI\|/, '').trim().toUpperCase(), z = $('#scan-res', el); if (!mat || !z) return;
     if (camera) { const t = vue[mat] || 0; vue[mat] = Date.now(); if (Date.now() - t < 3000) return; }
     const uid = Object.keys(ptg().fiches || {}).find(k => (ptg().fiches[k] || {}).mat === mat), u = uid && S.data.users.find(x => x.id === uid && x.actif);
@@ -4068,9 +4125,9 @@ function ouvrirScan() {
     catch (e) { z.className = 'scan-res ko'; z.textContent = 'Enregistrement impossible. Vérifiez la connexion.'; }
   };
   modal({
-    titre: 'Scanner une carte',
-    corps: '<div class="scan-z"><video id="scan-v" playsinline muted></video><div class="scan-cadre"></div></div><div id="scan-res" class="scan-res info" role="status">Présentez le QR code de la carte devant la caméra.</div>' +
-      '<form id="f-scan" class="scan-f"><input name="mat" placeholder="ou tapez le matricule (DG-001)" autocomplete="off" aria-label="Matricule"><button class="btn btn-clair" type="submit">Pointer</button></form>',
+    titre: gen ? 'Scanner un QR code' : 'Scanner une carte',
+    corps: '<div class="scan-z"><video id="scan-v" playsinline muted></video><div class="scan-cadre"></div></div><div id="scan-res" class="scan-res info" role="status">' + (gen ? 'Carte professionnelle, bon de commande ou facture : présentez le QR code devant la caméra.' : 'Présentez le QR code de la carte devant la caméra.') + '</div>' +
+      '<form id="f-scan" class="scan-f"><input name="mat" placeholder="' + (gen ? 'ou tapez un n° de commande ou un matricule' : 'ou tapez le matricule (DG-001)') + '" autocomplete="off" aria-label="' + (gen ? 'Numéro ou matricule' : 'Matricule') + '"><button class="btn btn-clair" type="submit">' + (gen ? 'Chercher' : 'Pointer') + '</button></form>',
     pied: '<button class="btn btn-orange" data-ferme>Terminer</button>',
     ouvert: async el => {
       const vid = $('#scan-v', el), fs = $('#f-scan', el), z = $('#scan-res', el);
@@ -4095,7 +4152,7 @@ function ouvrirScan() {
           setTimeout(tour, 220);
         };
         tour();
-      } catch (e) { $('.scan-z', el).style.display = 'none'; z.textContent = 'Caméra indisponible ou refusée. Tapez le matricule inscrit sur la carte.'; }
+      } catch (e) { $('.scan-z', el).style.display = 'none'; z.textContent = gen ? 'Caméra indisponible ou refusée. Tapez le n° de la commande ou le matricule de la carte.' : 'Caméra indisponible ou refusée. Tapez le matricule inscrit sur la carte.'; }
     }
   });
 }
@@ -4117,7 +4174,7 @@ const lecteursHtml = m => { if (!estAdmin()) return ''; const r = lecteursDe(m);
 
 /* ============ Paiement Wave Business : le QR code du marchand, à faire scanner par le client ============ */
 const lienWave = () => { const u = String((S.params || {}).waveLien || '').trim(); try { const x = new URL(u); return x.protocol === 'https:' && /(^|\.)wave\.com$/i.test(x.hostname) ? x.href : ''; } catch (e) { return ''; } };
-function majWaveQr() { const l = lienWave(); if (!l) { S.waveQrImg = ''; S.waveQrLien = ''; return; } if (S.waveQrLien === l && S.waveQrImg) return; S.waveQrLien = l; qrImage(l, 520).then(q => { if (S.waveQrLien === l) { S.waveQrImg = q; $$('img.wave-qr, img.wave-qr-mini').forEach(i => { i.src = q; }); } }).catch(() => {}); }
+function majWaveQr() { const l = lienWave(); if (!l) { S.waveQrImg = ''; S.waveQrLien = ''; return; } if (S.waveQrLien === l && S.waveQrImg) return; S.waveQrLien = l; qrImage(l, 520).then(q => { if (S.waveQrLien === l) { S.waveQrImg = q; $$('img.wave-qr').forEach(i => { i.src = q; }); } }).catch(() => {}); qrImage(l, 360, { marge: 1, transparent: true }).then(q => { if (S.waveQrLien === l) { S.waveQrMini = q; $$('img.wave-qr-mini').forEach(i => { i.src = q; }); } }).catch(() => {}); }
 function ouvrirWave(montant, objet) {
   if (!lienWave()) return toast(estAdmin() ? 'Enregistrez d\'abord votre QR code Wave Business dans Paramètres.' : 'Le QR code Wave Business n\'est pas encore enregistré.', true);
   majWaveQr();
@@ -4187,12 +4244,35 @@ const FLUX_ACC = (() => {
 /* Le QR de paiement n'apparaît qu'à ceux qui encaissent (direction, gérant, caisse) */
 function qrHeroHtml() {
   if (!peut('comptoir')) return '';
-  if (lienWave()) { majWaveQr(); return '<button class="hx-qr" data-act="wave-qr" aria-label="Afficher le QR code Wave Business"><img class="wave-qr-mini" alt="QR code Wave Business" src="' + (S.waveQrImg || '') + '"><span>Payer par Wave</span></button>'; }
-  return estAdmin() ? '<a class="hx-qr vide" href="#/parametres" aria-label="Ajouter le QR code Wave Business">' + I('qr') + '<span>Ajouter QR Wave</span></a>' : '';
+  if (lienWave()) { majWaveQr(); return '<button class="hx-qr" data-act="wave-qr" aria-label="Scanner et payer via Wave : afficher le QR code en grand"><em class="v1" aria-hidden="true">Scanner &amp; payer</em><img class="wave-qr-mini" alt="QR code Wave Business" src="' + (S.waveQrMini || '') + '"><em class="v2" aria-hidden="true">via Wave</em></button>'; }
+  return estAdmin() ? '<a class="hx-qr vide" href="#/parametres" aria-label="Ajouter le QR code Wave Business"><em class="v1" aria-hidden="true">Ajouter</em>' + I('qr') + '<em class="v2" aria-hidden="true">QR Wave</em></a>' : '';
+}
+/* Dix décors animés derrière l'en-tête, au choix dans Messages et accueil */
+const FONDS_ACC = [['ondes', 'Ondes de couleurs'], ['aurore', 'Aurore lumineuse'], ['bulles', 'Bulles d\'encre'], ['trame', 'Trame d\'impression'], ['rayons', 'Rayons DG'], ['confettis', 'Confettis CMJN'], ['vagues', 'Vagues douces'], ['rubans', 'Rubans de papier'], ['reperes', 'Repères d\'imprimeur'], ['etoiles', 'Étincelles dorées'], ['aucun', 'Sans décor (fond uni)']];
+const TRANS_ACC = [['gauche', 'Glisse vers la gauche'], ['droite', 'Glisse vers la droite'], ['fondu', 'Fondu enchaîné'], ['flou', 'Apparition floutée'], ['zoomav', 'Zoom avant lent'], ['zoomar', 'Zoom arrière'], ['loin', 'Arrive de loin'], ['rideau', 'Rideau qui s\'ouvre'], ['retour', 'Retournement 3D'], ['hasard', 'Au hasard, une différente à chaque image']];
+const fondAcc = () => { const m = S.f.fondVar || acc().fond; return FONDS_ACC.some(x => x[0] === m) ? m : 'ondes'; };
+const transAcc = () => { const m = S.f.transVar || acc().trans; return TRANS_ACC.some(x => x[0] === m) ? m : 'gauche'; };
+const CMJN = ['#1EA0E6', '#E5007E', '#FFC400', '#F5A623', '#8E24AA', '#00A86B'];
+function fondHtml(k) {
+  const sp = (n, f) => Array.from({ length: n }, (x, i) => f(i)).join('');
+  const corps = {
+    ondes: () => FLUX_ACC,
+    aurore: () => '<i class="a1"></i><i class="a2"></i><i class="a3"></i>',
+    bulles: () => sp(14, i => '<i style="--x:' + ((i * 37) % 100) + '%;--s:' + (8 + (i * 7) % 22) + 'px;--d:' + (i * 0.9).toFixed(1) + 's;--t:' + (7 + i % 5) + 's;--c:' + CMJN[i % 6] + '"></i>'),
+    trame: () => '<i></i>',
+    rayons: () => '<i></i>',
+    confettis: () => sp(22, i => '<i style="--x:' + ((i * 29) % 100) + '%;--d:' + (i * 0.45).toFixed(2) + 's;--t:' + (5 + i % 4) + 's;--c:' + CMJN[i % 6] + ';--r:' + (i * 47 % 360) + 'deg"></i>'),
+    vagues: () => '<svg viewBox="0 0 1200 170" preserveAspectRatio="none">' + [['#1EA0E6', 112, .16], ['#E5007E', 126, .14], ['#FFC400', 140, .2]].map((w, i) => '<path class="w' + i + '" fill="' + w[0] + '" opacity="' + w[2] + '" d="M0 ' + w[1] + ' Q150 ' + (w[1] - 24) + ' 300 ' + w[1] + ' T600 ' + w[1] + ' T900 ' + w[1] + ' T1200 ' + w[1] + ' V170 H0z"/>').join('') + '</svg>',
+    rubans: () => '<i></i>',
+    reperes: () => '<svg viewBox="0 0 400 170" preserveAspectRatio="none"><g stroke="#2F3A4A" stroke-width="1.2" fill="none" opacity=".32"><path d="M8 26h14M26 8v14M392 26h-14M374 8v14M8 144h14M26 162v-14M392 144h-14M374 162v-14"/></g>' + [[60, 40, '#1EA0E6'], [200, 120, '#E5007E'], [330, 60, '#FFC400']].map(r => '<g class="rg" transform="translate(' + r[0] + ' ' + r[1] + ')"><circle r="11" stroke="' + r[2] + '" fill="none" stroke-width="1.5"/><circle r="5" stroke="' + r[2] + '" fill="none" stroke-width="1.5"/><path d="M-16 0h32M0 -16v32" stroke="' + r[2] + '" stroke-width="1.2"/></g>').join('') + '</svg>',
+    etoiles: () => sp(16, i => '<i style="--x:' + ((i * 41) % 96 + 2) + '%;--y:' + ((i * 23) % 84 + 6) + '%;--d:' + (i * 0.37).toFixed(2) + 's;--s:' + (6 + i % 4 * 3) + 'px"></i>'),
+    aucun: () => ''
+  };
+  return '<div class="hx-fond fd-' + k + '" aria-hidden="true">' + (corps[k] || corps.ondes)() + '</div>';
 }
 function enteteHtml() {
   const v = enteteAcc(), ph = S.user ? ficheDe(S.user.uid).photo : '';
-  return '<div class="acc-tete"><div class="hx hx-' + v + '">' + FLUX_ACC + (v === 'h' ? dateHtml('h') : '') +
+  return '<div class="acc-tete"><div class="hx hx-' + v + '">' + fondHtml(fondAcc()) + (v === 'h' ? dateHtml('h') : '') +
     '<div class="hx-id">' + (ph ? '<img class="hx-ph" alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(ph) + '&sz=w400">' : '<span class="hx-ph">' + esc(initiales(S.profil.nom)) + '</span>') +
     '<div class="hx-nom"><p class="hx-bj">' + esc(salutLigne()) + '</p><h1>' + esc(nomComplet()) + '</h1><a class="hx-esp" href="#/moi">' + I(role() === 'pdg' ? 'bouclier' : 'equipe') + '<span>' + (role() === 'pdg' ? 'Espace PDG' : 'Mon espace') + '</span>' + I('chevron') + '</a></div>' +
     qrHeroHtml() + '<button class="btn-icone hx-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></div>' +
@@ -4436,7 +4516,13 @@ const ACT = {
   'real-copier': async d => { const x = reals().find(y => y.id === d.id); if (!x) return; try { await navigator.clipboard.writeText(lienPublic(x)); toast('Lien copié : collez-le dans votre message au client'); } catch (e) { modal({ titre: 'Lien du travail', corps: '<p class="muet">Copiez ce lien :</p><input readonly value="' + esc(lienPublic(x)) + '" style="width:100%;min-height:44px;padding:8px" onfocus="this.select()">', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); } },
   'real-suppr': async d => { if (!estAdmin()) return; if (!await confirmer('Retirer ce travail de la bibliothèque ? L\'image reste dans votre Google Drive.', 'Retirer', true)) return; sauverReals(((S.realisations || {}).items || []).filter(x => x.id !== d.id), 'Travail retiré'); page(); },
   'ptg-moi': async () => { if (ptg().libre !== true) return toast('Présentez votre carte au responsable pour pointer.', true); try { const r = await pointer(S.user.uid, S.profil.nom, 'soi'); toast(r === 'arrivee' ? 'Votre arrivée est enregistrée' : r === 'depart' ? 'Votre départ est enregistré' : r === 'deja' ? 'Vous avez pointé votre arrivée il y a moins de 30 minutes' : 'Votre journée est déjà pointée', r === 'deja'); } catch (e) { toast('Pointage impossible. Vérifiez la connexion.', true); } },
-  'ptg-scan': () => ouvrirScan(),
+  'ptg-scan': () => { fermerTout(); ouvrirScan(); },
+  'scan-gen': () => ouvrirScan(true),
+  'pin-oubli': () => modal({ titre: 'Refaire mon code PIN', corps: '<p class="muet" style="margin-top:0">Saisissez le mot de passe de votre compte. L\'ancien code sera effacé et vous en choisirez un nouveau (4 à 6 chiffres).</p><form id="f-pin-oubli">' + champ('Mot de passe du compte', '<input name="mdp" type="password" autocomplete="current-password" required>') + '</form>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" data-ok>Continuer</button>',
+    ouvert: el => { const f = $('#f-pin-oubli', el), go = async e => { if (e) e.preventDefault(); const m = v(f, 'mdp'); if (!m) return;
+      try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, m)); await db.collection('secrets').doc(S.user.uid).set({ pinHash: null, pinSel: null }, { merge: true }); S.secret = Object.assign({}, S.secret, { pinHash: null, pinSel: null }); journaliser('securite', 'Code PIN effacé avec le mot de passe (code oublié)'); fermerTout(); page(); toast('Choisissez votre nouveau code PIN'); }
+      catch (err) { toast((err.code || '').match(/wrong-password|invalid-credential/) ? 'Mot de passe incorrect.' : 'Erreur : ' + (err.message || err.code), true); } };
+      f.onsubmit = go; $('[data-ok]', el).onclick = go; } }),
   'ptg-cartes': () => imprimerCartes(personnel()),
   'ptg-carte-une': d => imprimerCartes(personnel().filter(u => u.id === d.id)),
   'ptg-manuel': d => { const u = personnel().find(x => x.id === d.id); if (u && estAdmin()) formPointageManuel(u); },
