@@ -2083,7 +2083,7 @@ function cptRendreServices() {
   const actifs = S.data.produits.filter(p => p.actif !== false), dans = id => S.cpt.lignes.filter(l => l.produitId === id).length;
   $('#cpt-fam').innerHTML = '<button class="puce' + (!S.cpt.fam ? ' actif' : '') + '" data-act="cpt-fam" data-k="">Toutes</button>' + FAMILLES_PRS.filter(f => actifs.some(p => familleDe(p) === f[0])).map(f => { const n = S.cpt.lignes.filter(l => (l.famille || familleDe(l)) === f[0]).length; return '<button class="puce' + (S.cpt.fam === f[0] ? ' actif' : '') + '" data-act="cpt-fam" data-k="' + f[0] + '"><b class="fam-l">' + f[0] + '</b> ' + esc(f[1]) + (n ? '<em>' + n + '</em>' : '') + '</button>'; }).join('');
   const l = cptServices();
-  $('#cpt-services').innerHTML = l.length ? l.map(p => { const n = dans(p.id); return '<button class="svc' + (S.cpt.serviceId === p.id ? ' actif' : '') + (n ? ' coche' : '') + '" data-act="cpt-svc" data-id="' + p.id + '"><span class="svc-ck" data-act="cpt-coche" data-id="' + p.id + '" role="checkbox" aria-checked="' + (n ? 'true' : 'false') + '" aria-label="Cocher ' + esc(p.nom) + '">' + (n ? I('ok') : '') + '</span><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : (aRecette(p) ? 'prix calculé' : 'prix à saisir')) + '</span></button>'; }).join('')
+  $('#cpt-services').innerHTML = l.length ? l.map(p => { const n = dans(p.id); return '<button class="svc' + (S.cpt.serviceId === p.id ? ' actif' : '') + (n ? ' coche' : '') + '" data-act="cpt-svc" data-id="' + p.id + '"><span class="svc-ck" data-act="cpt-coche" data-id="' + p.id + '" role="checkbox" aria-checked="' + (n ? 'true' : 'false') + '" aria-label="Cocher ' + esc(p.nom) + '">' + (n ? I('ok') : '') + '</span>' + (p.photo ? '<img class="svc-ph" alt="" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(p.photo) + '&sz=w300">' : '') + '<b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : (aRecette(p) ? 'prix calculé' : 'prix à saisir')) + '</span></button>'; }).join('')
     : '<p class="muet" style="margin:0">Aucun service. ' + (estAdmin() ? 'Installez les services DG depuis le Catalogue.' : '') + '</p>';
 }
 function cptRendreConfig() {
@@ -2493,7 +2493,7 @@ PAGES.catalogue = function () {
     (S.data.produits.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cat" type="search" placeholder="Rechercher un service…" value="' + esc(S.f.catQ) + '" aria-label="Rechercher"></label></div>' +
       noms.map(n => '<div class="carte" style="margin-bottom:14px"><div class="carte-pad" style="padding-bottom:4px"><h2 style="margin:0">' + esc(n) + '</h2></div><div class="tableau-wrap"><table class="tab tab-pile"><tbody>' +
         cats[n].sort((a, b) => a.nom.localeCompare(b.nom)).map(p => { const r = admin && aRecette(p) ? calculer(p, Object.assign(cfgDefaut(p), { qte: 100 }), null) : null;
-          return '<tr' + (admin ? ' class="clic" data-act="modifier-produit" data-id="' + p.id + '"' : '') + '><td><div class="fort">' + esc(p.nom) + '</div><div class="muet">par ' + esc(p.unite || 'unité') + (p.calc && p.calc.format ? ' · ' + esc(p.calc.format) : '') + '</div></td>' +
+          return '<tr' + (admin ? ' class="clic" data-act="modifier-produit" data-id="' + p.id + '"' : '') + '><td><div class="cat-n">' + (p.photo ? '<img class="cat-ph" alt="" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(p.photo) + '&sz=w120">' : '') + '<div><div class="fort">' + esc(p.nom) + '</div><div class="muet">par ' + esc(p.unite || 'unité') + (p.calc && p.calc.format ? ' · ' + esc(p.calc.format) : '') + '</div></div></div></td>' +
             '<td>' + (aRecette(p) ? badge('Recette', 'b-bleu') : '') + (r && r.cout && num(p.prix) && num(p.prix) * 100 < r.cout ? ' ' + badge('Sous le coût', 'b-rouge') : '') + '</td>' +
             (admin ? '<td class="num muet">' + (r && r.cout ? 'coût ' + fcfa(r.cout / 100) : '') + '</td>' : '') +
             '<td class="num">' + (num(p.prix) ? '<b>' + fcfa(p.prix) + '</b>' + ((p.paliers || []).length || (p.paliersCouleur || []).length ? '<div class="muet">dégressif</div>' : '') : badge(aRecette(p) ? 'Prix calculé' : 'Prix à définir', aRecette(p) ? 'b-gris' : 'b-orange')) + '</td>' + (p.actif === false ? '<td>' + badge('Masqué') + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>').join('')
@@ -2511,6 +2511,7 @@ function formProduit(p) {
   const rowsU = l => l.map(u => '<div class="rl" data-u><select data-k="articleId">' + optArt(u.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(u.qte == null ? 1 : u.qte) + '" aria-label="Quantité par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
   const rowsO = l => l.map(o => '<div class="rl ro" data-o><input data-k="nom" value="' + esc(o.nom || '') + '" placeholder="Nom (ex. Plastification)" aria-label="Nom de la finition"><select data-k="articleId">' + optArt(o.articleId) + '</select><input data-k="qte" inputmode="decimal" value="' + esc(o.qte == null ? 1 : o.qte) + '" aria-label="Quantité par exemplaire"><input data-k="minutes" inputmode="decimal" value="' + esc(o.minutes || 0) + '" aria-label="Minutes par exemplaire"><button type="button" class="btn-icone" data-del aria-label="Retirer">' + I('x') + '</button></div>').join('');
   const corps = '<form id="f-prod"><datalist id="dl-cat">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
+    '<div class="prod-ph"><div class="prod-ph-v">' + (p.photo ? '<img alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(p.photo) + '&sz=w300">' : I('image')) + '</div><div><b>Photo du service</b><span class="muet">Elle s\'affiche au comptoir et dans le catalogue. Le logo DG est ajouté automatiquement.</span><div class="actions" style="margin-top:6px"><label class="btn btn-clair btn-petit">' + I('image') + (p.photo ? 'Changer la photo' : 'Ajouter une photo') + '<input type="file" accept="image/*" name="photoF" hidden></label>' + (p.photo ? '<button type="button" class="btn btn-clair btn-petit" id="b-ph-x">' + I('x') + 'Retirer</button>' : '') + '</div></div></div>' +
     champ('Nom du service', input('nom', p.nom, 'required placeholder="Ex. : Bulletin scolaire A4"')) +
     '<div class="ligne-champs">' + champ('Catégorie', input('categorie', p.categorie, 'list="dl-cat"')) + champ('Unité de vente', input('unite', p.unite, 'placeholder="page, exemplaire, carte…"')) + '</div>' +
     champ('Famille dans les devis et commandes', select('famille', [{ v: '', l: 'Automatique (' + libFam(familleDe(Object.assign({}, p, { famille: '' }))) + ')' }].concat(FAMILLES_PRS.map(f => ({ v: f[0], l: f[0] + ' · ' + f[1] }))), p.famille || '')) +
@@ -2552,8 +2553,14 @@ function formProduit(p) {
       $('#add-u', el).onclick = () => { const l = lireU(); l.push({ articleId: '', qte: 1 }); $('#rows-u', el).innerHTML = rowsU(l); };
       $('#add-o', el).onclick = () => { const l = $$('[data-o]', el).map(r => ({ nom: r.querySelector('[data-k=nom]').value, articleId: r.querySelector('[data-k=articleId]').value, qte: r.querySelector('[data-k=qte]').value, minutes: r.querySelector('[data-k=minutes]').value })); l.push({ nom: '', qte: 1, minutes: 0 }); $('#rows-o', el).innerHTML = rowsO(l); };
       el.addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (d) { d.parentElement.remove(); apercu(); } });
-      $('#b-prod', el).onclick = () => {
+      let photoF = null, photoX = false;
+      f.photoF.onchange = () => { photoF = f.photoF.files[0] || null; if (!photoF) return; photoX = false; const u = URL.createObjectURL(photoF); $('.prod-ph-v', el).innerHTML = '<img alt="" src="' + u + '">'; };
+      if ($('#b-ph-x', el)) $('#b-ph-x', el).onclick = () => { photoX = true; photoF = null; $('.prod-ph-v', el).innerHTML = I('image'); };
+      $('#b-prod', el).onclick = async () => {
         const d = lire(); if (!d.nom) return toast('Le nom est obligatoire.', true);
+        if (photoX) d.photo = null;
+        if (photoF) { const b = $('#b-prod', el); b.disabled = true; b.textContent = 'Envoi de la photo…';
+          try { d.photo = await envoyerImageDrive(await fichierTamponne(photoF), 'service-' + d.nom, 'image'); } catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; return toast('Photo non envoyée : ' + (e.message || e), true); } }
         d.updatedAt = now();
         if (p.id && (num(d.prix) !== num(p.prix) || num(d.prixCouleur) !== num(p.prixCouleur))) journaliser('prix', '« ' + d.nom + ' » : ' + fcfa(p.prix) + ' → ' + fcfa(d.prix) + (num(d.prixCouleur) !== num(p.prixCouleur) ? ' · couleur ' + fcfa(p.prixCouleur) + ' → ' + fcfa(d.prixCouleur) : ''));
         if (p.id) ecrire(db.collection('produits').doc(p.id).update(d)); else ecrire(db.collection('produits').add(Object.assign(d, { createdAt: now() })));
@@ -2594,6 +2601,19 @@ function stockImages(l, gere) {
       '<div class="st-b">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '<span>' + (gere ? '<button class="btn-icone" data-act="achat" data-id="' + a.id + '" aria-label="Achat" title="Achat">' + I('entree') + '</button>' : '') + '<button class="btn-icone" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock" title="Sortie">' + I('sortieStock') + '</button></span></div></div>'; }).join('') + '</div>';
 }
 /* Retire un fond uni : remplissage depuis les bords, puis l'article est centré sur un carré blanc avec une ombre douce */
+/* v42 — logo DG apposé en bas à droite de chaque photo d'article ou de service */
+function tamponLogo(src) {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+  return new Promise(ok => { const im = new Image(); im.onload = () => { const g = c.getContext('2d'), lw = Math.round(c.width * 0.17), lh = Math.round(im.height * lw / im.width), x = c.width - lw - Math.round(c.width * 0.024), y = c.height - lh - Math.round(c.height * 0.02);
+      g.save(); g.shadowColor = 'rgba(255,255,255,.95)'; g.shadowBlur = Math.max(4, Math.round(lw * 0.07)); g.drawImage(im, x, y, lw, lh); g.restore(); g.drawImage(im, x, y, lw, lh); ok(c); };
+    im.onerror = () => ok(c); im.src = 'logo-tampon.png'; });
+}
+async function fichierTamponne(file) {
+  const u = URL.createObjectURL(file), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Image illisible')); i.src = u; });
+  const k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+  const t = await tamponLogo(c), blob = await new Promise(r => t.toBlob(r, 'image/jpeg', 0.9)); return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+}
 function detourer(img, tol, retirer) {
   const k = Math.min(1, 900 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
@@ -2633,7 +2653,7 @@ function formPhotoArticle(a) {
       f.det.onchange = maj; f.tol.oninput = maj;
       if ($('#b-sp-x', el)) $('#b-sp-x', el).onclick = async () => { await ecrire(db.collection('stock').doc(a.id).update({ photo: null, updatedAt: now() }), 'Photo retirée'); fermer(); };
       b.onclick = async () => { if (!rendu) return; b.disabled = true; b.textContent = 'Envoi…';
-        try { const blob = await new Promise(r => rendu.toBlob(r, 'image/jpeg', 0.9)); const id = await envoyerImageDrive(new File([blob], 'stock.jpg', { type: 'image/jpeg' }), 'stock-' + a.nom, 'image');
+        try { const tc = await tamponLogo(rendu), blob = await new Promise(r => tc.toBlob(r, 'image/jpeg', 0.9)); const id = await envoyerImageDrive(new File([blob], 'stock.jpg', { type: 'image/jpeg' }), 'stock-' + a.nom, 'image');
           await ecrire(db.collection('stock').doc(a.id).update({ photo: id, updatedAt: now() }), 'Photo enregistrée'); journaliser('stock', 'Photo de l\'article « ' + a.nom + ' »'); fermer(); }
         catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; toast('Erreur : ' + (e.message || e), true); } }; } });
 }

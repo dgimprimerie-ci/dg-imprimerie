@@ -1808,3 +1808,17 @@ html:not(.pc) .nav button.grp{background:none;border:0;padding:0;text-align:left
   html.pc .acc-duo>.tk-zone{background:var(--carte);border:1px solid var(--bord);border-radius:var(--arr,18px);padding:16px}
   html.pc .acc-duo>.tk-zone .tk{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* ===== v42 — Photos des services : comptoir, catalogue, fiche ===== */
+.svc-ph{display:block;width:calc(100% + 26px);margin:-11px -13px 6px;aspect-ratio:16/10;object-fit:cover;border-radius:11px 11px 0 0;background:#fff;border-bottom:1px solid var(--bord)}
+.svc:has(.svc-ph){padding-left:13px}
+.svc:has(.svc-ph) .svc-ck{top:8px;left:8px;transform:none;z-index:2;background:rgba(255,255,255,.92)}
+.svc.coche:has(.svc-ph) .svc-ck{background:var(--vert)}
+.cat-n{display:flex;align-items:center;gap:10px}
+.cat-ph{width:44px;height:44px;border-radius:9px;object-fit:cover;flex:none;border:1px solid var(--bord);background:#fff}
+.prod-ph{display:flex;gap:14px;align-items:center;padding:10px;border:1px dashed var(--bord);border-radius:14px;margin-bottom:12px}
+.prod-ph-v{width:84px;height:84px;border-radius:12px;overflow:hidden;flex:none;display:grid;place-items:center;background:var(--fond);color:var(--gris)}
+.prod-ph-v img{width:100%;height:100%;object-fit:cover}
+.prod-ph-v svg{width:30px;height:30px}
+.prod-ph b{display:block}
+.prod-ph .muet{font-size:12.5px}
