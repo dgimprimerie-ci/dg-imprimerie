@@ -1508,3 +1508,13 @@ img.acc-ph{object-position:50% 0}
 .st-prev canvas{max-width:100%;height:auto;border-radius:8px}.st-prev span,.st-avant span{font-size:12px;font-weight:700;color:var(--gris)}
 .st-avant{display:flex;align-items:center;gap:10px;margin-bottom:10px}.st-avant img{width:72px;height:72px;object-fit:contain;border:1px solid var(--bord);border-radius:10px;background:#fff}
 @media (max-width:900px){.st-g{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.st-v{margin-left:0}.st-i b{font-size:13px}}
+/* ===== v32 : langue arabe (droite à gauche) ===== */
+[dir=rtl] body{font-family:Archivo,"Naskh DG",sans-serif}
+[dir=rtl] .ar,[lang=ar] .rub header b,[lang=ar] .plus-h,[lang=ar] .bil-t h2,[lang=ar] .acc-b b{font-family:"Naskh DG",Archivo,sans-serif}
+[dir=rtl] .bil-c{border-left-width:1px;border-right:5px solid var(--c)}
+[dir=rtl] .ou-l>svg,[dir=rtl] .ap-lien>svg,[dir=rtl] .rub-l a>svg{transform:scaleX(-1)}
+[dir=rtl] .tk-b{border-left-width:1px!important;border-right:4px solid var(--k)!important}
+@media (max-width:900px){[dir=rtl] .fab-qr{right:auto;left:14px}}
+[dir=rtl] .topbar{direction:ltr}
+[dir=rtl] .badge,[dir=rtl] .tk-b span,[dir=rtl] .bil-c small,[dir=rtl] .muet,[dir=rtl] .hx-t small{unicode-bidi:plaintext}
+[dir=rtl] .bil-c b,[dir=rtl] .bil-gros b,[dir=rtl] .bil-3 b,[dir=rtl] .stat b,[dir=rtl] .stat .v{unicode-bidi:plaintext;text-align:right}

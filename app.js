@@ -68,6 +68,27 @@ function appliquerModele(k) {
   set('--fond', fo); set('--carte', ca); set('--texte', tx); set('--gris', mu); set('--bord', bd);
 }
 appliquerAff(affActuel()); appliquerCoul(coulActuelle()); if (modeleActuel()) appliquerModele(modeleActuel());
+/* ============ Langue de l'application : français, arabe, anglais ============
+   Étape 1 : menus, accueil, boutons. La traduction se fait à l'affichage : le texte français reste la référence. */
+const DICO = {"Accueil": ["الرئيسية", "Home"], "Comptoir": ["الكونتوار", "Counter"], "Atelier": ["الورشة", "Workshop"], "Livraisons": ["التسليمات", "Deliveries"], "Commandes et devis": ["الطلبات وعروض الأسعار", "Orders and quotes"], "Commandes": ["الطلبات", "Orders"], "Clients": ["الزبائن", "Customers"], "Réalisations": ["الأعمال المنجزة", "Portfolio"], "Banque graphique": ["البنك الجرافيكي", "Graphics bank"], "Vitrine en ligne": ["الواجهة الإلكترونية", "Online showcase"], "Catalogue et tarifs": ["الكتالوج والأسعار", "Catalogue and prices"], "Calculateur": ["الحاسبة", "Calculator"], "Facturation": ["الفوترة", "Invoicing"], "Caisse et dépenses": ["الصندوق والمصاريف", "Cash and expenses"], "Stock et achats": ["المخزون والمشتريات", "Stock and purchases"], "Établissements": ["المؤسسات", "Schools"], "DG Éditions": ["دي جي للنشر", "DG Publishing"], "Cellule scientifique": ["الخلية العلمية", "Scientific unit"], "Éducation et formation": ["التربية والتكوين", "Education and training"], "Espace PDG": ["فضاء المدير العام", "CEO space"], "Mon espace": ["فضائي", "My space"], "Mon espace PDG": ["فضائي (المدير العام)", "My CEO space"], "Projet d'école": ["مشروع المدرسة", "School project"], "Finances du groupe": ["مالية المجموعة", "Group finances"], "Rapports": ["التقارير", "Reports"], "Messages et accueil": ["الرسائل والاستقبال", "Messages and home"], "Pointage et cartes": ["الحضور والبطاقات", "Attendance and cards"], "Équipe": ["الفريق", "Team"], "Paramètres": ["الإعدادات", "Settings"], "Plus": ["المزيد", "More"], "Stock": ["المخزون", "Stock"], "Ma carte": ["بطاقتي", "My card"], "Opérations": ["العمليات", "Operations"], "Commercial": ["التجاري", "Sales"], "Pôles": ["الأقطاب", "Divisions"], "Direction": ["الإدارة", "Management"], "Réglages": ["الضبط", "Settings"], "OPÉRATIONS": ["العمليات", "OPERATIONS"], "COMMERCIAL": ["التجاري", "SALES"], "PÔLES": ["الأقطاب", "DIVISIONS"], "DIRECTION": ["الإدارة", "MANAGEMENT"], "RÉGLAGES": ["الضبط", "SETTINGS"], "Mes pages fréquentes": ["صفحاتي المتكررة", "My frequent pages"], "Toutes les rubriques": ["جميع الأبواب", "All sections"], "Réglages et outils": ["الضبط والأدوات", "Settings and tools"], "1. Tableau de bord": ["1. لوحة القيادة", "1. Dashboard"], "2. Ventes et clientèle": ["2. المبيعات والزبائن", "2. Sales and customers"], "3. Production et logistique": ["3. الإنتاج واللوجستيك", "3. Production and logistics"], "4. Finance et comptabilité": ["4. المالية والمحاسبة", "4. Finance and accounting"], "5. Stocks et approvisionnement": ["5. المخزون والتموين", "5. Stock and supply"], "6. Groupe et développement": ["6. المجموعة والتطوير", "6. Group and development"], "7. Administration et direction": ["7. الإدارة والتسيير", "7. Administration and management"], "Accueil, rapports, alertes et activité du jour": ["الرئيسية والتقارير والتنبيهات ونشاط اليوم", "Home, reports, alerts and daily activity"], "Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne": ["الكونتوار والطلبات وعروض الأسعار والزبائن والكتالوج والأسعار والواجهة الإلكترونية", "Counter, orders, quotes, customers, catalogue, prices and online showcase"], "Atelier, réalisations, livraisons et suivi des travaux": ["الورشة والأعمال المنجزة والتسليمات وتتبع الأشغال", "Workshop, portfolio, deliveries and job tracking"], "Facturation, caisse, dépenses, finances du groupe et calculateur": ["الفوترة والصندوق والمصاريف ومالية المجموعة والحاسبة", "Invoicing, cash, expenses, group finances and calculator"], "Stock, achats, fournisseurs et consommables": ["المخزون والمشتريات والموردون والمستهلكات", "Stock, purchases, suppliers and consumables"], "DG Éditions, établissements, projet d'école, éducation, cellule scientifique": ["دي جي للنشر والمؤسسات ومشروع المدرسة والتربية والخلية العلمية", "DG Publishing, schools, school project, education, scientific unit"], "Équipe, pointage, cartes, banque graphique, messages, espace PDG et paramètres": ["الفريق والحضور والبطاقات والبنك الجرافيكي والرسائل وفضاء المدير العام والإعدادات", "Team, attendance, cards, graphics bank, messages, CEO space and settings"], "Apparence de l'écran": ["مظهر الشاشة", "Screen appearance"], "Langue de l'application": ["لغة التطبيق", "App language"], "Ma carte professionnelle": ["بطاقتي المهنية", "My professional card"], "Page Facebook de l'imprimerie": ["صفحة المطبعة على فيسبوك", "Print shop Facebook page"], "Aide et guide d'utilisation": ["المساعدة ودليل الاستعمال", "Help and user guide"], "Se déconnecter": ["تسجيل الخروج", "Log out"], "La page publique de l'imprimerie": ["الصفحة العامة للمطبعة", "The print shop public page"], "Toutes les fiches d'aide, page par page": ["جميع بطاقات المساعدة، صفحة بصفحة", "All help sheets, page by page"], "Imprimerie, compte, sécurité": ["المطبعة والحساب والأمان", "Print shop, account, security"], "Mon espace et ma carte": ["فضائي وبطاقتي", "My space and my card"], "Bonjour Monsieur le PDG,": ["صباح الخير سيدي المدير العام،", "Good morning, Mr CEO,"], "Bon après-midi Monsieur le PDG,": ["مساء الخير سيدي المدير العام،", "Good afternoon, Mr CEO,"], "Bonsoir Monsieur le PDG,": ["مساء الخير سيدي المدير العام،", "Good evening, Mr CEO,"], "Bonjour Madame la PDG,": ["صباح الخير سيدتي المديرة العامة،", "Good morning, Madam CEO,"], "Bonjour,": ["صباح الخير،", "Good morning,"], "Bon après-midi,": ["مساء الخير،", "Good afternoon,"], "Bonsoir,": ["مساء الخير،", "Good evening,"], "Bonjour Monsieur,": ["صباح الخير سيدي،", "Good morning, Sir,"], "Bonjour Madame,": ["صباح الخير سيدتي،", "Good morning, Madam,"], "Payer par Wave": ["ادفع عبر Wave", "Pay with Wave"], "Ajouter QR Wave": ["إضافة رمز Wave", "Add Wave QR"], "Nouveau devis": ["عرض سعر جديد", "New quote"], "Nouvelle commande": ["طلب جديد", "New order"], "Encaissement": ["تحصيل", "Payment"], "Livraison": ["تسليم", "Delivery"], "Situation de la caisse": ["وضعية الصندوق", "Cash position"], "Caisse saine": ["صندوق سليم", "Healthy cash"], "Caisse tendue": ["صندوق متوتر", "Tight cash"], "Caisse vide": ["صندوق فارغ", "Empty cash"], "Caisse en déficit": ["صندوق بعجز", "Cash deficit"], "Encaissé aujourd'hui": ["المحصّل اليوم", "Collected today"], "Argent disponible": ["المال المتوفر", "Available cash"], "Reste à encaisser": ["الباقي للتحصيل", "Still to collect"], "Dépenses du jour": ["مصاريف اليوم", "Today’s expenses"], "Suivi quotidien des commandes": ["المتابعة اليومية للطلبات", "Daily order tracking"], "Reçues aujourd'hui": ["المستلمة اليوم", "Received today"], "En attente": ["في الانتظار", "Waiting"], "En production": ["في الإنتاج", "In production"], "Prêtes à livrer": ["جاهزة للتسليم", "Ready to deliver"], "Touches rapides du comptoir": ["أزرار الكونتوار السريعة", "Quick counter keys"], "Nos derniers travaux": ["آخر أعمالنا", "Our latest work"], "Voir tout": ["عرض الكل", "See all"], "Travaux en cours": ["أشغال جارية", "Jobs in progress"], "Chiffres du jour": ["أرقام اليوم", "Today’s figures"], "Chiffre d'affaires": ["رقم الأعمال", "Turnover"], "Encaissements": ["التحصيلات", "Payments"], "Notifications": ["الإشعارات", "Notifications"], "Fermer": ["إغلاق", "Close"], "Annuler": ["إلغاء", "Cancel"], "Enregistrer": ["حفظ", "Save"], "Confirmer": ["تأكيد", "Confirm"], "Modifier": ["تعديل", "Edit"], "Supprimer": ["حذف", "Delete"], "Ajouter": ["إضافة", "Add"], "Rechercher": ["بحث", "Search"], "Imprimer": ["طباعة", "Print"], "Télécharger": ["تحميل", "Download"], "Retirer": ["إزالة", "Remove"], "Copier": ["نسخ", "Copy"], "Ouvrir": ["فتح", "Open"], "Terminer": ["إنهاء", "Finish"], "Images": ["الصور", "Images"], "Liste": ["القائمة", "List"], "Tous": ["الكل", "All"], "Tout": ["الكل", "All"], "Achat": ["شراء", "Purchase"], "Sortie": ["إخراج", "Issue"], "Nouvel article": ["مادة جديدة", "New item"], "Nouvel achat": ["شراء جديد", "New purchase"], "Ajouter une photo": ["إضافة صورة", "Add a photo"], "Sous le seuil": ["تحت الحد الأدنى", "Below minimum"], "Banque de modèles": ["بنك النماذج", "Model bank"], "Couleurs": ["الألوان", "Colours"], "Style": ["النمط", "Style"], "Langue": ["اللغة", "Language"], "Réglage propre à cet appareil": ["ضبط خاص بهذا الجهاز", "Setting for this device only"], "en préparation": ["قيد الإعداد", "in progress"], "Langue de l'application aujourd'hui": ["لغة التطبيق الحالية", "Current app language"], "Arabe, écrit de droite à gauche": ["العربية، تُكتب من اليمين إلى اليسار", "Arabic, written right to left"], "Anglais": ["الإنجليزية", "English"], "Imprimerie": ["المطبعة", "Print shop"], "Mon compte": ["حسابي", "My account"], "Application": ["التطبيق", "Application"], "Données": ["البيانات", "Data"], "Mes images": ["صوري", "My images"], "Prompts": ["الأوامر", "Prompts"]};
+const langue = () => { try { const l = localStorage.getItem('dg-langue'); return l === 'ar' || l === 'en' ? l : 'fr'; } catch (e) { return 'fr'; } };
+const trad = t => { const L = langue(); if (L === 'fr') return t; const k = String(t || '').trim(), v = DICO[k]; return v ? String(t).replace(k, v[L === 'ar' ? 0 : 1]) : t; };
+function traduire(racine) {
+  if (langue() === 'fr' || !racine) return;
+  const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.nodeName) || (n.parentNode.closest && n.parentNode.closest('.no-tr')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const L = []; while (w.nextNode()) L.push(w.currentNode);
+  L.forEach(n => { const k = n.nodeValue.trim(); if (k && DICO[k]) n.nodeValue = trad(n.nodeValue); });
+  (racine.querySelectorAll ? [racine].concat([...racine.querySelectorAll('[placeholder],[aria-label],[title]')]) : []).forEach(e => ['placeholder', 'aria-label', 'title'].forEach(a => { const v = e.getAttribute && e.getAttribute(a); if (v && DICO[v.trim()]) e.setAttribute(a, trad(v)); }));
+}
+function appliquerLangue() {
+  const L = langue(), r = document.documentElement; r.lang = L; r.dir = L === 'ar' ? 'rtl' : 'ltr';
+  if (L === 'fr' || appliquerLangue.obs) return;
+  appliquerLangue.obs = new MutationObserver(M => M.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) traduire(n); else if (n.nodeType === 3 && DICO[n.nodeValue.trim()]) n.nodeValue = trad(n.nodeValue); })));
+  appliquerLangue.obs.observe(document.body || r, { childList: true, subtree: true });
+}
+document.addEventListener('DOMContentLoaded', () => { appliquerLangue(); traduire(document.body); });
+if (document.body) appliquerLangue();
+window.dgRelangue = () => { appliquerLangue(); traduire(document.body); };
 
 /* ============ Firebase ============ */
 firebase.initializeApp(window.FIREBASE_CONFIG);
@@ -204,26 +225,26 @@ const S = {
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
-const ROLES = { pdg: 'PDG', admin: 'Administrateur (gérant)', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier', editeur: 'Éditeur / correcteur', associe: 'Associé' };
+const ROLES = { pdg: 'PDG', admin: 'Administrateur (gérant)', caissier: 'Caissier / Accueil', operateur: 'Opérateur atelier', pao: 'Infographiste (PAO)', livreur: 'Livreur / coursier', editeur: 'Éditeur / correcteur', associe: 'Associé' };
 const ETAPES = ['reçue', 'maquette', 'BAT validé', 'impression', 'finition', 'prête', 'livrée'];
 const BADGE_STATUT = { 'reçue': 'b-gris', maquette: 'b-violet', 'BAT validé': 'b-bleu', impression: 'b-orange', finition: 'b-orange', 'prête': 'b-vert', 'livrée': 'b-noir', 'annulée': 'b-rouge', 'en attente': 'b-gris', 'accepté': 'b-vert', 'refusé': 'b-rouge' };
 const MODES = ['Espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Virement', 'Chèque'];
 const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Droits d\'auteur', 'Électricité', 'Loyer', 'Salaires', 'Transport', 'Maintenance', 'Internet & téléphone', 'Autre'];
 const NAV = [
-  { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
+  { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao', 'livreur'] },
   { id: 'comptoir', lib: 'Comptoir', ic: 'comptoir', g: 'Opérations', roles: ['admin', 'caissier'] },
-  { id: 'production', lib: 'Atelier', ic: 'atelier', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'livraisons', lib: 'Livraisons', ic: 'livraison', g: 'Opérations', roles: ['admin', 'caissier'] },
-  { id: 'commandes', lib: 'Commandes et devis', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
-  { id: 'realisations', lib: 'Réalisations', ic: 'image', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
-  { id: 'graphique', lib: 'Banque graphique', ic: 'image', g: 'Commercial', roles: ['admin', 'editeur'] },
+  { id: 'production', lib: 'Atelier', ic: 'atelier', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
+  { id: 'livraisons', lib: 'Livraisons', ic: 'livraison', g: 'Opérations', roles: ['admin', 'caissier', 'livreur'] },
+  { id: 'commandes', lib: 'Commandes et devis', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
+  { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'pao'] },
+  { id: 'realisations', lib: 'Réalisations', ic: 'image', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao'] },
+  { id: 'graphique', lib: 'Banque graphique', ic: 'image', g: 'Commercial', roles: ['admin', 'editeur', 'pao'] },
   { id: 'vitrine', lib: 'Vitrine en ligne', ic: 'vitrine', g: 'Commercial', roles: ['admin'] },
   { id: 'catalogue', lib: 'Catalogue et tarifs', ic: 'catalogue', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'calculateur', lib: 'Calculateur', ic: 'calcul', g: 'Commercial', roles: ['admin'] },
   { id: 'facturation', lib: 'Facturation', ic: 'facture', g: 'Commercial', roles: ['admin', 'caissier'] },
   { id: 'caisse', lib: 'Caisse et dépenses', ic: 'caisse', g: 'Commercial', roles: ['admin', 'caissier'] },
-  { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur'] },
+  { id: 'stock', lib: 'Stock et achats', ic: 'stock', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'etablissements', lib: 'Établissements', ic: 'ecole', g: 'Pôles', roles: ['admin', 'caissier'] },
   { id: 'editions', lib: 'DG Éditions', ic: 'livre', g: 'Pôles', roles: ['admin', 'caissier', 'editeur'] },
   { id: 'cellule', lib: 'Cellule scientifique', ic: 'projet', g: 'Pôles', roles: ['admin', 'editeur'] },
@@ -233,12 +254,13 @@ const NAV = [
   { id: 'finances', lib: 'Finances du groupe', ic: 'banque', g: 'Direction', roles: ['admin'] },
   { id: 'rapports', lib: 'Rapports', ic: 'rapports', g: 'Direction', roles: ['admin'] },
   { id: 'messages', lib: 'Messages et accueil', ic: 'mega', g: 'Réglages', roles: ['admin'] },
-  { id: 'pointage', lib: 'Pointage et cartes', ic: 'horloge', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] },
+  { id: 'pointage', lib: 'Pointage et cartes', ic: 'horloge', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao', 'livreur'] },
   { id: 'equipe', lib: 'Équipe', ic: 'equipe', g: 'Réglages', roles: ['admin'] },
-  { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur'] }
+  { id: 'parametres', lib: 'Paramètres', ic: 'reglages', g: 'Réglages', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao', 'livreur'] }
 ];
 const role = () => (S.profil && S.profil.role) || 'operateur';
 const estAdmin = () => role() === 'admin' || role() === 'pdg';
+const estTerrain = () => ['operateur', 'pao', 'livreur'].indexOf(role()) >= 0;
 const peut = id => {
   const r = role(), n = NAV.find(x => x.id === id); if (!n) return true;
   if (id === 'pdg') return r === 'pdg';
@@ -429,8 +451,8 @@ function ecouter() {
     if (acces && !acces[c]) return;
     if (c === 'chantier' && !estPDG() && !acces) return;
     let q = db.collection(c);
-    if (c === 'clotures' && role() === 'operateur') return;
-    if ((c === 'achats' || c === 'factures') && role() === 'operateur') return;
+    if (c === 'clotures' && estTerrain()) return;
+    if ((c === 'achats' || c === 'factures') && estTerrain()) return;
     if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'ventesLivres'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
     S.unsub.push(q.onSnapshot(snap => {
       S.data[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts)));
@@ -492,7 +514,7 @@ function coque() {
     groupes.map(g => '<p class="grp">' + esc(g.g) + '</p>' + g.l.map(n => '<a href="#/' + n.id + '" data-nav="' + n.id + '" title="' + esc(n.lib) + '"><i class="ni" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '</i><span>' + n.lib + '</span></a>').join('')).join('') +
     '</nav><div class="moi"><a class="moi-l" href="#/moi" title="Mon espace"><div class="avatar">' + esc(initiales(p.nom)) + '</div><div class="infos"><div class="nom">' + esc(p.nom) + '</div><div class="role">' + esc(ROLES[p.role] || '') + '</div></div></a>' +
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div></aside>' +
-    '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><span class="tb-sp"></span><button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg">FR</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></header>' +
+    '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><span class="tb-sp"></span><button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></header>' +
     '<main class="contenu" id="contenu"></main></div>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
     bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
@@ -599,7 +621,7 @@ function notifications() {
   return L;
 }
 function majCloche() { const n = S.profil ? notifications().length : 0; $$('.tb-nb').forEach(e => { e.textContent = n > 9 ? '9+' : String(n); e.hidden = !n; }); }
-const actionsAccueil = () => ACTIONS_ACC.filter(a => peut(a.page) && !(a.argent && role() === 'operateur')).slice(0, 4);
+const actionsAccueil = () => ACTIONS_ACC.filter(a => peut(a.page) && !(a.argent && estTerrain())).slice(0, 4);
 /* Trois modèles d'accueil : mêmes informations, habillage différent */
 const MODELES_ACC = [['b', 'Noir et or (conseillé)'], ['a', 'Clair et doux'], ['c', 'Compact']];
 const modeleAcc = () => { const m = S.f.accVar || acc().modele; return MODELES_ACC.some(x => x[0] === m) ? m : 'b'; };
@@ -619,7 +641,7 @@ function filBandeHtml() {
 }
 /* Situation de la caisse : quatre chiffres, comme sur l'accueil de DG SCHOOLS */
 function bilanHtml() {
-  if (role() === 'operateur' || !peut('caisse')) return '';
+  if (estTerrain() || !peut('caisse')) return '';
   const auj = debutJour(new Date()), mois = debutMois(new Date()), il7 = new Date(auj.getTime() - 6 * 864e5);
   const enc = S.data.paiements.filter(p => datePay(p) >= auj).reduce((s, p) => s + num(p.montant), 0);
   const ca = actives().filter(c => toDate(c.createdAt) >= auj).reduce((s, c) => s + num(c.total), 0);
@@ -659,7 +681,7 @@ PAGES.tableau = function () {
   const alertes = S.data.stock.filter(a => num(a.quantite) <= num(a.seuil));
   const aLivrer = cours.slice().sort((a, b) => (a.dateLivraison || '9999').localeCompare(b.dateLivraison || '9999')).slice(0, 6);
   const h = new Date().getHours();
-  const voirArgent = role() !== 'operateur';
+  const voirArgent = !estTerrain();
   const duJour = actives().filter(c => toDate(c.createdAt) >= auj), caJour = duJour.reduce((s, c) => s + num(c.total), 0);
   const enRetard = cours.filter(c => c.dateLivraison && new Date(c.dateLivraison + 'T00:00') < auj).length, pretes = cours.filter(c => c.statut === 'prête').length;
   const ph = S.user ? ficheDe(S.user.uid).photo : '';
@@ -703,13 +725,13 @@ function filtrerCommandes() {
 }
 PAGES.commandes = function () {
   return entete('Commandes et devis', S.data.commandes.filter(enCours).length + ' commande(s) en cours',
-    (role() !== 'operateur' ? btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Comptoir', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : '')) +
+    (!estTerrain() ? btn('Saisie manuelle', 'nouvelle-commande', 'btn-clair', 'modifier') + btn('Comptoir', 'aller', 'btn-orange', 'comptoir', ' data-r="comptoir"') : '')) +
     '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cmd" type="search" placeholder="Rechercher : n°, client, travail…" value="' + esc(S.f.cmdQ) + '" aria-label="Rechercher"></label></div>' +
     '<div class="puces" style="margin-bottom:14px">' + FILTRES_CMD.map(x => '<button class="puce' + (S.f.cmdFiltre === x.k ? ' actif' : '') + '" data-act="filtre-cmd" data-k="' + x.k + '">' + x.l + '</button>').join('') + '</div>' +
     '<div id="liste-cmd">' + listeCommandes() + '</div>';
 };
 function listeCommandes() {
-  const l = filtrerCommandes(), argent = role() !== 'operateur';
+  const l = filtrerCommandes(), argent = !estTerrain();
   if (!l.length) return '<div class="carte">' + vide('commandes', 'Aucune commande ici', 'Créez une commande ou changez de filtre.', btn('Nouvelle commande', 'nouvelle-commande', 'btn-orange', 'plus')) + '</div>';
   return '<div class="carte tableau-wrap adaptable"><table class="tab"><thead><tr><th>N°</th><th>Client</th><th>Travail</th><th>Statut</th><th>Livraison</th>' + (argent ? '<th class="num">Total</th><th class="num">Reste</th><th>Paiement</th>' : '') + '</tr></thead><tbody>' +
     l.map(c => '<tr class="clic" data-act="voir-commande" data-id="' + c.id + '"><td class="fort">' + esc(c.numero) + '<div class="muet">' + dcourt(toDate(c.createdAt)) + '</div></td><td>' + esc(c.clientNom) + '</td><td class="muet" style="max-width:240px">' + esc(resumeLignes(c)) + '</td><td>' + badge(c.type === 'devis' ? 'Devis · ' + (c.statut || 'en attente') : c.statut, c.type === 'devis' ? 'b-violet' : null) + '</td>' +
@@ -783,6 +805,7 @@ function formCommande(existant, type, clientPre) {
         });
         if (!nom) return toast('Indiquez le nom du client.', true);
         if (!ls.length) return toast('Ajoutez au moins un travail.', true);
+        if (!estAdmin() && num(v(f, 'remise')) > Math.round(totalLignes(ls) * 0.1)) return toast('Remise de plus de 10 % : elle doit être accordée par la direction.', true);
         const b = $('#b-save-cmd', el); b.disabled = true;
         const batch = db.batch(), tel = v(f, 'clientTel');
         let cliObj = S.data.clients.find(x => norm(x.nom) === norm(nom)), clientId;
@@ -810,7 +833,7 @@ function formCommande(existant, type, clientPre) {
 function detailCommande(id) {
   const c = S.data.commandes.find(x => x.id === id);
   if (!c) return toast('Commande introuvable.', true);
-  const devis = c.type === 'devis', argent = role() !== 'operateur';
+  const devis = c.type === 'devis', argent = !estTerrain();
   const pays = S.data.paiements.filter(p => p.commandeId === id);
   const idx = ETAPES.indexOf(c.statut);
   const corps = '<div class="detail-grille"><div><span>Client</span><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<div class="muet">' + esc(c.clientTel) + '</div>' : '') + '</div>' +
@@ -845,7 +868,7 @@ function detailCommande(id) {
         if (et) {
           const s = et.dataset.etape; if (s === c.statut) return;
           if (c.accordPlancher === 'attente' || c.accordPlancher === 'refuse') return toast('Commande bloquée : accord sur le prix nécessaire.', true);
-          if (s === 'livrée' && role() !== 'operateur') { fermer(); formLivraison(c); return; }
+          if (s === 'livrée' && !estTerrain()) { fermer(); formLivraison(c); return; }
           fermer(); setTimeout(() => detailCommande(id), 200); passerEtape(c, s);
           return;
         }
@@ -916,7 +939,7 @@ PAGES.clients = function () {
 };
 function statsClient(id) { const cs = S.data.commandes.filter(c => c.clientId === id && c.type === 'commande' && c.statut !== 'annulée'); return { nb: cs.length, total: cs.reduce((s, c) => s + num(c.total), 0), reste: cs.reduce((s, c) => s + reste(c), 0) }; }
 function listeClients() {
-  const q = norm(S.f.cliQ), argent = role() !== 'operateur';
+  const q = norm(S.f.cliQ), argent = !estTerrain();
   const l = S.data.clients.filter(c => !q || norm([c.nom, c.tel, c.entreprise].join(' ')).indexOf(q) >= 0).sort((a, b) => norm(a.nom).localeCompare(norm(b.nom)));
   if (!l.length) return '<div class="carte">' + vide('clients', S.data.clients.length ? 'Aucun résultat' : 'Aucun client', 'Les clients sont aussi créés automatiquement avec les commandes.', btn('Nouveau client', 'nouveau-client', 'btn-orange', 'plus')) + '</div>';
   return '<div class="carte tableau-wrap adaptable"><table class="tab"><thead><tr><th>Client</th><th>Téléphone</th><th class="num">Commandes</th>' + (argent ? '<th class="num">Chiffre total</th><th class="num">Reste dû</th>' : '') + '</tr></thead><tbody>' +
@@ -951,7 +974,7 @@ function formClient(x) {
 }
 function detailClient(id) {
   const c = client(id); if (!c) return;
-  const cs = S.data.commandes.filter(x => x.clientId === id), s = statsClient(id), argent = role() !== 'operateur';
+  const cs = S.data.commandes.filter(x => x.clientId === id), s = statsClient(id), argent = !estTerrain();
   modal({
     titre: c.nom, large: true,
     corps: '<div class="detail-grille"><div><span>Téléphone</span>' + esc(c.tel || '—') + '</div><div><span>Entreprise</span>' + esc(c.entreprise || '—') + '</div><div><span>Adresse</span>' + esc(c.adresse || '—') + '</div><div><span>Client depuis</span>' + dfmt(toDate(c.createdAt)) + '</div></div>' +
@@ -959,7 +982,7 @@ function detailClient(id) {
       '<h3 style="font-size:15px;margin:0 0 8px">Historique</h3>' + (cs.length ? '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px"><table class="tab"><tbody>' + cs.map(x => '<tr class="clic" data-cmd="' + x.id + '"><td><b>' + esc(x.numero) + '</b><div class="muet">' + dcourt(toDate(x.createdAt)) + ' · ' + esc(resumeLignes(x)) + '</div></td><td>' + badge(x.type === 'devis' ? 'Devis' : x.statut, x.type === 'devis' ? 'b-violet' : null) + '</td>' + (argent ? '<td class="num fort">' + fcfa(x.total) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucune commande pour ce client.</p>'),
     pied: (c.tel ? '<a class="btn btn-clair btn-petit" href="tel:' + esc(c.tel.replace(/\s/g, '')) + '">' + I('tel') + 'Appeler</a><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/' + telWa(c.tel) + '">' + I('message') + 'WhatsApp</a>' : '') +
       (c.type === 'etablissement' && peut('etablissements') ? '<button class="btn btn-clair btn-petit" data-a="ecole">' + I('ecole') + 'Fiche école</button>' : '') +
-      (role() !== 'operateur' ? '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button><button class="btn btn-orange btn-petit" data-a="cmd">' + I('plus') + 'Nouvelle commande</button>' : ''),
+      (!estTerrain() ? '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button><button class="btn btn-orange btn-petit" data-a="cmd">' + I('plus') + 'Nouvelle commande</button>' : ''),
     ouvert: (el, fermer) => el.addEventListener('click', e => {
       const r = e.target.closest('[data-cmd]'); if (r) { fermer(); detailCommande(r.dataset.cmd); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
@@ -1104,7 +1127,7 @@ function formEmploye(x) {
   x = x || { role: 'caissier', actif: true };
   if (x.role === 'pdg') return toast(x.id === S.user.uid ? 'Votre compte PDG se gère dans l\'Espace PDG › Sécurité.' : 'Le compte PDG est verrouillé.', true);
   if (!nouveau && !estPDG() && x.role === 'admin') return toast('Seul le PDG peut modifier un administrateur.', true);
-  const rolesOk = estPDG() ? ['admin', 'caissier', 'operateur', 'editeur'] : ['caissier', 'operateur', 'editeur'];
+  const rolesOk = estPDG() ? ['admin', 'caissier', 'operateur', 'pao', 'livreur', 'editeur'] : ['caissier', 'operateur', 'pao', 'livreur', 'editeur'];
   modal({
     titre: nouveau ? 'Ajouter un employé' : 'Modifier ' + x.nom,
     corps: '<form id="f-emp">' + champ('Nom complet', input('nom', x.nom, 'required')) +
@@ -1163,7 +1186,7 @@ const carteAffichage = () => '<div class="carte carte-pad" style="margin-bottom:
   '<p class="lbl" style="margin-top:18px">2. Couleurs (thèmes de DG SCHOOLS)</p><div class="couls">' + COULEURS.map(([id, lib, n1, n2, ac, tx, fo]) => '<button type="button" class="coul-c' + (coulActuelle() === id ? ' actif' : '') + '" data-act="coul" data-k="' + id + '" aria-pressed="' + (coulActuelle() === id) + '"><span class="pastilles"><i style="background:' + n1 + '"></i><i style="background:' + ac + '"></i><i style="background:' + tx + '"></i><i style="background:' + fo + '"></i></span>' + esc(lib) + '</button>').join('') + '</div>' +
   (affActuel() === 'contraste' ? '<p class="muet" style="margin:8px 0 0">Le style « Contraste élevé » garde le noir et blanc : les couleurs ne s\'y appliquent pas.</p>' : '') + '</div>';
 /* ============ Apparence de l'écran : modèles, couleurs, style, langue ============ */
-const LANGUES = [['fr', 'Français', 'Langue de l\'application aujourd\'hui'], ['ar', 'العربية', 'Arabe, écrit de droite à gauche'], ['en', 'English', 'Anglais']];
+const LANGUES = [['fr', 'Français', 'Toute l\'application'], ['ar', 'العربية', 'Arabe, écrit de droite à gauche · menus, accueil et boutons pour l\'instant'], ['en', 'English', 'Anglais · menus, accueil et boutons pour l\'instant']];
 PAGES.apparence = function () {
   const t = S.f.apT || 'modeles', mod = modeleActuel(), O = [['modeles', 'Banque de modèles'], ['couleurs', 'Couleurs'], ['style', 'Style'], ['langue', 'Langue']];
   const onglets = '<div class="ap-o">' + O.map(([k, l]) => '<button class="' + (t === k ? 'actif' : '') + '" data-act="ap-t" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
@@ -1177,7 +1200,7 @@ PAGES.apparence = function () {
     corps = '<p class="muet ap-i">La façon d\'afficher l\'application : taille du texte, place des menus, clair ou sombre. Se combine avec les couleurs.</p><div class="ap-g ap-g2">' +
       AFFICHAGES.map(([id, lib, desc]) => carte('aff', id, affActuel() === id, miniTel(Object.assign({ menu: '#111', accent: '#F5A623', fond: '#F6F5F2', carte: '#fff', texte: '#14161c' }, V[id] || {})), lib, desc)).join('') + '</div>'; }
   if (t === 'langue') corps = '<p class="muet ap-i">Langue des menus, des boutons et des pages, sur cet appareil. En arabe, l\'écran se lit de droite à gauche.</p><div class="ap-lg">' +
-    LANGUES.map(([k, l, d]) => '<button class="ap-l' + (k === 'fr' ? ' actif' : '') + '" data-act="ap-langue" data-k="' + k + '"><b' + (k === 'ar' ? ' class="ar"' : '') + '>' + l + '</b><small>' + esc(d) + '</small>' + (k === 'fr' ? '<em>' + I('ok') + '</em>' : '<i>en préparation</i>') + '</button>').join('') + '</div>';
+    LANGUES.map(([k, l, d]) => '<button class="ap-l no-tr' + (k === langue() ? ' actif' : '') + '" data-act="ap-langue" data-k="' + k + '"><b' + (k === 'ar' ? ' class="ar"' : '') + '>' + l + '</b><small>' + esc(d) + '</small>' + (k === langue() ? '<em>' + I('ok') + '</em>' : '') + '</button>').join('') + '</div>';
   return entete('Apparence de l\'écran', 'Réglage propre à cet appareil') + onglets + corps;
 };
 /* ============ Banque graphique : images rangées par code et prompts prêts à copier ============ */
@@ -1722,7 +1745,7 @@ function listeFactures(l, t) {
   return '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Commande</th><th class="num">Montant</th><th>' + (t === 'avoirs' ? 'Motif' : 'Paiement') + '</th><th></th></tr></thead><tbody>' +
     l.map(x => { const c = S.data.commandes.find(y => y.id === x.commandeId); return '<tr><td class="fort">' + esc(x.numero) + '</td><td class="muet">' + dfmt(toDate(x.date)) + '</td><td>' + esc(x.clientNom) + '</td><td class="muet">' + esc(x.commandeNumero || '') + '</td><td class="num fort">' + (t === 'avoirs' ? '−' + fcfa(x.montant) : fcfa(x.total)) + '</td>' +
       '<td>' + (t === 'avoirs' ? '<span class="muet">' + esc(x.motif) + '</span>' : (c ? etatPaiement(c) : '')) + '</td><td class="num" style="white-space:nowrap"><button class="btn-icone" data-act="fac-print" data-id="' + x.id + '" aria-label="Imprimer">' + I('imprimer') + '</button>' +
-      (t !== 'avoirs' && role() !== 'operateur' ? '<button class="btn btn-clair btn-petit" data-act="fac-avoir" data-id="' + x.id + '">Avoir</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      (t !== 'avoirs' && !estTerrain() ? '<button class="btn btn-clair btn-petit" data-act="fac-avoir" data-id="' + x.id + '">Avoir</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 POST.facturation = c => { const q = $('#q-fac', c); if (q) q.oninput = () => { S.f.facQ = q.value; const t = S.f.facT; const l = S.data.factures.filter(x => (t === 'avoirs' ? x.type === 'avoir' : x.type === 'facture') && (!q.value || norm([x.numero, x.clientNom, x.commandeNumero].join(' ')).indexOf(norm(q.value)) >= 0)); $('#liste-fac').innerHTML = listeFactures(l, t); }; };
 
@@ -1865,7 +1888,7 @@ function formProduit(p) {
 
 /* ============ Stock et achats ============ */
 PAGES.stock = function () {
-  const q = norm(S.f.stockQ), gere = role() !== 'operateur';
+  const q = norm(S.f.stockQ), gere = !estTerrain();
   const l = S.data.stock.filter(a => !q || norm(a.nom + ' ' + (a.categorie || '')).indexOf(q) >= 0).sort((a, b) => (num(a.quantite) <= num(a.seuil) ? 0 : 1) - (num(b.quantite) <= num(b.seuil) ? 0 : 1) || a.nom.localeCompare(b.nom));
   const alertes = S.data.stock.filter(a => num(a.quantite) <= num(a.seuil)).length;
   const valeur = S.data.stock.reduce((s, a) => s + Math.max(0, num(a.quantite)) * puArticle(a), 0);
@@ -1886,8 +1909,8 @@ const COUL_CAT_ART = { Papier: '#1EA0E6', 'Encre & toner': '#E5007E', Reliure: '
 function stockImages(l, gere) {
   if (!l.length) return '<div class="carte">' + vide('loupe', 'Aucun article trouvé', '') + '</div>';
   return '<div class="st-g">' + l.map(a => { const bas = num(a.quantite) <= num(a.seuil), c = COUL_CAT_ART[a.categorie] || '#64748B';
-    return '<div class="st-c' + (bas ? ' bas' : '') + '" style="--c:' + c + '"><button class="st-ph"' + (estAdmin() ? ' data-act="st-photo" data-id="' + a.id + '" aria-label="Photo de ' + esc(a.nom) + '"' : ' tabindex="-1"') + '>' +
-      (a.photo ? '<img alt="' + esc(a.nom) + '" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(a.photo) + '&sz=w500">' : '<span class="st-sans">' + I('stock') + (estAdmin() ? '<small>Ajouter une photo</small>' : '') + '</span>') + (bas ? '<em>Sous le seuil</em>' : '') + '</button>' +
+    return '<div class="st-c' + (bas ? ' bas' : '') + '" style="--c:' + c + '"><button class="st-ph"' + (estAdmin() || role() === 'pao' ? ' data-act="st-photo" data-id="' + a.id + '" aria-label="Photo de ' + esc(a.nom) + '"' : ' tabindex="-1"') + '>' +
+      (a.photo ? '<img alt="' + esc(a.nom) + '" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(a.photo) + '&sz=w500">' : '<span class="st-sans">' + I('stock') + (estAdmin() || role() === 'pao' ? '<small>Ajouter une photo</small>' : '') + '</span>') + (bas ? '<em>Sous le seuil</em>' : '') + '</button>' +
       '<div class="st-i"' + (estAdmin() ? ' data-act="modifier-article" data-id="' + a.id + '"' : '') + '><b>' + esc(a.nom) + '</b><small>' + esc(a.categorie || '') + (gere && puArticle(a) ? ' · ' + fcfa(puArticle(a)) + ' / ' + esc(a.unite || 'unité') : '') + '</small></div>' +
       '<div class="st-b">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '<span>' + (gere ? '<button class="btn-icone" data-act="achat" data-id="' + a.id + '" aria-label="Achat" title="Achat">' + I('entree') + '</button>' : '') + '<button class="btn-icone" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock" title="Sortie">' + I('sortieStock') + '</button></span></div></div>'; }).join('') + '</div>';
 }
@@ -2514,7 +2537,7 @@ function ficheEcole(id) {
       (k && MODES_CONTRAT[k.mode].parEleve && k.statut === 'actif' ? '<button class="btn btn-clair btn-petit" data-a="regul">Régulariser l\'effectif</button>' : '') +
       (k && k.statut !== 'termine' ? '<button class="btn btn-clair btn-petit" data-a="susp">' + (k.statut === 'suspendu' ? 'Réactiver' : 'Suspendre') + '</button>' : '') : '') +
       (s.resteAb + s.resteImp > 0 ? '<button class="btn btn-clair btn-petit" data-a="lettre">' + I('imprimer') + 'Lettre de relance</button>' + (c.tel ? '<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'Relancer</button>' : '') : '') +
-      (peut('commandes') && role() !== 'operateur' && !estAssocie() ? '<button class="btn btn-orange btn-petit" data-a="imp">' + I('plus') + 'Commande d\'impression</button>' : ''),
+      (peut('commandes') && !estTerrain() && !estAssocie() ? '<button class="btn btn-orange btn-petit" data-a="imp">' + I('plus') + 'Commande d\'impression</button>' : ''),
     ouvert: (el, fermer) => el.addEventListener('click', async ev => {
       const r = ev.target.closest('[data-cmd]'); if (r) { fermer(); detailCommande(r.dataset.cmd); return; }
       const a = ev.target.closest('[data-a]'); if (!a) return; const act = a.dataset.a;
@@ -3920,7 +3943,7 @@ const acc = () => Object.assign({ fil: true, touchesOn: true, chiffres: true, vi
 const jourISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 function messagesPourMoi() {
   const r = role(), auj = jourISO();
-  return (acc().messages || []).filter(m => m && m.t && (!m.fin || m.fin >= auj) && (m.cible === 'tous' || !m.cible || estAdmin() || (m.cible === 'atelier' && r === 'operateur') || (m.cible === 'caisse' && r === 'caissier')));
+  return (acc().messages || []).filter(m => m && m.t && (!m.fin || m.fin >= auj) && (m.cible === 'tous' || !m.cible || estAdmin() || (m.cible === 'atelier' && (r === 'operateur' || r === 'pao')) || (m.cible === 'caisse' && r === 'caissier')));
 }
 function filHtml() {
   const A = acc(); if (!A.fil) return estAdmin() ? '' : '';
@@ -4063,7 +4086,7 @@ function formReal(x) {
   });
 }
 PAGES.realisations = function () {
-  const L = reals(), f = S.f.realF || '', fams = FAMILLES_REAL.filter(x => L.some(y => y.famille === x)), V = L.filter(x => !f || x.famille === f), a = estAdmin(), aj = a || role() === 'caissier';
+  const L = reals(), f = S.f.realF || '', fams = FAMILLES_REAL.filter(x => L.some(y => y.famille === x)), V = L.filter(x => !f || x.famille === f), a = estAdmin(), aj = a || role() === 'caissier' || role() === 'pao';
   return entete('Réalisations', L.length + ' travail(aux) dans la bibliothèque · images rangées dans le Google Drive de l\'entreprise', aj ? btn('Ajouter un travail', 'real-nouveau', 'btn-orange', 'plus') : '') +
     (a && !lienSur(acc().relaisUrl) ? '<div class="info">La banque d\'images Google Drive n\'est pas encore reliée. En attendant, vous pouvez ajouter un travail en collant le lien d\'une image de votre Drive (partagée « toute personne disposant du lien »).</div>' : '') +
     (fams.length > 1 ? '<div class="puces" style="margin-bottom:14px">' + [''].concat(fams).map(x => '<button class="puce' + (f === x ? ' actif' : '') + '" data-act="real-f" data-k="' + esc(x) + '">' + esc(x || 'Tous') + '</button>').join('') + '</div>' : '') +
@@ -4353,7 +4376,7 @@ function marquerLus() {
   db.collection('lectures').doc(S.user.uid).set({ uid: S.user.uid, nom: S.profil.nom, role: role(), vus }, { merge: true }).catch(() => {});
 }
 function lecteursDe(m) {
-  const vise = u => m.cible === 'tous' || !m.cible || u.role === 'admin' || u.role === 'pdg' || (m.cible === 'atelier' && u.role === 'operateur') || (m.cible === 'caisse' && u.role === 'caissier');
+  const vise = u => m.cible === 'tous' || !m.cible || u.role === 'admin' || u.role === 'pdg' || (m.cible === 'atelier' && (u.role === 'operateur' || u.role === 'pao')) || (m.cible === 'caisse' && u.role === 'caissier');
   const cibles = S.data.users.filter(u => u.actif && u.id !== m.parUid && vise(u)), lus = cibles.filter(u => { const l = S.data.lectures.find(x => x.id === u.id); return l && l.vus && l.vus[m.id]; });
   return { n: cibles.length, lus, pas: cibles.filter(u => lus.indexOf(u) < 0) };
 }
@@ -4697,8 +4720,8 @@ const ACT = {
   },
   'devenir-pdg': () => devenirPDG(),
   tarif: () => formTarif(),
-  'real-nouveau': () => { if (estAdmin() || role() === 'caissier') formReal(); },
-  'real-modifier': d => (estAdmin() || role() === 'caissier') && formReal(((S.realisations || {}).items || []).find(x => x.id === d.id)),
+  'real-nouveau': () => { if (estAdmin() || role() === 'caissier' || role() === 'pao') formReal(); },
+  'real-modifier': d => (estAdmin() || role() === 'caissier' || role() === 'pao') && formReal(((S.realisations || {}).items || []).find(x => x.id === d.id)),
   'real-f': d => { S.f.realF = d.k; page(); },
   'real-copier': async d => { const x = reals().find(y => y.id === d.id); if (!x) return; try { await navigator.clipboard.writeText(lienPublic(x)); toast('Lien copié : collez-le dans votre message au client'); } catch (e) { modal({ titre: 'Lien du travail', corps: '<p class="muet">Copiez ce lien :</p><input readonly value="' + esc(lienPublic(x)) + '" style="width:100%;min-height:44px;padding:8px" onfocus="this.select()">', pied: '<button class="btn btn-orange" data-ferme>Fermer</button>' }); } },
   'real-suppr': async d => { if (!estAdmin()) return; if (!await confirmer('Retirer ce travail de la bibliothèque ? L\'image reste dans votre Google Drive.', 'Retirer', true)) return; sauverReals(((S.realisations || {}).items || []).filter(x => x.id !== d.id), 'Travail retiré'); page(); },
@@ -4736,7 +4759,7 @@ const ACT = {
   'gr-copier': async d => { const q = PROMPTS.find(x => x[0] === d.k); if (!q) return; try { await navigator.clipboard.writeText(q[2]); toast('Prompt ' + q[0] + ' copié : collez-le dans le générateur'); } catch (e) { modal({ titre: 'Prompt ' + q[0], corps: '<textarea class="gr-ta" readonly>' + esc(q[2]) + '</textarea><p class="muet">Appuyez longuement pour tout sélectionner, puis copiez.</p>' }); } },
   'gr-fond': async d => { const x = (graph().items || []).find(y => y.id === d.id); if (!x) return; await sauverGraph({ fondCarte: x.drive }, 'Fond des cartes : ' + x.code); journaliser('graphique', 'Fond des cartes professionnelles : ' + x.code); fermerTout(); page(); },
   'gr-suppr': async d => { if (!(await confirmer('Retirer cette image de la banque ? Elle reste dans le Google Drive de l\'entreprise.', 'Retirer', true))) return; const G = graph(), x = (G.items || []).find(y => y.id === d.id); await sauverGraph(Object.assign({ items: (G.items || []).filter(y => y.id !== d.id) }, x && G.fondCarte === x.drive ? { fondCarte: null } : {}), 'Image retirée'); fermerTout(); page(); },
-  'tb-langue': () => modal({ titre: 'Langue de l\'application', corps: '<div class="ap-lg">' + LANGUES.map(([k, l, d]) => '<button class="ap-l' + (k === 'fr' ? ' actif' : '') + '" data-act="ap-langue" data-k="' + k + '"><b' + (k === 'ar' ? ' class="ar"' : '') + '>' + l + '</b><small>' + esc(d) + '</small>' + (k === 'fr' ? '<em>' + I('ok') + '</em>' : '<i>en préparation</i>') + '</button>').join('') + '</div>', pied: '<button class="btn btn-clair" data-ferme>Fermer</button>' }),
+  'tb-langue': () => modal({ titre: 'Langue de l\'application', corps: '<div class="ap-lg">' + LANGUES.map(([k, l, d]) => '<button class="ap-l no-tr' + (k === langue() ? ' actif' : '') + '" data-act="ap-langue" data-k="' + k + '"><b' + (k === 'ar' ? ' class="ar"' : '') + '>' + l + '</b><small>' + esc(d) + '</small>' + (k === langue() ? '<em>' + I('ok') + '</em>' : '') + '</button>').join('') + '</div>', pied: '<button class="btn btn-clair" data-ferme>Fermer</button>' }),
   'tb-lum': () => {
     let prev = null; try { prev = JSON.parse(localStorage.getItem('dg-lum-prev') || 'null'); } catch (e) { prev = null; }
     if (affActuel() === 'nuit' && prev) { try { localStorage.removeItem('dg-lum-prev'); } catch (e) { /* rien */ } appliquerAff(prev.aff || 'classique'); appliquerCoul(coulActuelle()); appliquerModele(prev.modele || ''); toast('Affichage clair'); }
@@ -4744,7 +4767,7 @@ const ACT = {
     page();
   },
   'ap-mod': d => { const m = MODELES.find(x => x[0] === d.k); if (!m) return; appliquerAff(m[14] ? 'verre' : m[13] ? 'nuit' : 'classique'); appliquerCoul('dg'); appliquerModele(d.k); page(); toast('Modèle « ' + m[1] + ' » appliqué sur cet appareil'); },
-  'ap-langue': d => { if (d.k !== 'fr') toast('La traduction en ' + (d.k === 'ar' ? 'arabe' : 'anglais') + ' est en préparation.'); },
+  'ap-langue': d => { if (d.k === langue()) return; try { localStorage.setItem('dg-langue', d.k); } catch (e) { /* rien */ } location.reload(); },
   'guide': () => modal({ titre: 'Aide et guide d\'utilisation', large: true, corps: '<p class="muet" style="margin-top:0">Chaque page a aussi ses ronds orange « ? » : touchez-les pour une aide sur place.</p>' + Object.keys(AIDE_PAGES).filter(k => !NAV.find(n => n.id === k) || peut(k)).map(k => '<details class="guide-d"><summary>' + esc(AIDE_PAGES[k][0]) + '</summary><div class="modal-aide">' + AIDE_PAGES[k][1] + '</div></details>').join('') }),
   aff: d => { appliquerModele(''); appliquerAff(d.k); appliquerCoul(coulActuelle()); page(); toast('Style « ' + (AFFICHAGES.find(x => x[0] === d.k) || [])[1] + ' » appliqué sur cet appareil'); },
   'remises-zones': () => formRemisesZones(),
