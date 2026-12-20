@@ -1114,6 +1114,7 @@ function detailCommande(id) {
         (!fin && c.statut !== 'livrée' ? '<div class="sl-ch">' + STATUTS_L.map(x => '<button type="button" class="' + (x === stL ? 'on' : '') + '" data-lst="' + i + '" data-st="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>' : '') + (l.statutPar ? '<div class="muet sl-p">' + esc(l.statutPar) + ' · ' + dhfmt(new Date(l.statutLe)) + '</div>' : '') + '</div>'; })()).join('') + '</div>' : '') +
     (argent ? '<div class="totaux">' + (num(c.remise) ? '<div>Remise : −' + fcfa(c.remise) + '</div>' : '') + '<div class="grand">Total : ' + fcfa(c.total) + '</div>' + (num(c.avoirs) ? '<div>Avoirs : −' + fcfa(c.avoirs) + '</div>' : '') + (c.factureNumero ? '<div class="muet">Facture ' + esc(c.factureNumero) + '</div>' : '') +
       (!devis ? '<div>Payé : <b style="color:var(--vert)">' + fcfa(c.paye) + '</b> · Reste : <b style="color:' + (reste(c) ? 'var(--rouge)' : 'var(--vert)') + '">' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' : '') +
+    modBlocCommande(c) +
     (texteTech(c) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
     ((c.lignes || []).some(l => l.carac) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Caractéristiques :</b> ' + (c.lignes || []).filter(l => l.carac).map(l => esc(l.designation) + ' : ' + esc(l.carac)).join(' · ') + '</div>' : '') +
     ((c.fichiers || []).length ? '<div class="champ" style="margin:0 0 6px"><label>Documents du dossier</label></div><div class="pjs" style="margin-bottom:12px">' + fichiersHtml(c.fichiers) + '</div>' : '') +
@@ -1139,7 +1140,10 @@ function detailCommande(id) {
   modal({
     titre: (devis ? 'Devis ' : 'Commande ') + c.numero, large: true, corps, pied: pied.join(''),
     ouvert: (el, fermer) => {
+      modQrBloc(el, c);
       el.addEventListener('click', async e => {
+        const mq = e.target.closest('[data-mq]');
+        if (mq) { fermer(); modActionCmd(c, mq.dataset.mq, +mq.dataset.k); return; }
         const lst = e.target.closest('[data-lst]');
         if (lst) { const i = +lst.dataset.lst, st = lst.dataset.st; if (statutL(c.lignes[i]) === st) return; fermer(); majStatutLigne(c, i, st); setTimeout(() => detailCommande(id), 450); return; }
         const et = e.target.closest('[data-etape]');
@@ -1883,6 +1887,7 @@ function modNouveau(id) {
   const f = MOD_FORMATS[modFormat(m)];
   S.mod = { id, d: modDefauts(m), vid: vid || '', dv: v ? modDefauts(v) : {}, photo: '', logo: 'dg-icone-512.png', qrT: lienWa((acc().reseaux || {}).whatsapp || ent().tel) || vitUrl(), qr: '', f: { l: 100, c: 100, s: 100, h: 0 }, ta: 100, cote: 'r',
     pl: { pap: 'A4', w: f[0], h: f[1], g: modFormat(m) === 'carte' ? 3 : 0, mg: modFormat(m) === 'carte' ? 6 : 0, n: 0, coupe: modFormat(m) === 'carte', q: 100 } };
+  modPrefill(S.mod);
   return S.mod;
 }
 async function modQR() {
@@ -1944,6 +1949,7 @@ function modImprimer(cote) {
   st.textContent = '@media print{@page{size:' + P.W + 'mm ' + P.H + 'mm;margin:0}}';
   const fin = () => { const s2 = $('#md-page'); if (s2) s2.remove(); window.removeEventListener('afterprint', fin); };
   window.addEventListener('afterprint', fin);
+  if (M.cmd) { const fe = Math.ceil(Math.max(1, num(M.pl.q) || 1) / P.n); ecrire(db.collection('commandes').doc(M.cmd.id).update({ updatedAt: now(), historique: FV.arrayUnion(H('commandes', 'Planche ' + (cote === 'v' ? 'verso' : 'recto') + ' imprimée (' + M.id + ') · ' + fe + ' feuille' + (fe > 1 ? 's' : ''))) })); }
   journaliser('modele', 'Planche imprimée : ' + M.id + ' (' + (cote === 'v' ? 'verso' : 'recto') + ', ' + P.n + ' par feuille)');
   setTimeout(() => window.print(), 600);
 }
@@ -1971,7 +1977,7 @@ function modChamps(m, d, pre) {
   return '<div class="md-ch">' + ch.map(([k, l]) => '<label><span>' + esc(l) + '</span><input data-md="' + pre + k + '" value="' + esc(d[k] || '') + '" maxlength="70"></label>').join('') + '</div>';
 }
 PAGES.modele = function () {
-  if (!estAdmin() && role() !== 'editeur' && role() !== 'pao') return entete('Modèle', 'Réservé') + vide('bouclier', 'Accès réservé', 'Demandez à la direction.');
+  if (!modPeutCmd()) return entete('Modèle', 'Réservé') + vide('bouclier', 'Accès réservé', 'Demandez à la direction.');
   const M = S.mod, m = M && modDe(M.id);
   if (!m) return entete('Modèle', 'Aucun modèle ouvert') + vide('image', 'Choisissez un modèle', 'Ouvrez la Banque graphique, onglet « Modèles ».', btn('Voir les modèles', 'md-retour', 'btn-orange', 'image'));
   const v = M.vid && modDe(M.vid), F = MOD_FORMATS[modFormat(m)], P = M.pl;
@@ -1979,7 +1985,7 @@ PAGES.modele = function () {
   const opt = (k, l) => '<option value="' + k + '"' + (P.pap === k ? ' selected' : '') + '>' + l + '</option>';
   const regl = (k, l, min, max) => '<label class="md-sl"><span>' + l + ' <b id="md-v-' + k + '">' + M.f[k] + (k === 'h' ? '°' : ' %') + '</b></span><input type="range" min="' + min + '" max="' + max + '" value="' + M.f[k] + '" data-mf="' + k + '"></label>';
   return entete('Modèle ' + m.id, (m.n ? m.n + ' · ' : '') + F[2]) +
-    '<div class="md-pg"><section class="carte carte-pad md-g1"><div id="md-ap" class="md-ap"></div>' +
+    (M.cmd ? '<div class="mq-band">' + I('commandes') + '<span>Maquette pour la commande <b>' + esc(M.cmd.num) + '</b></span>' + btn('Enregistrer sur la commande', 'md-cmd-enreg', 'btn-noir', 'ok') + '</div>' : '') + '<div class="md-pg"><section class="carte carte-pad md-g1"><div id="md-ap" class="md-ap"></div>' +
       '<p class="muet md-av">Le fond est étiré au format choisi. Les textes, la photo, le logo et le code QR sont posés par l\'application : rien n\'est figé dans l\'image.</p></section>' +
     '<section class="carte carte-pad md-g2">' +
       (v ? '<div class="md-cote" role="tablist"><button role="tab" data-act="md-cote" data-k="r" aria-selected="' + (cote === 'r') + '">Recto</button><button role="tab" data-act="md-cote" data-k="v" aria-selected="' + (cote === 'v') + '">Verso</button></div>' : '') +
@@ -1990,7 +1996,7 @@ PAGES.modele = function () {
       '<label class="md-qr"><span>Verso</span><select data-mv><option value="">Sans verso</option>' + modVersos().map(x => '<option value="' + x.id + '"' + (x.id === M.vid ? ' selected' : '') + '>' + x.id + (x.n ? ' · ' + esc(x.n) : '') + '</option>').join('') + '</select></label>' +
       '<details class="md-det"><summary>Couleurs, luminosité et taille du texte</summary>' + regl('l', 'Luminosité', 50, 150) + regl('c', 'Contraste', 50, 150) + regl('s', 'Saturation', 0, 200) + regl('h', 'Teinte', -180, 180) +
         '<label class="md-sl"><span>Taille du texte <b id="md-v-ta">' + M.ta + ' %</b></span><input type="range" min="60" max="140" value="' + M.ta + '" data-mt></label><button class="btn btn-clair btn-petit" data-act="md-reinit">Rétablir les réglages</button></details>' +
-      '<div class="actions" style="margin-top:12px">' + btn('Enregistrer', 'md-enreg', 'btn-clair', 'ok') + btn('Autre modèle', 'md-retour', 'btn-clair', 'image') + '</div></section>' +
+      '<div class="actions" style="margin-top:12px">' + (M.cmd ? btn('Enregistrer sur la commande', 'md-cmd-enreg', 'btn-orange', 'ok') : '') + btn('Enregistrer', 'md-enreg', 'btn-clair', 'ok') + btn('Autre modèle', 'md-retour', 'btn-clair', 'image') + '</div></section>' +
     '<section class="carte carte-pad md-g3" id="md-pl"><h2>Mise en planche et impression</h2>' +
       '<div class="md-plc"><div class="md-plf">' +
         '<label><span>Papier</span><select data-mp="pap">' + opt('A4', 'A4 (210 × 297 mm)') + opt('A5', 'A5 (148 × 210 mm)') + '</select></label>' +
@@ -2025,11 +2031,128 @@ POST.modele = c => {
 };
 function modBanqueHtml() {
   const r = S.f.mdR || 'tout', L = MOD_IMPR.filter(m => r === 'tout' || modRayon(m) === r), R = modRecents();
-  return '<p class="muet ap-i">Touchez un modèle : vous le remplissez, l\'application écrit le texte, pose la photo, le logo et un vrai code QR, puis prépare la planche à imprimer (recto et verso).</p>' +
+  const X = S.modCmd, band = X ? '<div class="mq-band">' + I('commandes') + '<span>Commande <b>' + esc(X.num) + '</b> · ' + esc(X.nom) + ' · ' + esc(X.des) + ' × ' + X.qte + '<br><small>Touchez un modèle : nom, téléphone et quantité seront déjà remplis.</small></span><button class="btn btn-clair btn-petit" data-act="md-cmd-x">Annuler</button></div>' : '';
+  return band + '<p class="muet ap-i">Touchez un modèle : vous le remplissez, l\'application écrit le texte, pose la photo, le logo et un vrai code QR, puis prépare la planche à imprimer (recto et verso).</p>' +
     (R.length ? '<h3 class="ap-h">Travaux récents <span>' + R.length + '</span></h3><div class="md-rec">' + R.slice(0, 12).map((x, i) => '<button data-act="md-rec" data-k="' + i + '"><img loading="lazy" alt="" src="' + esc(modDe(x.id).src || 't-' + x.id + '.webp') + '"><span><b>' + esc(x.nom) + '</b><small>' + esc(x.id) + '</small></span></button>').join('') + '</div>' : '') +
     '<div class="gr-p">' + MOD_RAYONS.map(([k, l]) => { const n = k === 'tout' ? MOD_IMPR.length : MOD_IMPR.filter(m => modRayon(m) === k).length; return n ? '<button class="' + (r === k ? 'actif' : '') + '" data-act="md-r" data-k="' + k + '">' + esc(l) + ' <span>' + n + '</span></button>' : ''; }).join('') + '</div>' +
     '<div class="md-gr">' + L.map(m => '<button class="md-v md-v-' + modFormat(m) + '" data-act="md-ouvrir" data-id="' + m.id + '"><span class="md-vi"><img loading="lazy" decoding="async" alt="Modèle ' + m.id + '" src="' + esc(m.th || 't-' + m.id + '.webp') + '"></span><b>' + esc(m.n || m.id) + '</b>' + (m.n ? '<small>' + m.id + '</small>' : '') + '</button>').join('') + '</div>';
 }
+
+/* v63 : lien commande ↔ banque de modèles. La maquette (textes, réglages, planche) est rangée dans la commande ; les photos restent sur l'appareil. */
+const MOD_LIGNE = l => { const t = norm(l && l.designation); return /badge|carte/.test(t) ? 'carte' : /flyer|prospectus|depliant|tract/.test(t) ? 'flyer' : ''; };
+const modPeutCmd = () => estAdmin() || ['editeur', 'pao', 'caissier'].includes(role());
+const MOD_VIDE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+function modResume(q) {
+  const P = modPlan(q.pl || {}), fe = P.n ? Math.ceil(Math.max(1, num((q.pl || {}).q) || 1) / P.n) : 0;
+  return q.id + (q.vid ? ' + verso ' + q.vid : '') + ' · ' + P.n + ' par ' + ((q.pl || {}).pap || 'A4') + ' · ' + num((q.pl || {}).q) + ' ex. = ' + fe + ' feuille' + (fe > 1 ? 's' : '');
+}
+function modBlocCommande(c) {
+  if (!modPeutCmd()) return '';
+  const L = (c.lignes || []).map((l, i) => ({ l, i, t: MOD_LIGNE(l) })).filter(x => x.t), Mq = c.maquettes || [];
+  if (!L.length && !Mq.length) return '';
+  let h = '<div class="mq-b"><h4>' + I('image') + 'Maquette</h4>';
+  Mq.forEach((q, k) => {
+    const m = modDe(q.id); if (!m) return;
+    const W = 250, H = Math.round(W * num(q.pl.h) / num(q.pl.w)), lg = (c.lignes || [])[q.ligne];
+    h += '<div class="mq-i"><div class="mq-v">' + modRendu(m, q.d, { logo: q.logo || 'dg-icone-512.png', photo: '', qr: MOD_VIDE, f: q.f, ta: q.ta, w: W + 'px', h: H + 'px' }) + '</div>' +
+      '<div class="mq-t"><b>' + esc(lg ? lg.designation : 'Maquette') + '</b><span class="muet">' + esc(modResume(q)) + '</span><span class="muet">par ' + esc(q.par || '') + (q.le ? ', ' + dhfmt(new Date(q.le)) : '') + '</span>' +
+      '<div class="mq-a"><button class="btn btn-orange btn-petit" data-mq="ouvrir" data-k="' + k + '">' + I('imprimer') + 'Ouvrir et imprimer</button>' + (c.clientTel ? '<button class="btn btn-vert btn-petit" data-mq="wa" data-k="' + k + '">' + I('message') + 'Envoyer au client</button>' : '') + '<button class="btn btn-clair btn-petit" data-mq="suppr" data-k="' + k + '">Retirer</button></div></div></div>';
+  });
+  const libres = L.filter(x => !Mq.some(q => q.ligne === x.i));
+  if (libres.length) h += (Mq.length ? '' : '<p class="muet" style="margin:0 0 8px">Aucune maquette pour l\'instant. Le nom, le téléphone et la quantité du client seront déjà remplis.</p>') + '<div class="mq-c">' + libres.map(x => '<button class="btn btn-orange btn-petit" data-mq="choisir" data-k="' + x.i + '">' + I('image') + esc(x.l.designation) + ' : choisir un modèle</button>').join('') + '</div>';
+  return h + '</div>';
+}
+function modQrBloc(el, c) {
+  const imgs = $$('.mq-v .md-q', el); if (!imgs.length) return;
+  imgs.forEach((im, k) => { const q = (c.maquettes || [])[k]; if (q && q.qrT) qrImage(q.qrT, 300, { marge: 1 }).then(u => { im.src = u; }).catch(() => {}); });
+}
+async function modActionCmd(c, a, k) {
+  if (a === 'choisir') {
+    const l = (c.lignes || [])[k]; if (!l) return;
+    S.modCmd = { id: c.id, num: c.numero, ligne: k, t: MOD_LIGNE(l), qte: num(l.qte), nom: c.clientNom || '', tel: c.clientTel || '', des: l.designation };
+    S.f.mdR = MOD_LIGNE(l) === 'flyer' ? 'a5' : 'hd'; allerA('modeles'); return;
+  }
+  const q = (c.maquettes || [])[k]; if (!q) return;
+  if (a === 'ouvrir') {
+    S.modCmd = null; if (!modNouveau(q.id)) return toast('Modèle introuvable', true);
+    Object.assign(S.mod, { d: q.d || {}, vid: q.vid || '', dv: q.dv || {}, qrT: q.qrT || S.mod.qrT, qr: '', f: q.f || S.mod.f, ta: q.ta || 100, pl: Object.assign(S.mod.pl, q.pl || {}), cmd: { id: c.id, num: c.numero, ligne: q.ligne } });
+    if (q.logo) S.mod.logo = q.logo;
+    allerA('modele'); return;
+  }
+  if (a === 'wa') return modEnvoyerClient(c, q);
+  if (a === 'suppr') {
+    if (!(await confirmer('Retirer la maquette ' + q.id + ' de la commande ' + c.numero + ' ?', 'Retirer', true))) return;
+    await ecrire(db.collection('commandes').doc(c.id).update({ maquettes: (c.maquettes || []).filter((x, i) => i !== k), updatedAt: now(), historique: FV.arrayUnion(H('commandes', 'Maquette retirée (' + q.id + ')')) }), 'Maquette retirée');
+    tracer('commandes', 'Maquette retirée', c.numero);
+  }
+}
+function modPrefill(M) {
+  const X = S.modCmd; if (!X || !M) return;
+  const m = modDe(M.id), L = modLibelles(m);
+  if (X.nom && L.nom) M.d.nom = X.nom;
+  if (X.tel) { L.traits.forEach((l, i) => { if (l === 'Téléphone') M.d['traits.' + i] = X.tel; }); L.lignes.forEach((l, i) => { if (l === 'Téléphone' || l === 'Contact 1') M.d['lignes.' + i] = X.tel; }); }
+  if (X.qte) M.pl.q = X.qte;
+  M.cmd = { id: X.id, num: X.num, ligne: X.ligne };
+}
+async function modEnregCmd() {
+  const M = S.mod, c = M && M.cmd && S.data.commandes.find(x => x.id === M.cmd.id);
+  if (!c) return toast('Commande introuvable.', true);
+  const q = { id: M.id, ligne: M.cmd.ligne, d: M.d, vid: M.vid || '', dv: M.dv || {}, qrT: M.qrT || '', f: M.f, ta: M.ta, pl: M.pl, par: S.profil ? S.profil.nom : '', le: new Date().toISOString() };
+  if (M.logo && /^data:/.test(M.logo) && M.logo.length < 150000) q.logo = M.logo;
+  const deja = (c.maquettes || []).some(x => x.ligne === q.ligne);
+  await ecrire(db.collection('commandes').doc(c.id).update({ maquettes: (c.maquettes || []).filter(x => x.ligne !== q.ligne).concat(q), updatedAt: now(), historique: FV.arrayUnion(H('commandes', (deja ? 'Maquette modifiée' : 'Maquette enregistrée') + ' (' + M.id + ')', { details: [{ champ: 'Planche', avant: '', apres: modResume(q) }] })) }), 'Maquette enregistrée sur la commande ' + c.numero);
+  tracer('commandes', deja ? 'Maquette modifiée' : 'Maquette enregistrée', c.numero);
+  S.modCmd = null;
+  if (M.photo) toast('La photo reste sur cet appareil : remettez-la si vous imprimez ailleurs.');
+}
+/* Image PNG de la maquette, dessinée sur canvas pour l'envoyer au client */
+async function modCanvas(m, d, o) {
+  const W = o.W || 1400, H = Math.round(W * o.h / o.w), cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'), ta = (o.ta || 100) / 100, k = m.k || {};
+  try { await Promise.all(['400 20px Archivo', '600 20px Archivo', '800 20px Archivo', '20px "Archivo Black"'].map(f => document.fonts.load(f))); } catch (e) {}
+  const img = src => new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const bg = await img(m.src || 'm-' + m.id + '.webp');
+  x.filter = modFiltre(o.f || {}); if (bg) x.drawImage(bg, 0, 0, W, H); x.filter = 'none';
+  const R = r => [r[0] * W / 100, r[1] * H / 100, r[2] * W / 100, r[3] * H / 100];
+  const pose = async (r, src, cover) => { const i = await img(src); if (!r || !i) return; const [a, b, w, h] = R(r);
+    if (cover) { const s = Math.max(w / i.width, h / i.height), sw = w / s, sh = h / s; x.drawImage(i, (i.width - sw) / 2, (i.height - sh) / 2, sw, sh, a, b, w, h); }
+    else { const s = Math.min(w / i.width, h / i.height); x.drawImage(i, a + (w - i.width * s) / 2, b + (h - i.height * s) / 2, i.width * s, i.height * s); } };
+  const txt = (r, v, col, centre, maj, fam) => {
+    v = String(v == null ? '' : v).trim(); if (!r || !v) return; if (maj) v = v.toUpperCase();
+    const [a, b, w, h] = R(r), fs = Math.min(h * 0.6, w / (Math.max(v.length, 4) * 0.55)) * ta;
+    x.font = fam + ' ' + fs.toFixed(1) + 'px ' + (/Black/.test(fam) ? '"Archivo Black"' : 'Archivo'); x.textBaseline = 'middle';
+    x.fillStyle = col === 'g' ? '#f1cf73' : col === 'f' ? '#fff' : '#141414'; x.shadowColor = col === 's' ? 'transparent' : 'rgba(0,0,0,.4)'; x.shadowBlur = fs * 0.12;
+    x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.textAlign = centre ? 'center' : 'left'; x.fillText(v, centre ? a + w / 2 : a, b + h / 2); x.restore(); x.shadowBlur = 0;
+  };
+  const z = m.z;
+  [['nom', false, true, '800'], ['titre', true, true, '400 Black'], ['sous', true, false, '600'], ['prix', true, true, '400 Black'], ['offre', true, true, '400 Black']].forEach(([key, c2, maj, fam]) => { if (z[key]) txt(z[key], d[key], k[key], c2, maj, fam.replace(' Black', '')); });
+  (z.traits || []).forEach((r, i) => txt(r, d['traits.' + i], (k.traits || [])[i], false, false, '600'));
+  (z.lignes || []).forEach((r, i) => txt(r, d['lignes.' + i], (k.lignes || [])[i], m.t === 'vcv', false, '600'));
+  await pose(z.logo, o.logo); await pose(z.photo, o.photo, true); await pose(z.qr, o.qr);
+  return cv;
+}
+async function modEnvoyerClient(c, q) {
+  const m = modDe(q.id), v = q.vid && modDe(q.vid); if (!m) return;
+  toast('Préparation de l\'image…');
+  try {
+    const qr = q.qrT ? await qrImage(q.qrT, 600, { marge: 1 }) : '', o = { w: num(q.pl.w), h: num(q.pl.h), f: q.f, ta: q.ta, logo: q.logo || 'dg-icone-512.png', qr };
+    const r = await modCanvas(m, q.d, o), cvs = [r];
+    if (v) cvs.push(await modCanvas(v, q.dv || {}, o));
+    const G = document.createElement('canvas'), gap = 40; G.width = r.width + 2 * gap; G.height = cvs.reduce((s, x) => s + x.height + gap, gap);
+    const g = G.getContext('2d'); g.fillStyle = '#ececec'; g.fillRect(0, 0, G.width, G.height); let y = gap; cvs.forEach(x => { g.drawImage(x, gap, y); y += x.height + gap; });
+    const blob = await new Promise(ok => G.toBlob(ok, 'image/png')), nom = 'maquette-' + String(c.numero || 'dg').replace(/[^\w-]/g, '') + '.png';
+    const texte = 'Bonjour ' + (c.clientNom || '') + ', voici la maquette de votre commande ' + c.numero + ' (' + ent().nom + '). Merci de vérifier les noms, numéros et fautes, puis de répondre « OK » pour lancer l\'impression.';
+    const f = new File([blob], nom, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], text: texte }); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const u = lienWa(c.clientTel); if (u) window.open(u + '?text=' + encodeURIComponent(texte + ' (image jointe)'), '_blank'); toast('Image téléchargée : joignez-la dans WhatsApp.'); }
+    ecrire(db.collection('commandes').doc(c.id).update({ updatedAt: now(), historique: FV.arrayUnion(H('commandes', 'Maquette envoyée au client (' + q.id + ')')) }));
+  } catch (e) { if (e && e.name === 'AbortError') return; toast('Envoi impossible : ' + (e.message || e), true); }
+}
+PAGES.modeles = function () {
+  if (!modPeutCmd()) return entete('Modèles', 'Réservé') + vide('bouclier', 'Accès réservé', 'Demandez à la direction.');
+  return entete('Choisir un modèle', S.modCmd ? 'Pour la commande ' + S.modCmd.num : 'Banque de modèles') + modBanqueHtml();
+};
 
 PAGES.graphique = function () {
   if (!estAdmin() && role() !== 'editeur') return entete('Banque graphique', 'Réservé à la direction') + vide('bouclier', 'Accès réservé', 'Demandez à la direction.');
@@ -5999,7 +6122,7 @@ function imprimerAtelier(c) {
     '<p style="margin:0 0 4px">Client : <b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? ' · ' + esc(c.clientTel) : '') + '</p>' +
     '<table><thead><tr><th>Travail à réaliser</th><th class="num">Quantité</th><th class="num">Fait</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td style="font-size:13pt">' + esc(l.designation) + '</td><td class="num" style="font-size:14pt;font-weight:800">' + num(l.qte) + '</td><td class="num">' + case_ + '</td></tr>').join('') + '</tbody></table>' +
     '<h3 style="margin:18px 0 6px">Caractéristiques techniques</h3><table><tbody>' + ligneT('Format', t.format) + ligneT('Papier / support', t.papier) + ligneT('Impression', t.impression) + ligneT('Finitions', t.finitions) + '</tbody></table>' +
-    '<h3 style="margin:18px 0 6px">Consignes</h3><div style="border:1px solid #ccc;border-radius:8px;min-height:70px;padding:10px">' + esc(c.notes || '') + '</div>' +
+    ((c.maquettes || []).length ? '<h3 style="margin:18px 0 6px">Maquette</h3>' + c.maquettes.map(q => '<div>' + esc(((c.lignes || [])[q.ligne] || {}).designation || '') + ' : ' + esc(modResume(q)) + '</div>').join('') : '') + '<h3 style="margin:18px 0 6px">Consignes</h3><div style="border:1px solid #ccc;border-radius:8px;min-height:70px;padding:10px">' + esc(c.notes || '') + '</div>' +
     '<h3 style="margin:18px 0 8px">Suivi</h3><div style="display:flex;flex-wrap:wrap;gap:10px 22px">' + ETAPES.slice(1).map(x => '<span>' + case_ + esc(x) + '</span>').join('') + '</div>' +
     '<div class="doc-sign"><div>BAT validé par le client :<br><br>Date et signature</div><div>Contrôle qualité :<br><br>Visa</div></div></div>';
   setTimeout(() => window.print(), 150);
@@ -6225,7 +6348,9 @@ const ACT = {
   'gr-c': d => { S.f.grC = d.k; page(); },
   'md-r': d => { S.f.mdR = d.k; page(); },
   'md-ouvrir': d => { if (modNouveau(d.id)) allerA('modele'); },
-  'md-retour': () => { S.f.grT = 'modeles'; allerA('graphique'); },
+  'md-retour': () => { S.f.grT = 'modeles'; allerA(S.modCmd || !peut('graphique') || (!estAdmin() && role() !== 'editeur') ? 'modeles' : 'graphique'); },
+  'md-cmd-enreg': () => modEnregCmd(),
+  'md-cmd-x': () => { S.modCmd = null; allerA(peut('graphique') && (estAdmin() || role() === 'editeur') ? 'graphique' : 'tableau'); },
   'md-cote': d => { if (S.mod) { S.mod.cote = d.k; page(); } },
   'md-imp': d => modImprimer(d.k),
   'md-enreg': () => modEnregistrer(),

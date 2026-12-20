@@ -2240,3 +2240,14 @@ html[dir=rtl] #rap-zone{right:auto;left:16px}
 #print-root .pl-f{page-break-after:avoid;break-after:avoid}
 @media (max-width:820px){.md-pg,.md-plc{grid-template-columns:1fr}.md-plv{order:-1}}
 @media (max-width:420px){.md-ch{grid-template-columns:1fr}.md-gr{grid-template-columns:repeat(2,1fr)}}
+/* v63 : maquette dans la commande */
+.mq-b{border:2px solid #F5A623;border-radius:14px;padding:12px;margin:0 0 14px;background:#fffaf0}
+.mq-b h4{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:15px}.mq-b h4 svg{width:18px;height:18px}
+.mq-i{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;padding:8px 0;border-top:1px solid #f1e3c4}.mq-i:first-of-type{border-top:0}
+.mq-v .md{border-radius:3.5%;box-shadow:0 3px 10px rgba(0,0,0,.2);max-width:100%}
+.mq-t{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 200px;font-size:13px}
+.mq-a,.mq-c{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mq-band{display:flex;align-items:center;gap:10px;background:#111;color:#fff;border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.4}
+.mq-band>svg{width:20px;height:20px;flex:0 0 auto;color:#F5A623}.mq-band span{flex:1}.mq-band small{color:#ccc}
+.mq-band .btn{flex:0 0 auto}
+[data-aff=nuit] .mq-b{background:#2a2418}
