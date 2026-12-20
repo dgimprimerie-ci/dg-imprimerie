@@ -468,6 +468,8 @@ auth.onAuthStateChanged(async u => {
   S.unsub.forEach(f => f()); S.unsub = [];
   if (!u) {
     S.user = null; S.profil = null; S.pointage = {}; S.vitPub = null; ['pointages', 'lectures'].forEach(k => { S.data[k] = []; });
+    /* v50 : rien du compte précédent ne reste en mémoire pour l'utilisateur suivant */
+    S.secret = undefined; S.pdgOk = false; S.pdgAlerte = null; S.actif = 0; Object.keys(S.data).forEach(k => { if (Array.isArray(S.data[k])) S.data[k] = []; });
     const pr = document.getElementById('print-root'); if (pr) pr.innerHTML = ''; /* rien du compte précédent ne reste dans la page */
     let setupFait = true;
     try { const d = await db.collection('meta').doc('setup').get(); setupFait = d.exists; } catch (e) { setupFait = true; }
@@ -521,6 +523,7 @@ function ecouter() {
     }, err => console.warn(c, err)));
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; majWaveQr(); rafraichir(); }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('securite').onSnapshot(d => { S.secu = d.exists ? d.data() : {}; if (S.route === 'pdg' && S.pdgOk && !enSaisie()) page(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('graphique').onSnapshot(d => { S.graphique = d.exists ? d.data() : { items: [] }; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('rappels').onSnapshot(d => { S.rappelsP = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
@@ -668,6 +671,7 @@ function allerA(r) {
   if (!S.profil) return;
   if (!peut(r) || (!PAGES[r])) r = 'tableau';
   if (S.route && S.route !== r) S.navs = (S.navs || 0) + 1;
+  if (S.route === 'pdg' && r !== 'pdg' && S.pdgOk) { S.pdgOk = false; S.pdgAlerte = null; }
   S.route = r; if (r !== 'comptoir') S.cptVise = ''; noterVisite(r); document.body.dataset.page = r;
   if (location.hash !== '#/' + r) history.replaceState(null, '', '#/' + r);
   const enBas = !!$('.bottomnav [data-nav="' + r + '"]');
@@ -1737,7 +1741,7 @@ PAGES.parametres = function () {
     champ('RCCM / N° contribuable', input('rccm', e.rccm, a ? '' : 'disabled')) + champ('Message en bas des documents', input('pied', e.pied, a ? '' : 'disabled')) +
     (a ? '<button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button>' : '') + '</form></div>' +
     '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Mon compte</h2><div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="avatar" style="width:46px;height:46px;font-size:17px">' + esc(initiales(S.profil.nom)) + '</div><div><div class="fort">' + esc(S.profil.nom) + '</div><div class="muet">' + esc(S.profil.email || S.user.email) + ' · ' + esc(ROLES[S.profil.role]) + '</div></div></div>' +
-    '<div class="actions">' + btn('Changer mon mot de passe', 'reset-mdp', 'btn-clair') + btn('Se déconnecter', 'deconnexion', 'btn-noir', 'sortie') + '</div>' +
+    '<div class="actions">' + btn('Changer mon mot de passe', 'reset-mdp', 'btn-clair') + btn('Changer d\'utilisateur', 'changer-util', 'btn-clair') + btn('Se déconnecter', 'deconnexion', 'btn-noir', 'sortie') + '</div>' +
     '<label class="check" style="margin-top:14px"><input type="checkbox" data-aide-bascule' + (aideActive() ? ' checked' : '') + '> Afficher les points d\'aide « ? » à côté des mentions</label></div>' +
     '<div class="carte carte-pad"><h2>Installer l\'application</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Sur PC (Chrome ou Edge) : icône d\'installation dans la barre d\'adresse. Sur Android : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ».</p>' +
     (S.installPrompt ? btn('Installer maintenant', 'installer', 'btn-orange', 'installer') : '') + '</div>' +
@@ -1803,6 +1807,7 @@ function outilsPlus() {
     (fb ? l('message', '#1877F2', 'Page Facebook de l\'imprimerie', '', 'href="' + esc(fb) + '" target="_blank" rel="noopener"') : '') +
     '<button class="ou-l" data-act="guide"><i style="--c:#4F46E5">' + I('livre') + '</i><span><b>Aide et guide d\'utilisation</b><small>Toutes les fiches d\'aide, page par page</small></span>' + I('chevron') + '</button>' +
     l('reglages', '#475569', 'Paramètres', 'Imprimerie, compte, sécurité', 'href="#/parametres"') +
+    '<button class="ou-l" data-act="changer-util"><i style="--c:#0E7490">' + I('equipe') + '</i><span><b>Changer d\'utilisateur</b><small>Fermer ma session pour un autre collaborateur</small></span>' + I('chevron') + '</button>' +
     '<button class="ou-l ou-s" data-act="deconnexion"><i style="--c:#B42318">' + I('sortie') + '</i><span><b>Se déconnecter</b></span></button></div>';
 }
 PAGES.plus = function () {
@@ -3068,10 +3073,38 @@ async function hacherPin(pin, sel) {
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(sel), iterations: 150000, hash: 'SHA-256' }, k, 256);
   return Array.from(new Uint8Array(bits)).map(x => x.toString(16).padStart(2, '0')).join('');
 }
-const PDG_DELAI = 10 * 60 * 1000;
-const pdgOuvert = () => S.pdgOk && Date.now() - (S.pdgActif || 0) < PDG_DELAI;
-['pointerdown', 'keydown', 'scroll'].forEach(ev => document.addEventListener(ev, () => { if (S.route === 'pdg' && pdgOuvert()) S.pdgActif = Date.now(); }, { passive: true }));
-setInterval(() => { if (S.route === 'pdg' && S.pdgOk && !pdgOuvert()) { S.pdgOk = false; fermerTout(); page(); toast('Espace PDG verrouillé après 10 minutes d\'inactivité'); } }, 20000);
+/* v50 : délai de verrouillage réglable (1 à 30 min), compte à rebours, verrouillage immédiat, session générale */
+const VERROUS = [1, 3, 5, 10, 15, 30], SESSIONS = [0, 15, 30, 60, 120];
+const pdgDelaiMin = () => { const m = num((S.secret || {}).verrouMin); return VERROUS.indexOf(m) >= 0 ? m : 10; };
+const sessionMin = () => { const m = num((S.secu || {}).sessionMin); return SESSIONS.indexOf(m) >= 0 ? m : 0; };
+const pdgOuvert = () => S.pdgOk && Date.now() - (S.pdgActif || 0) < pdgDelaiMin() * 60000;
+const pdgReste = () => { const r = Math.max(0, pdgDelaiMin() * 60000 - (Date.now() - (S.pdgActif || 0))); return 'Verrouillage automatique dans ' + Math.floor(r / 60000) + ' min ' + String(Math.floor(r % 60000 / 1000)).padStart(2, '0'); };
+function pdgVerrouiller(msg) {
+  if (!S.pdgOk) return;
+  S.pdgOk = false; S.pdgAlerte = null; fermerTout();
+  if (S.route === 'pdg') { const c = $('#contenu'); if (c) c.innerHTML = ''; page(); }
+  if (msg) toast(msg);
+}
+const pdgBlocFin = () => { let t = 0; try { t = +localStorage.getItem('dg-pdg-bloc') || 0; } catch (e) {} return Math.max(t, S.pinBloque || 0, num((S.secret || {}).blocFin)); };
+const pdgEssais = v => { try { if (v === undefined) return +localStorage.getItem('dg-pdg-ess') || 0; localStorage.setItem('dg-pdg-ess', String(v)); } catch (e) {} return v || 0; };
+const codeFaible = c => /^(.)\1+$/.test(c) || '01234567890123456789'.indexOf(c) >= 0 || '98765432109876543210'.indexOf(c) >= 0 || /^(azerty|qwerty|abcdef|motdepasse|password)/i.test(c);
+['pointerdown', 'keydown', 'scroll'].forEach(ev => document.addEventListener(ev, () => {
+  S.actif = Date.now();
+  if (S.route === 'pdg' && pdgOuvert()) S.pdgActif = Date.now();
+}, { passive: true }));
+document.addEventListener('keydown', e => { if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l') && S.pdgOk) { e.preventDefault(); pdgVerrouiller('Espace privé verrouillé'); } });
+setInterval(() => {
+  if (S.pdgOk) {
+    if (!pdgOuvert()) pdgVerrouiller('Espace privé verrouillé après ' + pdgDelaiMin() + ' minute(s) sans activité');
+    else { const e = $('#pdg-cpt'); if (e) e.textContent = pdgReste(); }
+  }
+  /* Session générale : fermeture après le délai d'inactivité choisi par la direction (0 = jamais) */
+  if (!S.profil || !S.user) return;
+  if (!S.actif) { let t = 0; try { t = +localStorage.getItem('dg-actif') || 0; } catch (e) {} const cnx = Date.parse((S.user.metadata || {}).lastSignInTime || '') || 0; S.actif = Math.max(t, cnx) || Date.now(); }
+  const m = sessionMin();
+  if (m && Date.now() - S.actif > m * 60000) { S.actif = 0; fermerTout(); toast('Session fermée après ' + (m >= 60 ? (m / 60) + ' h' : m + ' min') + ' sans activité'); auth.signOut(); return; }
+  if (Date.now() - (S.actifNote || 0) > 30000) { S.actifNote = Date.now(); try { localStorage.setItem('dg-actif', String(S.actif)); } catch (e) {} }
+}, 1000);
 
 /* ============ Page Espace PDG ============ */
 const ONGLETS_PDG = [['vue', 'Vue d\'ensemble'], ['associes', 'Associés'], ['demandes', 'Demandes'], ['journal', 'Journal'], ['corbeille', 'Corbeille'], ['securite', 'Sécurité']];
@@ -3079,16 +3112,19 @@ PAGES.pdg = function () {
   if (!estPDG()) return '';
   const sec = S.secret;
   if (sec === undefined) return entete('Espace PDG', 'Chargement…');
-  if (!sec || !sec.pinHash) return entete('Espace PDG', 'Première ouverture') + '<div class="carte carte-pad pin-carte"><h2>' + I('bouclier') + 'Créez votre code PIN</h2><p class="muet">Ce code (4 à 12 caractères : chiffres, et lettres si vous le souhaitez) sera demandé à chaque ouverture de l\'Espace PDG, qui se verrouille après 10 minutes sans activité. Ne le communiquez à personne.</p>' +
-    '<form id="f-pin-new">' + champ('Nouveau code PIN', '<input name="p1" type="password" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + champ('Confirmez le code', '<input name="p2" type="password" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" required>') +
-    '<button class="btn btn-orange btn-bloc" type="submit">' + I('ok') + 'Enregistrer mon PIN</button></form></div>';
+  if (!sec || !sec.pinHash) return entete('Espace PDG', 'Première ouverture') + '<div class="carte carte-pad pin-carte"><h2>' + I('bouclier') + 'Créez le mot de passe de l\'espace</h2><p class="muet"><b>Espace privé de la Direction générale.</b> Ce mot de passe (6 à 32 caractères, sans espace), différent de celui de la connexion, sera demandé à chaque entrée, même si votre compte est déjà ouvert sur l\'ordinateur. Ne le communiquez à personne.</p>' +
+    '<form id="f-pin-new">' + champ('Mot de passe de l\'espace', '<input name="p1" type="password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + champ('Confirmez-le', '<input name="p2" type="password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required>') +
+    '<button class="btn btn-orange btn-bloc" type="submit">' + I('ok') + 'Enregistrer</button></form></div>';
   if (!pdgOuvert()) {
-    const bloque = S.pinBloque && Date.now() < S.pinBloque;
-    return entete('Espace PDG', 'Accès protégé') + '<div class="carte carte-pad pin-carte"><h2>' + I('bouclier') + 'Code PIN</h2><p class="muet">Saisissez votre code pour ouvrir l\'Espace PDG.</p>' +
-      (bloque ? '<div class="erreur">Trop d\'essais. Réessayez dans quelques minutes.</div>' : '<form id="f-pin">' + champ('Code PIN', '<input name="pin" type="password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + '<button class="btn btn-orange btn-bloc" type="submit">Ouvrir</button></form>') + '<button class="lien-btn" data-act="pin-oubli">Code oublié ? Le refaire avec votre mot de passe</button></div>';
+    const fin = pdgBlocFin(), bloque = Date.now() < fin;
+    return entete('Espace PDG', 'Accès protégé') + '<div class="carte carte-pad pin-carte pdg-verrou"><h2>' + I('bouclier') + 'Espace privé de la Direction générale</h2><p class="muet">Saisissez le mot de passe de l\'espace. La connexion à l\'application ne suffit pas pour entrer ici.</p>' +
+      (bloque ? '<div class="erreur">Trop d\'essais : espace bloqué jusqu\'à ' + new Date(fin).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '.</div>' : '<form id="f-pin">' + champ('Mot de passe de l\'espace', '<input name="pin" type="password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + '<button class="btn btn-orange btn-bloc" type="submit">Ouvrir mon espace</button></form><p class="muet pdg-ess">5 essais, puis blocage de 15 minutes.</p>') + '<button class="lien-btn" data-act="pin-oubli">Mot de passe oublié ? Le refaire avec le mot de passe de votre compte</button></div>';
   }
   const t = S.f.pdgT || 'vue', nAtt = (S.data.demandes || []).filter(d => d.statut === 'attente').length, nouveaux = ((sec && sec.appareils) || []).filter(a => a.nouveau).length;
-  return entete('Espace PDG', 'Visible de vous seul · se verrouille après 10 minutes sans activité', btn('Verrouiller', 'pdg-lock', 'btn-clair', 'bouclier')) +
+  const al = S.pdgAlerte;
+  return entete('Espace PDG', 'Espace privé de la Direction générale · visible de vous seul') +
+    '<div class="pdg-bar"><span class="pdg-bar-t">' + I('bouclier') + '<b id="pdg-cpt">' + pdgReste() + '</b></span><span class="pdg-bar-b"><button class="btn btn-clair btn-petit" data-act="pdg-fermer">Fermer mon espace</button><button class="btn btn-clair btn-petit" data-act="changer-util">Changer d\'utilisateur</button><button class="btn btn-danger btn-petit" data-act="pdg-lock" title="Ctrl + Maj + L">' + I('bouclier') + 'Verrouiller immédiatement</button></span></div>' +
+    (al ? '<div class="erreur" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Alerte :</b> ' + al.n + ' mot(s) de passe erroné(s) saisi(s) sur votre espace' + (al.le ? ', le dernier le ' + dhfmt(new Date(al.le)) : '') + (al.ou ? ' · ' + esc(al.ou) : '') + '.</span><button class="btn btn-clair btn-petit" data-act="pdg-alerte-ok">J\'ai vu</button></div>' : '') +
     (nouveaux ? '<div class="erreur" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Alerte :</b> ' + nouveaux + ' nouvel(s) appareil(s) connecté(s) à votre compte. Vérifiez dans Sécurité.</span><button class="btn btn-clair btn-petit" data-act="pdg-t" data-k="securite">Vérifier</button></div>' : '') +
     '<div class="puces onglets" style="margin-bottom:16px">' + ONGLETS_PDG.map(([k, l]) => '<button class="puce' + (t === k ? ' actif' : '') + '" data-act="pdg-t" data-k="' + k + '">' + l + (k === 'demandes' && nAtt ? ' (' + nAtt + ')' : '') + '</button>').join('') + '</div>' +
     ({ vue: pdgVue, associes: pdgAssocies, demandes: pdgDemandes, journal: pdgJournal, corbeille: pdgCorbeille, securite: pdgSecurite }[t] || pdgVue)();
@@ -3098,22 +3134,34 @@ POST.pdg = c => {
   const fn = $('#f-pin-new', c);
   if (fn) fn.onsubmit = async e => {
     e.preventDefault(); const p1 = v(fn, 'p1'), p2 = v(fn, 'p2');
-    if (!/^[0-9A-Za-z]{4,12}$/.test(p1)) return toast('Le code doit contenir 4 à 12 caractères : chiffres et lettres, sans espace ni accent.', true);
-    if (/^(.)\1+$/.test(p1) || '0123456789'.indexOf(p1) >= 0 || '9876543210'.indexOf(p1) >= 0 || /^(azerty|qwerty|abcd)/i.test(p1)) return toast('Code trop simple (évitez 1234, 0000, abcd…).', true);
-    if (p1 !== p2) return toast('Les deux codes ne sont pas identiques.', true);
+    if (!/^\S{6,32}$/.test(p1)) return toast('Le mot de passe de l\'espace doit contenir 6 à 32 caractères, sans espace.', true);
+    if (codeFaible(p1)) return toast('Mot de passe trop simple (évitez 123456, 000000, azerty…).', true);
+    if (p1 !== p2) return toast('Les deux saisies ne sont pas identiques.', true);
     const sel = crypto.getRandomValues(new Uint32Array(4)).join('-'), h = await hacherPin(p1, sel);
     await ecrire(db.collection('secrets').doc(S.user.uid).set({ pinHash: h, pinSel: sel, pinLe: now() }, { merge: true }));
     S.secret = Object.assign({}, S.secret || {}, { pinHash: h, pinSel: sel }); S.pdgOk = true; S.pdgActif = Date.now();
-    journaliser('securite', 'Code PIN de l\'Espace PDG défini'); toast('PIN enregistré'); page();
+    pdgEssais(0); journaliser('securite', 'Mot de passe de l\'Espace PDG défini'); toast('Mot de passe de l\'espace enregistré'); page();
   };
   const fp = $('#f-pin', c);
   if (fp) { const inp = fp.querySelector('input'); if (inp && window.innerWidth > 900) inp.focus();
     fp.onsubmit = async e => {
-      e.preventDefault(); const h = await hacherPin(v(fp, 'pin'), S.secret.pinSel);
-      if (h === S.secret.pinHash) { S.pdgOk = true; S.pdgActif = Date.now(); S.pinEssais = 0; page(); return; }
-      S.pinEssais = (S.pinEssais || 0) + 1;
-      if (S.pinEssais >= 5) { S.pinBloque = Date.now() + 5 * 60 * 1000; S.pinEssais = 0; journaliser('securite', '5 codes PIN erronés · Espace PDG bloqué 5 minutes'); page(); }
-      toast('Code incorrect (' + (5 - (S.pinEssais || 5)) + ' essai(s) restant(s))', true); fp.reset();
+      e.preventDefault(); if (Date.now() < pdgBlocFin()) return page();
+      const h = await hacherPin(v(fp, 'pin'), S.secret.pinSel), ref = db.collection('secrets').doc(S.user.uid), sec0 = S.secret || {};
+      if (h === S.secret.pinHash) {
+        S.pdgOk = true; S.pdgActif = Date.now(); S.pinEssais = 0; pdgEssais(0);
+        S.pdgAlerte = num(sec0.echecs) > 0 ? { n: num(sec0.echecs), le: sec0.echecLe || '', ou: sec0.echecOu || '' } : null;
+        journaliser('securite', 'Espace PDG ouvert · ' + appareilNom(), { nav: appareilNom() });
+        page(); return;
+      }
+      const es = pdgEssais() + 1; pdgEssais(es);
+      ref.set({ echecs: num(sec0.echecs) + 1, echecLe: new Date().toISOString(), echecOu: appareilNom() }, { merge: true }).catch(() => {});
+      if (es >= 5) {
+        const fin = Date.now() + 15 * 60 * 1000; S.pinBloque = fin; pdgEssais(0); try { localStorage.setItem('dg-pdg-bloc', String(fin)); } catch (e2) {}
+        ref.set({ blocFin: fin }, { merge: true }).catch(() => {});
+        journaliser('securite', '5 mots de passe erronés · Espace PDG bloqué 15 minutes · ' + appareilNom()); page();
+        return toast('Trop d\'essais : espace bloqué 15 minutes.', true);
+      }
+      toast('Mot de passe incorrect (' + (5 - es) + ' essai(s) restant(s))', true); fp.reset();
     };
   }
   const fm = $('#f-mdp', c);
@@ -3133,11 +3181,11 @@ POST.pdg = c => {
   const fc = $('#f-pin-chg', c);
   if (fc) fc.onsubmit = async e => {
     e.preventDefault(); const a = v(fc, 'a'), p1 = v(fc, 'p1');
-    if (await hacherPin(a, S.secret.pinSel) !== S.secret.pinHash) return toast('PIN actuel incorrect.', true);
-    if (!/^[0-9A-Za-z]{4,12}$/.test(p1) || /^(.)\1+$/.test(p1) || '0123456789'.indexOf(p1) >= 0) return toast('Nouveau code : 4 à 12 chiffres et lettres, pas trop simple.', true);
+    if (await hacherPin(a, S.secret.pinSel) !== S.secret.pinHash) return toast('Mot de passe actuel de l\'espace incorrect.', true);
+    if (!/^\S{6,32}$/.test(p1) || codeFaible(p1)) return toast('Nouveau mot de passe : 6 à 32 caractères sans espace, pas trop simple.', true);
     const sel = crypto.getRandomValues(new Uint32Array(4)).join('-'), h = await hacherPin(p1, sel);
     await ecrire(db.collection('secrets').doc(S.user.uid).set({ pinHash: h, pinSel: sel, pinLe: now() }, { merge: true }));
-    S.secret = Object.assign({}, S.secret, { pinHash: h, pinSel: sel }); journaliser('securite', 'Code PIN changé'); fc.reset(); toast('PIN changé');
+    S.secret = Object.assign({}, S.secret, { pinHash: h, pinSel: sel }); journaliser('securite', 'Mot de passe de l\'Espace PDG changé'); fc.reset(); toast('Mot de passe de l\'espace changé');
   };
 };
 
@@ -3262,14 +3310,19 @@ function pdgSecurite() {
   const ok = (b, l, d) => '<div class="ligne-liste" style="cursor:default"><div><b>' + l + '</b><div class="muet">' + d + '</div></div>' + (b ? badge('En place', 'b-vert') : badge('À faire', 'b-orange')) + '</div>';
   return '<div class="grille g2"><div class="carte carte-pad"><h2>Protection du compte PDG</h2>' +
     ok(true, 'Rôle PDG verrouillé', 'Personne ne peut créer un autre PDG, ni modifier ou retirer vos droits.') +
-    ok(!!s.pinHash, 'Code PIN de l\'Espace PDG', 'Demandé à chaque ouverture, verrouillage après 10 minutes.') +
+    ok(!!s.pinHash, 'Mot de passe de l\'Espace PDG', 'Demandé à chaque entrée, verrouillage après ' + pdgDelaiMin() + ' min sans activité.') +
     ok(!!s.mdpFortLe, 'Mot de passe de 12 caractères ou plus', s.mdpFortLe ? 'Changé le ' + dfmt(toDate(s.mdpFortLe)) : 'Changez-le ci-dessous.') +
     ok(!!s.gmail2, 'Validation en deux étapes de Google', 'Gratuite. Protège la boîte e-mail qui permet de réinitialiser le mot de passe.') +
     '<div class="actions" style="margin-top:12px"><a class="btn btn-clair btn-petit" href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener">Activer sur Google</a>' + (s.gmail2 ? '' : btn('J\'ai activé la validation Google', 'pdg-gmail2', 'btn-clair btn-petit')) + '</div></div>' +
-    '<div class="carte carte-pad"><h2>Appareils connectés à votre compte</h2>' + (ap.length ? ap.map(a => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(a.nom) + '</b>' + (a.id === appareilId() ? ' <span class="muet">(cet appareil)</span>' : '') + '<div class="muet">Première fois ' + dhfmt(new Date(a.premier)) + ' · dernière ' + dhfmt(new Date(a.dernier)) + '</div></div>' + (a.nouveau ? '<button class="btn btn-clair btn-petit" data-act="pdg-app-ok" data-id="' + a.id + '">C\'est moi</button>' : badge('Connu', 'b-gris')) + '</div>').join('') : '<p class="muet">Aucun appareil enregistré.</p>') +
+    '<div class="carte carte-pad"><h2>Verrouillage automatique</h2><p class="lbl">Espace PDG : verrouillage après inactivité</p><div class="puces sec-p">' + VERROUS.map(m => '<button class="puce' + (pdgDelaiMin() === m ? ' actif' : '') + '" data-act="pdg-verrou" data-k="' + m + '">' + m + ' min</button>').join('') + '</div>' +
+    '<p class="lbl" style="margin-top:14px">Session générale : fermeture après inactivité (tous les comptes)</p><div class="puces sec-p">' + SESSIONS.map(m => '<button class="puce' + (sessionMin() === m ? ' actif' : '') + '" data-act="pdg-session" data-k="' + m + '">' + (m ? (m >= 60 ? (m / 60) + ' h' : m + ' min') : 'Jamais') + '</button>').join('') + '</div>' +
+    '<p class="muet" style="margin:12px 0 0">Les deux délais sont indépendants : l\'espace PDG se verrouille sans fermer les autres modules. Raccourci de verrouillage immédiat : Ctrl + Maj + L.</p></div>' +
+    '<div class="carte carte-pad"><h2>Mes appareils et sessions</h2>' + (ap.length ? ap.map(a => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(a.nom) + '</b>' + (a.id === appareilId() ? ' <span class="muet">(cet appareil)</span>' : '') + '<div class="muet">Première fois ' + dhfmt(new Date(a.premier)) + ' · dernière ' + dhfmt(new Date(a.dernier)) + '</div><button class="lien-btn sec-t" data-act="pdg-app-type" data-id="' + a.id + '">' + (a.perso ? 'Appareil personnel' : 'Appareil partagé') + ' · changer</button></div><div class="sec-a">' + (a.nouveau ? '<button class="btn btn-clair btn-petit" data-act="pdg-app-ok" data-id="' + a.id + '">C\'est moi</button>' : badge('Connu', 'b-gris')) + (a.id === appareilId() ? '' : '<button class="btn btn-clair btn-petit" data-act="pdg-app-retirer" data-id="' + a.id + '">Retirer</button>') + '</div></div>').join('') : '<p class="muet">Aucun appareil enregistré.</p>') +
+    '<p class="muet" style="margin:12px 0 0">Tout appareil est considéré comme partagé tant que vous ne l\'avez pas déclaré personnel : le mot de passe de l\'espace y est toujours demandé.</p>' +
     '<p class="muet" style="margin:12px 0 8px">Un appareil inconnu ? Déconnectez tous les appareils, puis changez votre mot de passe.</p>' + btn('Déconnecter tous mes appareils', 'pdg-revoquer', 'btn-danger', 'sortie') + '</div>' +
     '<div class="carte carte-pad"><h2>Changer mon mot de passe</h2><form id="f-mdp">' + champ('Mot de passe actuel', '<input name="ancien" type="password" autocomplete="current-password" required>') + champ('Nouveau (12 caractères minimum, lettres et chiffres)', '<input name="n1" type="password" minlength="12" autocomplete="new-password" required>') + champ('Confirmez le nouveau', '<input name="n2" type="password" minlength="12" autocomplete="new-password" required>') + '<button class="btn btn-orange" type="submit">' + I('ok') + 'Changer le mot de passe</button></form></div>' +
-    '<div class="carte carte-pad"><h2>Changer mon code PIN</h2><form id="f-pin-chg">' + champ('PIN actuel', '<input name="a" type="password" maxlength="32" autocomplete="off" autocapitalize="off" required>') + champ('Nouveau PIN (4 à 12 chiffres et lettres)', '<input name="p1" type="password" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + '<button class="btn btn-orange" type="submit">' + I('ok') + 'Changer le PIN</button></form></div></div>';
+    '<div class="carte carte-pad"><h2>Changer le mot de passe de l\'espace</h2><form id="f-pin-chg">' + champ('Mot de passe actuel de l\'espace', '<input name="a" type="password" maxlength="32" autocomplete="off" autocapitalize="off" required>') + champ('Nouveau (6 à 32 caractères, sans espace)', '<input name="p1" type="password" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" required>') + '<button class="btn btn-orange" type="submit">' + I('ok') + 'Changer</button></form></div>' +
+    '<div class="carte carte-pad"><h2>Historique des accès à l\'espace</h2>' + (function () { const l = (S.data.journal || []).filter(j => j.type === 'securite' && /Espace PDG/.test(j.texte || '')).slice(0, 8); return l.length ? l.map(j => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(j.texte) + '</b><div class="muet">' + dhfmt(toDate(j.createdAt)) + '</div></div></div>').join('') : '<p class="muet">Aucune entrée enregistrée pour l\'instant.</p>'; })() + '<div class="actions" style="margin-top:10px">' + btn('Voir tout le journal', 'pdg-t', 'btn-clair btn-petit') .replace('data-act="pdg-t"', 'data-act="pdg-t" data-k="journal"') + '</div></div></div>';
 }
 
 /* ----- Fiche associé ----- */
@@ -5662,7 +5715,14 @@ const ACT = {
   'ecole-voir': d => ficheEcole(d.id),
   'ec-f': d => { S.f.ecF = d.k; page(); },
   'ab-tout': async (d, el) => { const l = echeancesAEmettre(); if (!l.length) return; if (!await confirmer('Émettre ' + l.length + ' facture(s) d\'abonnement pour ' + fcfa(l.reduce((s, e) => s + e.montant, 0)) + ' ? Chaque facture reçoit son numéro définitif.', 'Tout émettre')) return; if (el) el.disabled = true; await emettreEcheances(l); },
-  'pdg-lock': () => { S.pdgOk = false; page(); },
+  'pdg-lock': () => pdgVerrouiller('Espace privé verrouillé'),
+  'pdg-fermer': () => { pdgVerrouiller(); location.hash = '#/tableau'; toast('Espace privé fermé · votre session reste ouverte'); },
+  'pdg-alerte-ok': async () => { S.pdgAlerte = null; await db.collection('secrets').doc(S.user.uid).set({ echecs: 0 }, { merge: true }).catch(() => {}); page(); },
+  'pdg-verrou': async d => { const m = num(d.k); if (VERROUS.indexOf(m) < 0) return; S.secret = Object.assign({}, S.secret, { verrouMin: m }); S.pdgActif = Date.now(); await ecrire(db.collection('secrets').doc(S.user.uid).set({ verrouMin: m }, { merge: true }), 'Verrouillage de l\'espace après ' + m + ' min'); journaliser('securite', 'Délai de verrouillage de l\'Espace PDG : ' + m + ' min'); page(); },
+  'pdg-session': async d => { const m = num(d.k); if (SESSIONS.indexOf(m) < 0) return; S.secu = Object.assign({}, S.secu, { sessionMin: m }); await ecrire(db.collection('parametres').doc('securite').set({ sessionMin: m, updatedAt: now() }, { merge: true }), m ? 'Session générale fermée après ' + (m >= 60 ? (m / 60) + ' h' : m + ' min') + ' sans activité' : 'Session générale : pas de fermeture automatique'); journaliser('securite', 'Délai de la session générale : ' + (m ? m + ' min' : 'jamais')); page(); },
+  'pdg-app-type': async d => { const ap = ((S.secret || {}).appareils || []).map(a => a.id === d.id ? Object.assign({}, a, { perso: !a.perso }) : a); await ecrire(db.collection('secrets').doc(S.user.uid).set({ appareils: ap }, { merge: true })); },
+  'pdg-app-retirer': async d => { if (!await confirmer('Retirer cet appareil de la liste ? S\'il se reconnecte, il réapparaîtra comme nouvel appareil.', 'Retirer')) return; const ap = ((S.secret || {}).appareils || []).filter(a => a.id !== d.id); await ecrire(db.collection('secrets').doc(S.user.uid).set({ appareils: ap }, { merge: true }), 'Appareil retiré'); },
+  'changer-util': async () => { if (!await confirmer('Fermer votre session pour laisser la place à un autre utilisateur ?', 'Changer d\'utilisateur')) return; S.pdgOk = false; fermerTout(); const c = $('#contenu'); if (c) c.innerHTML = ''; auth.signOut(); },
   'assoc-nouveau': () => formAssocie(),
   'assoc-voir': d => formAssocie((S.data.associes || []).find(x => x.id === d.id)),
   'dem-oui': d => { const x = (S.data.demandes || []).find(y => y.id === d.id); if (x) deciderDemande(x, true); },
@@ -5691,9 +5751,9 @@ const ACT = {
       champ('Décor animé derrière l\'en-tête', select('fond', FONDS_ACC.map(m => ({ v: m[0], l: m[1] })), fondAcc())) + champ('Apparition des images du bandeau', select('trans', TRANS_ACC.map(m => ({ v: m[0], l: m[1] })), transAcc())),
     pied: '<button class="btn btn-orange" data-ferme>Terminer</button>',
     ouvert: el => { $$('select', el).forEach(x => { x.onchange = async () => { await sauverAccueil({ [x.name]: x.value }, 'Réglage enregistré'); journaliser('accueil', 'Accueil : ' + (x.name === 'fond' ? 'décor' : 'apparition des images') + ' changé'); page(); lancerDiapo(); }; }); } }),
-  'pin-oubli': () => modal({ titre: 'Refaire mon code PIN', corps: '<p class="muet" style="margin-top:0">Saisissez le mot de passe de votre compte. L\'ancien code sera effacé et vous en choisirez un nouveau (4 à 12 chiffres et lettres).</p><form id="f-pin-oubli">' + champ('Mot de passe du compte', '<input name="mdp" type="password" autocomplete="current-password" required>') + '</form>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" data-ok>Continuer</button>',
+  'pin-oubli': () => modal({ titre: 'Refaire le mot de passe de l\'espace', corps: '<p class="muet" style="margin-top:0">Saisissez le mot de passe de connexion de votre compte. L\'ancien mot de passe de l\'espace sera effacé et vous en choisirez un nouveau (6 à 32 caractères).</p><form id="f-pin-oubli">' + champ('Mot de passe du compte', '<input name="mdp" type="password" autocomplete="current-password" required>') + '</form>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" data-ok>Continuer</button>',
     ouvert: el => { const f = $('#f-pin-oubli', el), go = async e => { if (e) e.preventDefault(); const m = v(f, 'mdp'); if (!m) return;
-      try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, m)); await db.collection('secrets').doc(S.user.uid).set({ pinHash: null, pinSel: null }, { merge: true }); S.secret = Object.assign({}, S.secret, { pinHash: null, pinSel: null }); journaliser('securite', 'Code PIN effacé avec le mot de passe (code oublié)'); fermerTout(); page(); toast('Choisissez votre nouveau code PIN'); }
+      try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, m)); await db.collection('secrets').doc(S.user.uid).set({ pinHash: null, pinSel: null, blocFin: 0 }, { merge: true }); S.secret = Object.assign({}, S.secret, { pinHash: null, pinSel: null, blocFin: 0 }); S.pinBloque = 0; pdgEssais(0); try { localStorage.removeItem('dg-pdg-bloc'); } catch (e2) {} journaliser('securite', 'Mot de passe de l\'Espace PDG effacé avec le mot de passe du compte (oubli)'); fermerTout(); page(); toast('Choisissez le nouveau mot de passe de l\'espace'); }
       catch (err) { toast((err.code || '').match(/wrong-password|invalid-credential/) ? 'Mot de passe incorrect.' : 'Erreur : ' + (err.message || err.code), true); } };
       f.onsubmit = go; $('[data-ok]', el).onclick = go; } }),
   'ptg-cartes': () => imprimerCartes(personnel()),

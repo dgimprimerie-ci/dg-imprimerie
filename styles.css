@@ -2053,3 +2053,11 @@ html[dir=rtl] #rap-zone{right:auto;left:16px}
 .li-note{display:flex;gap:8px;align-items:flex-start;background:#FFF6E0;color:#6b4d00;border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.4;margin:0}.li-note svg{width:16px;height:16px;flex:none;margin-top:1px}
 
 @media (max-width:640px){.inst{margin-bottom:24px}}
+
+/* ===== v50 : sécurité renforcée de l'Espace PDG ===== */
+.pdg-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#111;color:#fff;border-radius:14px;padding:10px 14px;margin:0 0 16px}
+.pdg-bar-t{display:flex;align-items:center;gap:8px;color:#F5A623;font-size:14px}.pdg-bar-t svg{width:18px;height:18px}.pdg-bar-t b{font-variant-numeric:tabular-nums}
+.pdg-bar-b{display:flex;gap:8px;flex-wrap:wrap}.pdg-bar .btn-danger svg{width:15px;height:15px}
+@media (max-width:640px){.pdg-bar-b{width:100%}.pdg-bar-b .btn{flex:1;justify-content:center}}
+.pdg-verrou .pdg-ess{margin:10px 0 0;font-size:12.5px;text-align:center}
+.sec-p{flex-wrap:wrap}.sec-t{display:block;margin-top:2px;font-size:12.5px;text-align:left;padding:0}.sec-a{display:flex;gap:6px;align-items:center;flex:none}
