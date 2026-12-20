@@ -209,6 +209,7 @@ const P = {
   entree: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   sortieStock: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   installer: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
+  actualiser: '<path d="M20 11a8 8 0 1 0-2.300 5.700"/><path d="M20 4v7h-7"/>',
   fleche: '<path d="m9 18 6-6-6-6"/>',
   'fleche-g': '<path d="m15 18-6-6 6-6"/>',
   banque: '<path d="M3 10h18L12 4z"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18"/>',
@@ -266,7 +267,7 @@ function marqueSVG() {
 const COLL = ['clients', 'produits', 'commandes', 'paiements', 'stock', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'contrats', 'titres', 'auteurs', 'ventesLivres', 'droitsLivres', 'promotions', 'projets', 'stagiaires', 'formations', 'missions', 'partenaires', 'chantier', 'tresorerie', 'budgets', 'users'];
 const S = {
   user: null, profil: null, unsub: [], params: {},
-  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], pointages: [], lectures: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [], tresorerie: [], budgets: [] }, tarif: {}, cpt: null,
+  data: { clients: [], produits: [], commandes: [], paiements: [], stock: [], mouvements: [], depenses: [], clotures: [], achats: [], factures: [], users: [], demandes: [], associes: [], journal: [], corbeille: [], pointages: [], lectures: [], contrats: [], titres: [], auteurs: [], ventesLivres: [], droitsLivres: [], promotions: [], projets: [], stagiaires: [], formations: [], missions: [], partenaires: [], chantier: [], tresorerie: [], budgets: [], web: [] }, tarif: {}, cpt: null,
   route: 'tableau', f: { cmdFiltre: 'encours', cmdQ: '', cliQ: '', catQ: '', stockQ: '', caisseP: 'mois', caisseT: 'entrees', rapMois: isoJour(new Date()).slice(0, 7), calcQ: 100, prodMoi: '', facT: 'factures', facQ: '' },
   installPrompt: null
 };
@@ -535,13 +536,24 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
-  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (!estAssocie()) {
     const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() - 1);
     suivre(estAdmin() ? db.collection('pointages').where('jour', '>=', isoJour(d0)) : db.collection('pointages').where('uid', '==', S.user.uid), 'pointages');
     if (estAdmin()) suivre(db.collection('lectures'), 'lectures');
+  }
+  /* Commandes déposées depuis l'espace visiteur (si la sécurité ne l'autorise pas encore, la liste reste simplement vide) */
+  if (voitWeb()) {
+    let prem = true;
+    S.unsub.push(db.collection('commandesWeb').orderBy('cree', 'desc').limit(100).onSnapshot(snap => {
+      const av = S.data.web.filter(x => x.statut === 'nouvelle').length;
+      S.data.web = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts)));
+      const ap = S.data.web.filter(x => x.statut === 'nouvelle').length;
+      if (!prem && ap > av) toast('Nouvelle commande reçue depuis l\'espace visiteur');
+      prem = false; majWebListe(); rafraichir();
+    }, () => { S.data.web = []; }));
   }
   if (estAdmin()) suivre(db.collection('demandes').orderBy('createdAt', 'desc').limit(200), 'demandes');
   else if (!estAssocie()) suivre(db.collection('demandes').where('parUid', '==', S.user.uid), 'demandes');
@@ -617,7 +629,7 @@ function coque() {
     '<button class="btn-icone" data-act="deconnexion" aria-label="Se déconnecter" title="Se déconnecter">' + I('sortie') + '</button></div><div class="sb-poignee" role="separator" aria-orientation="vertical" aria-label="Largeur du menu" title="Glisser pour élargir ou réduire le menu · double-clic : icônes seules"></div></aside>' +
     '<div class="main"><header class="topbar"><a class="btn-icone tb-menu" href="#/plus" aria-label="Ouvrir le menu">' + I('menu') + '</a><a class="tb-marque" href="#/tableau" aria-label="Accueil">' + marqueLarge() + '</a><div class="tb-titre"></div><span class="tb-sp"></span>' +
     '<div class="tb-rech">' + I('loupe') + '<input type="search" class="tb-q" placeholder="Client, commande, devis, n°…" aria-label="Rechercher un client, une commande ou une page" autocomplete="off"><kbd>Ctrl K</kbd><div class="tb-res" hidden></div></div>' +
-    '<button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button>' +
+    '<button class="btn-icone tb-mini tb-actu" data-act="actualiser" aria-label="Actualiser l\'application" title="Actualiser">' + I('actualiser') + '</button><button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button>' +
     (nouv.length ? '<div class="tb-nv"><button class="tb-nouv" data-act="tb-nouveau" aria-haspopup="true">' + I('plus') + '<span>Nouveau</span></button><div class="tb-nv-m" hidden>' + nouv.map(a => '<button data-act="tb-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span></button>').join('') + (peut('clients') ? '<button data-act="tb-client">' + I('clients') + '<span>Nouveau client</span></button>' : '') + '</div></div>' : '') + '</header>' +
     '<main class="contenu" id="contenu"></main></div><aside class="pc-pan" id="pc-pan" aria-label="Rappels et travaux"></aside>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
@@ -690,7 +702,7 @@ function page() {
   c.innerHTML = (lecture ? '<div class="bandeau-lecture">' + I('loupe') + 'Consultation seule : ce module vous est ouvert en lecture.</div>' : '') + PAGES[S.route]();
   majCloche(); majPanneau();
   if (POST[S.route]) POST[S.route](c);
-  majInstall(c);
+  majInstall(c); majWeb(c);
 }
 function majPanneau() {
   const z = $('#pc-pan'); if (!z) return; if (pcAct() !== 'cockpit' || !S.profil || estAssocie()) { z.innerHTML = ''; return; }
@@ -954,8 +966,8 @@ function listeCommandes() {
 }
 POST.commandes = c => { const q = $('#q-cmd', c); q.oninput = () => { S.f.cmdQ = q.value; $('#liste-cmd').innerHTML = listeCommandes(); }; };
 
-function formCommande(existant, type, clientPre) {
-  const c = existant || { type: type || 'commande', lignes: [{ designation: '', qte: 1, pu: 0 }], remise: 0, dateLivraison: '', notes: '', responsable: '' };
+function formCommande(existant, type, clientPre, pre) {
+  const c = existant || Object.assign({ type: type || 'commande', lignes: [{ designation: '', qte: 1, pu: 0 }], remise: 0, dateLivraison: '', notes: '', responsable: '' }, pre || {});
   const estDevis = c.type === 'devis';
   const tech = c.technique || {};
   const cli = clientPre || (c.clientId && client(c.clientId)) || null;
@@ -1642,6 +1654,38 @@ function instVisible() {
   if (Date.now() - t < 7 * 864e5) return false;
   return !!S.installPrompt || estIOS();
 }
+/* ----- v57 : commandes reçues depuis l'espace visiteur ----- */
+const voitWeb = () => !!S.profil && (estAdmin() || role() === 'caissier');
+const webRef = x => 'W-' + String(x.id || '').replace(/[^A-Za-z0-9]/g, '').slice(-6).toUpperCase();
+const WEB_ST = { nouvelle: ['Nouvelle', 'b-orange'], encours: ['En cours', 'b-bleu'], traitee: ['Traitée', 'b-vert'] };
+function webCarte(x) {
+  const st = WEB_ST[x.statut] || WEB_ST.nouvelle, t = String(x.tel || ''), w = lienWa(t), q = num(x.quantite), est = num(x.estimation);
+  const msg = 'Bonjour ' + String(x.nom || '') + ', ici ' + (ent().nom || 'DG Imprimerie') + '. Nous avons bien reçu votre commande ' + webRef(x) + ' (' + String(x.produit || '') + ', quantité ' + q + ').';
+  return '<article class="webc' + (x.statut === 'nouvelle' ? ' neuf' : '') + '"><div class="webc-h"><b class="no-tr">' + esc(webRef(x)) + '</b>' + badge(st[0], st[1]) + '<span>' + esc(dhfmt(toDate(x.cree))) + '</span></div>' +
+    '<h3>' + esc(x.produit || '—') + ' <small>× ' + q.toLocaleString('fr-FR') + '</small></h3>' +
+    '<p class="webc-c">' + esc(x.nom || '—') + ' · <a href="tel:' + esc(t.replace(/[^\d+]/g, '')) + '">' + esc(t) + '</a></p>' +
+    (x.details ? '<p>' + esc(x.details) + '</p>' : '') +
+    '<p class="webc-m">' + esc(x.mode || 'Retrait sur place') + (x.lieu ? ' · ' + esc(x.lieu) : '') + (x.date ? ' · pour le ' + esc(String(x.date).split('-').reverse().join('/')) : '') + (est ? ' · estimation vue par le client : ' + fcfa(est) : '') + '</p>' +
+    (x.fichier ? '<p class="webc-f">' + I('image') + 'Le client envoie son fichier ou ses photos par WhatsApp.</p>' : '') +
+    (x.traitePar ? '<p class="webc-m">Suivi par ' + esc(x.traitePar) + '</p>' : '') +
+    '<div class="webc-b">' + (peut('commandes') || peut('comptoir') ? '<button class="btn btn-orange btn-petit" data-act="web-commande" data-id="' + esc(x.id) + '">' + I('plus') + 'Créer la commande</button>' : '') +
+    (w ? '<a class="btn btn-clair btn-petit" target="_blank" rel="noopener" href="' + esc(w + '?text=' + encodeURIComponent(msg)) + '">' + I('message') + 'WhatsApp</a>' : '') +
+    (x.statut !== 'traitee' ? '<button class="btn btn-clair btn-petit" data-act="web-traitee" data-id="' + esc(x.id) + '">' + I('ok') + 'Traitée</button>' : '') +
+    (estAdmin() ? '<button class="btn btn-clair btn-petit" data-act="web-suppr" data-id="' + esc(x.id) + '">' + I('supprimer') + 'Supprimer</button>' : '') + '</div></article>';
+}
+function webListeHtml() {
+  const L = S.data.web.slice().sort((a, b) => (a.statut === 'traitee') - (b.statut === 'traitee'));
+  if (!L.length) return '<p class="aide" style="margin:6px 0 0">Aucune commande reçue pour le moment. Quand un client remplit « Passer commande » dans l\'espace visiteur, sa demande arrive ici.</p>';
+  return '<div class="webl">' + L.map(webCarte).join('') + '</div>';
+}
+function majWebListe() { const z = $('#web-liste'); if (z) z.innerHTML = webListeHtml(); }
+function majWeb(c) {
+  if (!voitWeb() || ['tableau', 'comptoir', 'commandes', 'vitrine'].indexOf(S.route) < 0 || $('.webb', c)) return;
+  const n = S.data.web.filter(x => x.statut === 'nouvelle').length; if (!n) return;
+  const d = document.createElement('section'); d.className = 'inst webb';
+  d.innerHTML = '<span class="webb-i">' + I('vitrine') + '</span><div class="inst-t"><b>' + n + (n > 1 ? ' nouvelles commandes en ligne' : ' nouvelle commande en ligne') + '</b><span>Reçue' + (n > 1 ? 's' : '') + ' depuis l\'espace visiteur. À rappeler pour confirmer le prix et le délai.</span></div><div class="inst-b"><button class="btn btn-orange" data-act="web-liste">Voir</button></div>';
+  c.insertBefore(d, c.firstChild);
+}
 function majInstall(c) {
   if (S.route !== 'tableau' || !instVisible() || $('.inst', c)) return;
   const d = document.createElement('section'); d.className = 'inst';
@@ -1809,6 +1853,7 @@ function outilsPlus() {
     (fb ? l('message', '#1877F2', 'Page Facebook de l\'imprimerie', '', 'href="' + esc(fb) + '" target="_blank" rel="noopener"') : '') +
     '<button class="ou-l" data-act="guide"><i style="--c:#4F46E5">' + I('livre') + '</i><span><b>Aide et guide d\'utilisation</b><small>Toutes les fiches d\'aide, page par page</small></span>' + I('chevron') + '</button>' +
     l('reglages', '#475569', 'Paramètres', 'Imprimerie, compte, sécurité', 'href="#/parametres"') +
+    '<button class="ou-l" data-act="actualiser"><i style="--c:#0F6B3C">' + I('actualiser') + '</i><span><b>Actualiser l\'application</b><small>Recharger et prendre la dernière version</small></span>' + I('chevron') + '</button>' +
     '<button class="ou-l" data-act="changer-util"><i style="--c:#0E7490">' + I('equipe') + '</i><span><b>Changer d\'utilisateur</b><small>Fermer ma session pour un autre collaborateur</small></span>' + I('chevron') + '</button>' +
     '<button class="ou-l ou-s" data-act="deconnexion"><i style="--c:#B42318">' + I('sortie') + '</i><span><b>Se déconnecter</b></span></button></div>';
 }
@@ -5157,14 +5202,20 @@ function vitrineY() {
     .sort((a, b) => String(a.numero).localeCompare(String(b.numero))).forEach(c => { const tel = String(c.clientTel || '').replace(/\D/g, ''); if (tel.length >= 4) sv[cleSuivi(c.numero, tel.slice(-4))] = ETAPES.indexOf(c.statut); });
   return JSON.stringify({ v: 1, t, s: sv });
 }
-const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras() && (S.vitPub.y || '') === vitrineY();
+/* v57 : images du bandeau d'accueil et messages de bienvenue, repris sur l'accueil de l'espace visiteur (champ « z ») */
+function vitrineZ() {
+  if (vit().on === false) return '';
+  const A = acc(), court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  return JSON.stringify({ v: 1, b: (A.bandeau || []).filter(x => /^[-\w]{20,}$/.test(String(x))).slice(0, 8).map(String), s: (A.slogans || []).map(x => court(x, 90)).filter(Boolean).slice(0, 8) });
+}
+const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras() && (S.vitPub.y || '') === vitrineY() && (S.vitPub.z || '') === vitrineZ();
 /* Publie la vitrine si elle a changé. manuel = true : on prévient l'utilisateur du résultat. */
 async function publierVitrine(manuel) {
   if (!estAdmin() || !S.vitPub) return false;
-  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras(), y = vitrineY();
-  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x && (S.vitPub.y || '') === y) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
+  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras(), y = vitrineY(), z = vitrineZ();
+  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x && (S.vitPub.y || '') === y && (S.vitPub.z || '') === z) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
   /* merge : on ne touche qu'aux champs connus de cette version ; un champ ajouté par une version plus récente est conservé */
-  try { await db.collection('vitrine').doc('public').set({ j, x, y, maj: new Date().toISOString() }, { merge: true }); S.vitPub = { ok: true, j, x, y }; if (manuel) toast('Vitrine mise à jour'); return true; }
+  try { await db.collection('vitrine').doc('public').set({ j, x, y, z, maj: new Date().toISOString() }, { merge: true }); S.vitPub = { ok: true, j, x, y, z }; if (manuel) toast('Vitrine mise à jour'); return true; }
   catch (e) { S.vitPub = { ok: false, j: '' }; if (manuel) toast('La vitrine n\'est pas encore ouverte au public (autorisation à activer).', true); return false; }
 }
 let vitMinuterie = 0;
@@ -5192,7 +5243,7 @@ PAGES.vitrine = function () {
   const V = vit(), u = vitUrl(), P = S.data.produits.filter(p => p.actif !== false).sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom));
   const ok = S.vitPub && S.vitPub.ok === true, wa = lienWa((acc().reseaux || {}).whatsapp || ent().tel), n = reals().length;
   const etat = !S.vitPub ? badge('Vérification…', 'b-gris') : !ok ? badge('Pas encore ouverte au public', 'b-rouge') : V.on === false ? badge('Fermée', 'b-gris') : vitAJour() ? badge('En ligne et à jour', 'b-vert') : badge('En ligne · mise à jour en attente', 'b-orange');
-  return entete('Vitrine en ligne', 'La page publique que vous envoyez à vos clients : vos travaux, vos prix, le bouton « Commander »', ok ? btn('Mettre à jour la vitrine', 'vit-publier', 'btn-orange', 'ok') : '') +
+  return entete('Vitrine en ligne', 'La page publique que vous envoyez à vos clients : vos travaux, vos prix, le bouton « Commander »', (voitWeb() ? btn('Commandes reçues' + (S.data.web.length ? ' (' + S.data.web.filter(x => x.statut !== 'traitee').length + ')' : ''), 'web-liste', 'btn-clair', 'comptoir') : '') + (ok ? btn('Mettre à jour la vitrine', 'vit-publier', 'btn-orange', 'ok') : '')) +
     (S.vitPub && !ok ? '<div class="info">La vitrine est prête, mais son accès au public n\'est pas encore activé dans la sécurité de l\'application. Tant que ce n\'est pas fait, les clients ne voient rien.</div>' : '') +
     (ok && !wa ? '<div class="info">Aucun numéro WhatsApp n\'est enregistré : le bouton « Commander » ne peut pas fonctionner. <a href="#/messages">Ajoutez le numéro de l\'imprimerie</a>.</div>' : '') +
     (ok && !n ? '<div class="info">Votre bibliothèque est vide : <a href="#/realisations">ajoutez des photos de vos travaux</a> pour remplir la vitrine.</div>' : '') +
@@ -5955,6 +6006,24 @@ const ACT = {
         catch (e) { b.disabled = false; toast(/wrong-password|invalid-credential/.test(e.code || '') ? 'Mot de passe actuel incorrect.' : 'Changement impossible : ' + (e.message || e.code), true); } }; } });
     try { await auth.sendPasswordResetEmail(S.user.email); toast('E-mail envoyé à ' + S.user.email + ' pour changer le mot de passe.'); } catch (e) { toast('Impossible d\'envoyer l\'e-mail.', true); } },
   installer: async () => { if (!S.installPrompt) return; S.installPrompt.prompt(); await S.installPrompt.userChoice; S.installPrompt = null; page(); },
+  actualiser: async () => {
+    toast('Actualisation en cours…'); const b = $('.tb-actu'); if (b) b.classList.add('tourne');
+    /* On cherche la dernière version (3 secondes au plus), puis on recharge dans tous les cas, même hors ligne */
+    const maj = (async () => { try { if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.update().catch(() => {}))); } } catch (e) { /* rien */ } })();
+    await Promise.race([maj, new Promise(r => setTimeout(r, 3000))]);
+    setTimeout(() => location.reload(), 500);
+  },
+  'web-liste': () => { modal({ titre: 'Commandes reçues en ligne', large: true, corps: '<div id="web-liste">' + webListeHtml() + '</div>' }); },
+  'web-traitee': async d => { await ecrire(db.collection('commandesWeb').doc(d.id).update({ statut: 'traitee', traitePar: S.profil.nom, traiteLe: new Date().toISOString() }), 'Commande marquée comme traitée'); },
+  'web-suppr': async d => { if (!await confirmer('Supprimer cette demande reçue en ligne ? Elle disparaîtra de la liste.', 'Supprimer', true)) return; await ecrire(db.collection('commandesWeb').doc(d.id).delete(), 'Demande supprimée'); },
+  'web-commande': async d => {
+    const x = S.data.web.find(y => y.id === d.id); if (!x) return;
+    const q = Math.max(1, num(x.quantite)), tel = String(x.tel || '').replace(/\D/g, '').slice(-8), cli = tel.length === 8 ? S.data.clients.find(c => String(c.tel || '').replace(/\D/g, '').slice(-8) === tel) : null;
+    const notes = ['Commande en ligne ' + webRef(x), x.details, x.mode + (x.lieu ? ' : ' + x.lieu : ''), x.fichier ? 'Fichier envoyé par WhatsApp' : ''].filter(Boolean).join(' · ');
+    if (x.statut === 'nouvelle') ecrire(db.collection('commandesWeb').doc(x.id).update({ statut: 'encours', traitePar: S.profil.nom, traiteLe: new Date().toISOString() }));
+    fermerTout();
+    formCommande(null, 'commande', cli || null, { clientNom: String(x.nom || ''), clientTel: String(x.tel || ''), lignes: [{ designation: String(x.produit || ''), qte: q, pu: num(x.estimation) ? Math.round(num(x.estimation) / q) : 0 }], dateLivraison: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? x.date : '', notes });
+  },
   'inst-tard': () => { try { localStorage.setItem('dg-inst', String(Date.now())); } catch (e) {} const b = $('.inst'); if (b) b.remove(); },
   sauvegarde: () => { const d = { exporteLe: new Date().toISOString(), entreprise: S.params }; COLL.forEach(c => { d[c] = S.data[c]; }); telecharger('sauvegarde-dg-imprimerie-' + isoJour(new Date()) + '.json', JSON.stringify(d, null, 1), 'application/json'); toast('Sauvegarde téléchargée'); }
 };

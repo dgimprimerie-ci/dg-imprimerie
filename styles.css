@@ -2061,3 +2061,25 @@ html[dir=rtl] #rap-zone{right:auto;left:16px}
 @media (max-width:640px){.pdg-bar-b{width:100%}.pdg-bar-b .btn{flex:1;justify-content:center}}
 .pdg-verrou .pdg-ess{margin:10px 0 0;font-size:12.5px;text-align:center}
 .sec-p{flex-wrap:wrap}.sec-t{display:block;margin-top:2px;font-size:12.5px;text-align:left;padding:0}.sec-a{display:flex;gap:6px;align-items:center;flex:none}
+
+/* ===== v57 : touche Actualiser ===== */
+.tb-actu.tourne svg{animation:tb-tourne .8s linear infinite}
+@keyframes tb-tourne{to{transform:rotate(360deg)}}
+
+/* ===== v57 : commandes reçues depuis l'espace visiteur ===== */
+.webb .webb-i{width:56px;height:56px;border-radius:14px;background:#F5A623;color:#111;display:flex;align-items:center;justify-content:center;flex:none}
+.webb .webb-i svg{width:28px;height:28px}
+.webl{display:grid;gap:12px}
+.webc{border:1.5px solid var(--bord);border-radius:14px;padding:12px 14px;background:var(--carte,#fff)}
+.webc.neuf{border-color:#F5A623;box-shadow:0 0 0 3px rgba(245,166,35,.18)}
+.webc-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--gris)}
+.webc-h b{font-size:15px;color:var(--texte)}
+.webc-h span:last-child{margin-left:auto}
+.webc h3{margin:8px 0 2px;font-size:17px}
+.webc h3 small{font-weight:700;color:var(--gris)}
+.webc p{margin:4px 0;font-size:14.5px;overflow-wrap:anywhere}
+.webc-c{font-weight:700}
+.webc-m{color:var(--gris);font-size:13.5px!important}
+.webc-f{display:flex;align-items:center;gap:6px;color:#0F6B3C;font-weight:700}
+.webc-f svg{width:16px;height:16px;flex:none}
+.webc-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
