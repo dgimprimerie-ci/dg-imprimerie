@@ -536,7 +536,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
-  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '', w: d.exists ? String(d.data().w || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (!estAssocie()) {
@@ -5211,20 +5211,47 @@ function vitrineY() {
     .sort((a, b) => String(a.numero).localeCompare(String(b.numero))).forEach(c => { const tel = String(c.clientTel || '').replace(/\D/g, ''); if (tel.length >= 4) sv[cleSuivi(c.numero, tel.slice(-4))] = ETAPES.indexOf(c.statut); });
   return JSON.stringify({ v: 1, t, s: sv });
 }
+/* v59 : boutique Chariow (DG Academy) montrée dans l'espace visiteur (champ « w »). L'achat se fait sur Chariow : ici, on choisit seulement ce qui est montré. */
+const BOUT_BASE = 'https://dgacademyci.mychariow.com', BOUT_IMG = 'https://assets.chariowcdn.com/assets/store_a5u0iid1l0l0/';
+const BOUT_RAYONS = ['Manuels', 'Kits', 'Évaluations', 'Révisions', 'Éducation islamique', 'Services'];
+const BOUT_DEF = [["2itc5aon","Mon livre de lecture CP1 (PDF)",3500,"ms8fUisGiveRMzR3PV6f72RIIMr7mFP99D6PO8Hb.jpg",0,1],["b7f9hnyd","Mon livret d'écriture CP1 (PDF)",3500,"CRFnd0edKS0F3YygiDiBb2nCxGxX3SoJM4rkiufQ.jpg",0,0],["v2zdfdii","Mon livret de graphisme CP1 (PDF)",3500,"TDpZsJ8g3nInPYyZPAYFGFWMEKmUy9EMjI57BtI5.jpg",0,0],["ufk6y33h","Mon livre de mathématiques CP1 (PDF)",3500,"eUF0vS1LdLcxfJaF8Qjg6XxIOJDbVDJTUkS9HmaU.jpg",0,0],["8y5sxxr0","Mon livre de lecture CP2 (PDF)",3500,"XATYplQdkqzyfH9TQWTI3UydAm1kVV2JfJauLgJu.jpg",0,0],["4jnlvpay","Mon livret d'écriture CP2 (PDF)",3500,"KQ5o8isNygTLyWpY4OqO5CkodITckQvKv84hS8uR.jpg",0,0],["ix0drg5k","Mon livret de graphisme et de dessin CP2 (PDF)",3500,"GhZY5Hay0amWzeUrd2oYvx39HnY6hJdLm5s9VVtc.jpg",0,0],["x97uzwv7","J'apprends à lire l'arabe – Niveau 1 (PDF)",3500,"v7IdEZKZLRj7hqZ6tGcXJnWJjJfh7d3QSWl9SiAM.jpg",0,0],["9o4gyms5","Kit CP1 complet : lecture, écriture, graphisme, maths (PDF)",12000,"x3Trphn7oglUC13snFefLvSpOiqLwPqgN6bgjwFV.jpg",1,1],["3clwss8r","Kit CP2 complet : lecture, écriture, graphisme et dessin (PDF)",9000,"T8KHHpd0OlgvHyTrNY6CwP9yvq0DEIh1UZeFOvnU.jpg",1,1],["klq4fjho","Évaluations CP1 – 1er trimestre : sujets + corrigés (PDF)",1500,"2fRQDQVJ7D7WMeY3NaqA76Nlx7uazEMd2Vtsw0Tv.jpg",2,0],["orfku3m3","Évaluations CP1 – 2e trimestre : sujets + corrigés (PDF)",1500,"VUl95xJ6PWgKH6HPwYn9oROpKAu9OiKziTvjwrCI.jpg",2,0],["ku5w5gn4","Évaluations CP1 – 3e trimestre : sujets + corrigés (PDF)",1500,"kQz1MkAvs6MoppGuIi9flPmiYmLRMGgif3GZeotW.jpg",2,0],["mljyknd0","Évaluations CP2 – 1er trimestre : sujets + corrigés (PDF)",1500,"gBJa880cC4uEjJTLyLDi41ztFe71PPFxPa5bww5n.jpg",2,0],["h0wmdlva","Évaluations CP2 – 2e trimestre : sujets + corrigés (PDF)",1500,"0bnf5WWlX4ZjrcnYrqShJC3xpCkNyPe5suuIHDph.jpg",2,0],["ajj2l3ov","Évaluations CP2 – 3e trimestre : sujets + corrigés (PDF)",1500,"RDejZdvo800DLZHie1YRdLiZbt886BMfF8sIRhgY.jpg",2,0],["qouy1imj","Pack Évaluations CP1 + CP2 – 1er trimestre (PDF)",2500,"tWmfWcL8D8TXJty5cdPLmjOZ1GVFqEU3aL48ZqUa.jpg",2,0],["ud2hlkp7","Pack Évaluations CP1 + CP2 – 2e trimestre (PDF)",2500,"5OBT1ZM408E1nevVMPpzNW29uG8oR56O833w921k.jpg",2,0],["ylkmeybl","Pack Évaluations CP1 + CP2 – 3e trimestre (PDF)",2500,"gfK9WtoMZe4lSOTX6N3vnzDFVw1gbqm3kT1UMz99.jpg",2,0],["rp4zjfnk","30 dictées préparées CM1-CM2 : règles + questions + corrigés (PDF)",2000,"EnodZ7hQchdSakigGjdcEIpRnRhn9qD4qOYULnbD.jpg",3,0],["cves9p6z","Fiches de révision CEPE (CM2) : fiches + exercices + sujet type corrigé",2000,"nTryqfbRpJkA78MvcwnvNcg7umjnCe7oAvz046rn.jpg",3,1],["m919xfhv","Réussir son rapport de stage : guide + modèle Word",2000,"7Bddj83mrfE9lqdRYLhenmjb7gtvls1LNo0hxT7s.jpg",3,0],["fo9fqwfc","Mes invocations du quotidien : 20 douas pour enfants (PDF)",1500,"gtH0ttSbuMv87wKlNp1QGgesMCLzdf6JkbvDULPS.jpg",4,0],["ai31xovi","Mon cahier de Ramadan : 30 jours pour les enfants (PDF)",1500,"oBvqNNdKd3QNiwgJ5MQ8EXr3yk3HBLIcWUmBMC4o.jpg",4,1],["3k5nlw5q","Abonnement mensuel DG Academy Schools",25000,"qoZcZ1Zxi0uidRxGfwtOjlMBF4VXbKitHDvQwFnH.jpg",5,0],["oy4ny874","Installation de DG Academy Schools (gestion d'école)",150000,"qoZcZ1Zxi0uidRxGfwtOjlMBF4VXbKitHDvQwFnH.jpg",5,0],["hfma9uco","Cartes scolaires et couvertures de cahiers",4500,"548cwuJfKmyYPZn748OWJDW3IaiQVX9HqLG3hafl.jpg",5,0],["5qdue8v4","Conception de bulletin scolaire personnalisé",3000,"9TO9uLORsb9lFv1I9bSmRPRIm61z5hmxnxiXXuYM.jpg",5,0],["vwd2vigt","Conception de document sur mesure",2500,"wgfSOknLsAykFzmoew1DAm7bQ6ZlYaFNRUroaqUC.jpg",5,0],["i8mfcvid","Impression de bulletins et livrets de notes",25000,"dKb86M6LE6B7cIruJUREaK6NoR16UhcSfxmYh0Xy.jpg",5,0],["f2l1yd93","Mise en forme de mémoire ou de document",25000,"64NnLIU1EAit9SNFjV1g5Sc9VSgTUDC3xt2NVAiM.jpg",5,0]];
+const boutDefaut = () => BOUT_DEF.map(x => ({ id: x[0], t: x[1], p: x[2], u: BOUT_BASE + '/prd_' + x[0], i: BOUT_IMG + x[3], c: BOUT_RAYONS[x[4]], on: x[4] !== 5, av: !!x[5] }));
+const bout = () => { const b = vit().boutique || {}; return { on: b.on !== false, nom: b.nom || 'DG Academy', url: b.url || BOUT_BASE, produits: Array.isArray(b.produits) ? b.produits : boutDefaut() }; };
+const lienHttps = u => typeof u === 'string' && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(u) && u.length < 300;
+function vitrineW() {
+  if (vit().on === false) return '';
+  const B = bout(), court = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  if (!B.on) return JSON.stringify({ v: 1, off: 1 });
+  return JSON.stringify({ v: 1, n: court(B.nom, 40), u: lienHttps(B.url) ? B.url : BOUT_BASE, p: B.produits.filter(x => x.on !== false && lienHttps(x.u)).slice(0, 60).map(x => [court(x.t, 90), Math.max(0, Math.round(num(x.p))), x.u, lienHttps(x.i) ? x.i : '', court(x.c, 30), x.av ? 1 : 0]) });
+}
+const sauverBoutique = async (d, texte) => { const B = bout(); await sauverVitrine({ boutique: Object.assign({ on: B.on, nom: B.nom, url: B.url, produits: B.produits }, d) }); if (texte) journaliser('vitrine', texte); };
+const boutImg = (u, l) => /^https:\/\/assets\.chariowcdn\.com\//.test(u) ? 'https://images.chariowcdn.com/cdn-cgi/image/format=auto,onerror=redirect,quality=medium-high,width=' + l + '/' + u : u;
+function boutiqueCarte() {
+  const B = bout(), P = B.produits, n = P.filter(x => x.on !== false).length;
+  return '<div class="carte carte-pad" id="bout"><div class="bout-t"><div><h2>Boutique en ligne · ' + esc(B.nom) + '</h2><p class="muet" style="margin:2px 0 0">Les produits de votre boutique Chariow montrés dans l\'espace visiteur. Le client paie et reçoit son fichier sur Chariow.</p></div>' +
+    '<div class="actions" style="flex-wrap:wrap"><a class="btn btn-clair" target="_blank" rel="noopener" href="' + esc(lienHttps(B.url) ? B.url : BOUT_BASE) + '">Voir la boutique</a>' + btn('Ajouter un produit', 'bout-form', 'btn-orange', 'plus') + '</div></div>' +
+    '<div class="bout-g"><button class="bout-s' + (B.on ? ' on' : '') + '" role="switch" aria-checked="' + B.on + '" data-act="bout-on" id="bout-on" aria-label="Montrer la boutique dans l\'espace visiteur"></button><b>Montrer la boutique dans l\'espace visiteur</b></div>' +
+    '<p class="muet" style="margin:0 0 10px"><b>' + n + '</b> produit' + (n > 1 ? 's' : '') + ' montré' + (n > 1 ? 's' : '') + ' sur ' + P.length + '. Interrupteur éteint : le produit est caché de l\'espace visiteur, il reste en vente sur Chariow. L\'étoile le met en avant sur l\'accueil.</p>' +
+    '<div class="vit-svc bout-l">' + P.map((x, k) => '<div class="vit-l bout-p' + (x.on === false ? ' cache' : '') + '">' + (lienHttps(x.i) ? '<img loading="lazy" alt="" src="' + esc(boutImg(x.i, 120)) + '" onerror="this.style.visibility=\'hidden\'">' : '<span class="bout-v"></span>') +
+      '<div class="bout-n"><div class="fort">' + esc(x.t) + '</div><div class="muet">' + esc(x.c || 'Autres') + ' · ' + fcfa(num(x.p)) + '</div></div>' +
+      '<button class="bout-e' + (x.av ? ' on' : '') + '" data-act="bout-av" data-k="' + k + '" aria-pressed="' + !!x.av + '" aria-label="Mettre en avant ' + esc(x.t) + '" title="Mettre en avant sur l\'accueil">★</button>' +
+      '<button class="bout-m" data-act="bout-form" data-k="' + k + '" aria-label="Modifier ' + esc(x.t) + '" title="Modifier">' + I('modifier') + '</button>' +
+      '<button class="bout-s' + (x.on !== false ? ' on' : '') + '" role="switch" aria-checked="' + (x.on !== false) + '" data-act="bout-voir" data-k="' + k + '" aria-label="Montrer ' + esc(x.t) + '"></button></div>').join('') + '</div></div>';
+}
 /* v57 : images du bandeau d'accueil et messages de bienvenue, repris sur l'accueil de l'espace visiteur (champ « z ») */
 function vitrineZ() {
   if (vit().on === false) return '';
   const A = acc(), court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   return JSON.stringify({ v: 1, b: (A.bandeau || []).filter(x => /^[-\w]{20,}$/.test(String(x))).slice(0, 8).map(String), s: (A.slogans || []).map(x => court(x, 90)).filter(Boolean).slice(0, 8) });
 }
-const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras() && (S.vitPub.y || '') === vitrineY() && (S.vitPub.z || '') === vitrineZ();
+const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras() && (S.vitPub.y || '') === vitrineY() && (S.vitPub.z || '') === vitrineZ() && (S.vitPub.w || '') === vitrineW();
 /* Publie la vitrine si elle a changé. manuel = true : on prévient l'utilisateur du résultat. */
 async function publierVitrine(manuel) {
   if (!estAdmin() || !S.vitPub) return false;
-  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras(), y = vitrineY(), z = vitrineZ();
-  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x && (S.vitPub.y || '') === y && (S.vitPub.z || '') === z) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
+  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras(), y = vitrineY(), z = vitrineZ(), w = vitrineW();
+  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x && (S.vitPub.y || '') === y && (S.vitPub.z || '') === z && (S.vitPub.w || '') === w) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
   /* merge : on ne touche qu'aux champs connus de cette version ; un champ ajouté par une version plus récente est conservé */
-  try { await db.collection('vitrine').doc('public').set({ j, x, y, z, maj: new Date().toISOString() }, { merge: true }); S.vitPub = { ok: true, j, x, y, z }; if (manuel) toast('Vitrine mise à jour'); return true; }
+  try { await db.collection('vitrine').doc('public').set({ j, x, y, z, w, maj: new Date().toISOString() }, { merge: true }); S.vitPub = { ok: true, j, x, y, z, w }; if (manuel) toast('Vitrine mise à jour'); return true; }
   catch (e) { S.vitPub = { ok: false, j: '' }; if (manuel) toast('La vitrine n\'est pas encore ouverte au public (autorisation à activer).', true); return false; }
 }
 let vitMinuterie = 0;
@@ -5268,7 +5295,7 @@ PAGES.vitrine = function () {
     '<div class="actions"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form></div></div>' +
     '<div class="carte carte-pad"><h2>Services et prix montrés au public</h2><p class="muet" style="margin:0 0 10px">« Prix affiché » montre le prix le plus bas, sous la forme « à partir de ». « Sur devis » montre le service sans son prix. Vos coûts et vos marges ne sont jamais publiés.</p>' +
     '<div class="vit-svc">' + P.map(p => { const c = vitChoix(p), m = prixMini(p); return '<div class="vit-l"><div><div class="fort">' + esc(p.nom) + '</div><div class="muet">' + esc(p.categorie || 'Autres services') + (m ? ' · à partir de ' + fcfa(m) + ' / ' + esc(p.unite || 'unité') : ' · prix calculé') + '</div></div><select data-vit="' + esc(p.id) + '" aria-label="Affichage de ' + esc(p.nom) + '">' + (m ? '<option value="prix"' + (c === 'prix' ? ' selected' : '') + '>Prix affiché</option>' : '') + '<option value="devis"' + (c === 'devis' ? ' selected' : '') + '>Sur devis</option><option value="non"' + (c === 'non' ? ' selected' : '') + '>Masqué</option></select></div>'; }).join('') + '</div>' +
-    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>';
+    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>' + boutiqueCarte();
 };
 POST.vitrine = c => {
   const f = $('#f-vit', c), cv = $('#vit-qr', c); if (cv) dessinerQR(cv, vitUrl());
@@ -6021,6 +6048,30 @@ const ACT = {
     const maj = (async () => { try { if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.update().catch(() => {}))); } } catch (e) { /* rien */ } })();
     await Promise.race([maj, new Promise(r => setTimeout(r, 3000))]);
     setTimeout(() => location.reload(), 500);
+  },
+  'bout-on': async () => { const on = !bout().on; await sauverBoutique({ on }, on ? 'Boutique montrée dans l\'espace visiteur' : 'Boutique retirée de l\'espace visiteur'); await publierVitrine(false); toast(on ? 'Boutique montrée dans l\'espace visiteur' : 'Boutique cachée de l\'espace visiteur'); page(); },
+  'bout-voir': async d => { const P = bout().produits.map(x => Object.assign({}, x)), x = P[+d.k]; if (!x) return; x.on = x.on === false; if (!x.on) x.av = false; await sauverBoutique({ produits: P }); await publierVitrine(false); page(); },
+  'bout-av': async d => { const P = bout().produits.map(x => Object.assign({}, x)), x = P[+d.k]; if (!x) return; x.av = !x.av; if (x.av) x.on = true; await sauverBoutique({ produits: P }); await publierVitrine(false); page(); },
+  'bout-form': d => {
+    const P = bout().produits, k = d.k == null || d.k === '' ? -1 : +d.k, x = P[k] || { t: '', p: '', u: '', i: '', c: 'Manuels', on: true, av: false };
+    const rayons = BOUT_RAYONS.concat(P.map(y => y.c).filter(c => c && BOUT_RAYONS.indexOf(c) < 0)).filter((c, i, a) => a.indexOf(c) === i);
+    modal({ titre: k >= 0 ? 'Modifier le produit' : 'Ajouter un produit de la boutique', corps: '<form id="f-bout">' +
+      champ('Nom du produit', input('t', x.t, 'maxlength="90" required')) +
+      '<div class="grille g2">' + champ('Prix (F CFA)', input('p', x.p, 'inputmode="numeric" maxlength="8" required')) + champ('Rayon', select('c', rayons, x.c)) + '</div>' +
+      champ('Lien du produit sur Chariow', input('u', x.u, 'type="url" maxlength="280" required placeholder="https://dgacademyci.mychariow.com/prd_…"')) +
+      champ('Lien de l\'image de couverture (facultatif)', input('i', x.i, 'type="url" maxlength="280" placeholder="https://…"')) +
+      '<p class="muet" style="margin:0 0 12px">Sur Chariow, ouvrez le produit et copiez son adresse. Sans image, le nom du produit s\'affiche sur un fond bleu.</p>' +
+      '<div class="actions">' + (k >= 0 ? '<button type="button" class="btn btn-clair" id="bout-suppr">' + I('supprimer') + 'Retirer de la liste</button>' : '') + '<button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form>',
+      ouvert: (el, fermer) => {
+        const f = $('#f-bout', el);
+        f.onsubmit = async e => { e.preventDefault(); const u = v(f, 'u'), i = v(f, 'i');
+          if (!lienHttps(u)) return toast('Le lien du produit doit commencer par https://', true);
+          if (i && !lienHttps(i)) return toast('Le lien de l\'image doit commencer par https://', true);
+          const L = P.map(y => Object.assign({}, y)), n = Object.assign({}, x, { t: v(f, 't'), p: Math.max(0, Math.round(num(v(f, 'p')))), u, i, c: v(f, 'c') });
+          if (k >= 0) L[k] = n; else { n.id = 'm' + Date.now().toString(36); L.unshift(n); }
+          await sauverBoutique({ produits: L }, (k >= 0 ? 'Produit de la boutique modifié : ' : 'Produit ajouté à la boutique : ') + n.t); await publierVitrine(false); fermer(); toast('Produit enregistré'); page(); };
+        const sp = $('#bout-suppr', el); if (sp) sp.onclick = async () => { if (!await confirmer('Retirer « ' + x.t + ' » de la liste ? Il reste en vente sur Chariow.', 'Retirer', true)) return; await sauverBoutique({ produits: P.filter((y, j) => j !== k) }, 'Produit retiré de la boutique : ' + x.t); await publierVitrine(false); fermerTout(); toast('Produit retiré'); page(); };
+      } });
   },
   'web-liste': () => { modal({ titre: 'Commandes reçues en ligne', large: true, corps: '<div id="web-liste">' + webListeHtml() + '</div>' }); },
   'web-traitee': async d => { await ecrire(db.collection('commandesWeb').doc(d.id).update({ statut: 'traitee', traitePar: S.profil.nom, traiteLe: new Date().toISOString() }), 'Commande marquée comme traitée'); },
