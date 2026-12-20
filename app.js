@@ -313,6 +313,8 @@ const estTerrain = () => ['operateur', 'pao', 'livreur'].indexOf(role()) >= 0;
 const peut = id => {
   const r = role(), n = NAV.find(x => x.id === id); if (!n) return true;
   if (id === 'pdg') return r === 'pdg';
+  /* v51 : Finances du groupe et Rapports réservés au PDG (l'administrateur les garde tant qu'aucun compte PDG n'existe) */
+  if (r === 'admin' && (id === 'finances' || id === 'rapports')) return S.pdgExiste === false;
   if (r === 'pdg') return n.roles.indexOf('admin') >= 0 || n.roles.indexOf('pdg') >= 0;
   if (r === 'associe') { if (id === 'tableau' || id === 'parametres') return true; const m = MODULES_ASSOC.find(x => x.pages.indexOf(id) >= 0), d = m && S.profil.droits && S.profil.droits[m.k]; return id === 'comptoir' ? d === 'ecrire' : !!d; }
   return n.roles.indexOf(r) >= 0;
@@ -497,7 +499,7 @@ async function demarrer(u) {
   } catch (e) { return ecranBloque(); }
   if (await sessionRevoquee(u, S.profil)) { S.profil = null; S.user = null; toast('Session fermée à distance : reconnectez-vous.', true); return auth.signOut(); }
   S.secret = undefined; S.pdgOk = false;
-  if (role() === 'admin') db.collection('meta').doc('pdg').get().then(m => { S.pdgExiste = m.exists; if (!m.exists && (S.route === 'tableau' || S.route === 'parametres')) page(); }).catch(() => {});
+  if (role() === 'admin') db.collection('meta').doc('pdg').get().then(m => { S.pdgExiste = m.exists; if (!m.exists) { const nv = $('.nav'); if (nv) { nv.innerHTML = navHtml(); marquerNav(S.route); majBadges(); } } if (!m.exists && (S.route === 'tableau' || S.route === 'parametres')) page(); }).catch(() => {});
   ecouter();
   apresConnexion();
   coque();
@@ -813,7 +815,7 @@ function bilanHtml() {
   const depJ = S.data.depenses.filter(d => dateDep(d) >= auj).reduce((s, d) => s + num(d.montant), 0), depM = S.data.depenses.filter(d => dateDep(d) >= mois).reduce((s, d) => s + num(d.montant), 0), dep7 = S.data.depenses.filter(d => dateDep(d) >= il7).reduce((s, d) => s + num(d.montant), 0);
   const e = dispo < 0 ? ['def', 'Caisse en déficit'] : !dispo ? ['vide', 'Caisse vide'] : dispo < dep7 ? ['tendue', 'Caisse tendue'] : ['ok', 'Caisse saine'];
   const pct = fact ? Math.round((fact - rst) * 100 / fact) : 100, F = n => fcfa(n);
-  const T = [['Encaissé aujourd\'hui', F(enc), 'Chiffre d\'affaires du jour : ' + F(ca), '#1E8E4E', '#/caisse'], ['Argent disponible', F(dispo), det.join(' · ') || 'Aucun compte alimenté', '#111', '#/finances'], ['Reste à encaisser', F(rst), imp.length + ' commande(s) non soldée(s) · ' + pct + ' % recouvré', '#C62828', '#/commandes', 'impayees'], ['Dépenses du jour', F(depJ), 'Ce mois : ' + F(depM), '#E07A00', '#/caisse']];
+  const T = [['Encaissé aujourd\'hui', F(enc), 'Chiffre d\'affaires du jour : ' + F(ca), '#1E8E4E', '#/caisse'], ['Argent disponible', F(dispo), det.join(' · ') || 'Aucun compte alimenté', '#111', peut('finances') ? '#/finances' : '#/caisse'], ['Reste à encaisser', F(rst), imp.length + ' commande(s) non soldée(s) · ' + pct + ' % recouvré', '#C62828', '#/commandes', 'impayees'], ['Dépenses du jour', F(depJ), 'Ce mois : ' + F(depM), '#E07A00', '#/caisse']];
   const tete = '<div class="bil-t"><i>' + I('caisse') + '</i><h2>Situation de la caisse</h2><span class="bil-e e-' + e[0] + '"><i></i>' + e[1] + '</span></div>';
   if ((S.f.bilVar || acc().bilan) === 'b') return '<section class="bil bil-b">' + tete + '<a class="bil-gros" href="#/finances"><span>Argent disponible</span><b>' + F(dispo) + '</b><small>' + esc(det.join(' · ') || 'Aucun compte alimenté') + '</small></a><div class="bil-3">' +
     [T[0], T[2], T[3]].map(t => '<a href="' + t[4] + '"' + (t[5] ? ' data-act="acc-filtre" data-k="' + t[5] + '"' : '') + ' style="--c:' + t[3] + '"><span>' + t[0] + '</span><b>' + t[1] + '</b></a>').join('') + '</div><div class="bil-barre" title="Part encaissée des commandes"><i style="width:' + pct + '%"></i></div></section>';
