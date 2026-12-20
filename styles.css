@@ -2304,3 +2304,35 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 @media (min-width:701px){.cpt-haut>section:first-child .ligne-champs{max-width:900px}.cpt-haut .cpt-typ{max-width:900px}}
 .bon th:nth-child(2),.bon td:nth-child(2){min-width:200px}
 .bon select[data-bf=type]{min-width:108px}.bon select[data-bf=rv]{min-width:72px}.bon td.nm input{max-width:84px}@media (max-width:700px){.bon select[data-bf=type],.bon select[data-bf=rv]{min-width:0}}
+/* v65 : fiche de fabrication et grille des prix */
+.fab-tr>td{padding:0 0 8px!important;border-bottom:1px solid var(--bord)}
+.fab{background:#fffaf0;border:2px solid #F5A623;border-radius:14px;padding:10px 12px}[data-aff=nuit] .fab{background:#2a2418}
+.fab-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:4px}.fab-h span{font-size:12px}
+.fab-b{display:grid;grid-template-columns:150px minmax(0,1fr) 110px;gap:8px;align-items:start;padding:8px 0;border-top:1px dashed #e8d9b8}
+.fab-t{font-size:13px}.fab-t small{display:block;font-weight:500;color:var(--muet);font-size:11px}
+.fab-o{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.fab-o select{font:inherit;font-size:13px;border:1.5px solid var(--bord);border-radius:8px;padding:5px 6px;background:var(--carte);color:inherit;max-width:100%}
+.fab-o input.fab-pu{width:76px;font:inherit;font-size:13px;border:1.5px solid #F5A623;background:#fff7e6;border-radius:8px;padding:5px 7px;text-align:right}
+.fab-ck{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--bord);border-radius:8px;padding:4px 8px;background:var(--carte);font-size:13px;cursor:pointer}
+.fab-ck.on{border-color:#F5A623;background:#fff3d6;font-weight:700}[data-aff=nuit] .fab-ck.on{background:#3a3020}
+.fab-ck input{margin:0}
+.fab-s{text-align:right;font-size:13px;white-space:nowrap}
+.fab-w{flex-basis:100%;color:#c0392b;font-weight:700;font-size:12px}
+.fab-c{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#111;color:#fff;border-radius:10px;padding:8px 12px;margin-top:6px;font-size:13px}
+.fab-pex{display:block;white-space:nowrap}.fab-tg{background:none;border:0;padding:0;margin-top:2px;font:inherit;font-size:12px;font-weight:700;color:#c47f00;cursor:pointer;text-decoration:underline}
+.doc-det{display:flex;justify-content:space-between;gap:12px;font-size:9pt;color:#555;padding-left:12px}
+.g-res .g-rg{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end}.g-rg>div{display:flex;flex-direction:column}.g-rg b{font-size:20px;color:#1b7a3a}
+.g-rg label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muet)}.g-rg input,.g-rg select{font:inherit;font-size:14px;border:1.5px solid var(--bord);border-radius:9px;padding:7px 9px;background:var(--carte);color:inherit;width:150px}
+.g-sec{margin-bottom:14px}.g-w{overflow-x:auto}
+.g-t{border-collapse:collapse;width:100%;font-size:13px;min-width:560px}.g-t th{background:#111;color:#fff;padding:7px 6px;text-align:center;font-size:12px;white-space:nowrap}.g-t th:first-child{text-align:left}
+.g-t td{border-bottom:1px solid var(--bord);padding:5px 4px;text-align:center}.g-t td.g-l{text-align:left;font-weight:600;min-width:170px}
+.gp{display:inline-flex;align-items:center;gap:4px}.gp i{font-style:normal;color:var(--muet);font-size:12px}
+.gp input{width:58px;font:inherit;font-size:13px;border:1.5px solid var(--bord);border-radius:7px;padding:5px 6px;text-align:right;background:var(--carte);color:inherit}
+@media (max-width:700px){
+  .fab-tr{display:block!important;border:0!important;padding:0!important;margin:-6px 0 10px}.fab-tr>td{display:block!important;padding:0!important;border:0}.fab-tr>td::before{content:none!important}
+  .fab-b{grid-template-columns:1fr;gap:5px}.fab-s{text-align:left}
+}
+.bon .fab select{width:auto;min-width:0;max-width:100%}.bon .fab input[type=checkbox]{width:auto;padding:0;border:0}.bon .fab input.fab-pu{width:76px;max-width:76px}
+.fab-ck{white-space:nowrap}.fab-o>span{white-space:nowrap}
+@media (max-width:700px){.bon .fab select{max-width:100%}.fab-ck{white-space:normal}}
+@media (max-width:700px){.bon tr.fab-tr>td,.bon tr.fab-tr>td:last-child{position:static!important;grid-column:auto!important}.bon tr.fab-tr{grid-template-columns:1fr!important}}

@@ -527,6 +527,7 @@ function ecouter() {
     }, err => console.warn(c, err)));
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; majWaveQr(); rafraichir(); }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('grille').onSnapshot(d => { S.grille = d.exists ? d.data() : null; }, () => {}));
   S.unsub.push(db.collection('parametres').doc('securite').onSnapshot(d => { S.secu = d.exists ? d.data() : {}; if (S.route === 'pdg' && S.pdgOk && !enSaisie()) page(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('graphique').onSnapshot(d => { S.graphique = d.exists ? d.data() : { items: [] }; rafraichir(); }, () => {}));
@@ -2253,7 +2254,7 @@ const RUBRIQUES = [
   { k: 'groupe', lib: 'Groupe et développement', ic: 'ecole', c: '#DB2777', sous: 'DG Éditions, établissements, projet d\'école, éducation, cellule scientifique', p: ['editions', 'etablissements', 'chantier', 'education', 'cellule'] },
   { k: 'admin', lib: 'Administration et direction', ic: 'bouclier', c: '#4F46E5', sous: 'Équipe, pointage, cartes, banque graphique, messages, espace PDG et paramètres', p: ['equipe', 'pointage', 'graphique', 'messages', 'pdg', 'parametres'] }
 ];
-const libPage = id => id === 'moi' ? (role() === 'pdg' ? 'Mon espace PDG' : 'Mon espace') : ((NAV.find(n => n.id === id) || {}).lib || ({ modele: 'Modèle à imprimer', guide: 'Guide' })[id] || id);
+const libPage = id => id === 'moi' ? (role() === 'pdg' ? 'Mon espace PDG' : 'Mon espace') : ((NAV.find(n => n.id === id) || {}).lib || ({ modele: 'Modèle à imprimer', guide: 'Guide', grille: 'Grille des prix', modeles: 'Choisir un modèle' })[id] || id);
 const icPage = id => id === 'moi' ? 'equipe' : ((NAV.find(n => n.id === id) || {}).ic || 'accueil');
 const okPage = id => id === 'moi' ? !!S.user : !!NAV.find(n => n.id === id) && peut(id);
 /* Pages les plus ouvertes sur cet appareil */
@@ -2624,14 +2625,162 @@ PAGES.comptoir = function () {
     '<section class="carte carte-pad" id="cpt-config"></section></div>' +
     '<div class="cpt-d"><section class="carte carte-pad cpt-panier" id="cpt-panier"></section></div></div><div class="cpt-barre" id="cpt-barre"></div>';
 };
+/* ============ v65 : grille des prix (PDG) et fiche de fabrication (brochure, reliure, dos dur, livret, agrafage) ============ */
+const FMT3 = ['A5', 'A4', 'A3'], TRANCHES = [[1, 50, '1 à 50 p.'], [51, 100, '51 à 100 p.'], [101, 200, '101 à 200 p.'], [201, 400, '201 à 400 p.'], [401, 1e9, 'plus de 400 p.']], NIV = [['s', 'simple'], ['m', 'moyenne'], ['c', 'complexe']];
+const G_SECTIONS = [
+  { k: 'int', t: 'A. Impression de l\'intérieur', u: 'prix par face imprimée (page)', cols: [['nb', 'Noir et blanc'], ['coul', 'Couleur']], rows: [['A4', 'A4'], ['A3', 'A3'], ['A5', 'A5 (livret)']] },
+  { k: 'couv', t: 'B. Couverture', u: 'prix par feuille imprimée, couleur comprise', cols: FMT3.map(f => [f, f]), rows: [['p135', 'Papier photo 135 g'], ['p180', 'Papier photo 180 g'], ['p200', 'Papier photo 200 g'], ['p250', 'Papier photo 250 g'], ['p300', 'Papier photo 300 g'], ['carton', 'Carton / bristol']] },
+  { k: 'ass', t: 'C. Assemblage et reliure', u: 'prix par document, selon le nombre de pages', cols: TRANCHES.map((t, i) => ['t' + i, t[2]]), rows: [['collage', 'Collage dos carré (brochure)'], ['spirale', 'Reliure spirale'], ['thermique', 'Reliure thermique'], ['dosdur', 'Livre relié dos dur (main-d\'œuvre)'], ['coin', 'Agrafage en coin'], ['cheval', 'Agrafage à cheval (livret)']] },
+  { k: 'mat', t: 'C bis. Matériaux des documents reliés', u: 'prix par document', cols: FMT3.map(f => [f, f]), rows: [['autocollant', 'Papier autocollant'], ['carton', 'Carton du dos et des plats'], ['garde', 'Papier de garde']] },
+  { k: 'fin', t: 'D. Finitions', u: 'prix par document', cols: FMT3.map(f => [f, f]), rows: [['brillant', 'Pelliculage brillant'], ['mat', 'Pelliculage mat'], ['plastif', 'Plastification'], ['rognage', 'Rognage / massicot'], ['pliage', 'Pliage'], ['perfo', 'Perforation']] },
+  { k: 'conc', t: 'E. Conception', u: 'forfait compté une seule fois (mise en page et saisie : par page)', cols: NIV, rows: [['couv', 'Conception de couverture'], ['mep', 'Mise en page de l\'intérieur (par page)'], ['saisie', 'Saisie de texte (par page)']] }
+];
+/* Valeurs de départ : celles données par le PDG le 20/12/2026 (intérieur, papier photo 135 g) ; le reste est à compléter dans la grille */
+const G_DEPART = {
+  int: { A4: { nb: [4, 25], coul: [5, 40] }, A3: { nb: [7, 50], coul: [10, 100] }, A5: { nb: [3, 10], coul: [4, 12] } },
+  couv: { p135: { A5: [75, 300], A4: [75, 300], A3: [150, 500] }, p180: { A5: [100, 350], A4: [100, 350], A3: [200, 600] }, p200: { A5: [100, 400], A4: [125, 400], A3: [250, 700] }, p250: { A5: [125, 450], A4: [150, 450], A3: [300, 800] }, p300: { A5: [150, 500], A4: [200, 500], A3: [350, 900] }, carton: { A5: [100, 300], A4: [150, 400], A3: [250, 600] } },
+  ass: { collage: { t0: [300, 500], t1: [400, 700], t2: [500, 1000], t3: [700, 1500], t4: [1000, 2000] }, spirale: { t0: [300, 500], t1: [400, 700], t2: [500, 1000], t3: [700, 1500], t4: [1000, 2000] }, thermique: { t0: [400, 700], t1: [500, 900], t2: [700, 1200], t3: [1000, 1800], t4: [1500, 2500] }, dosdur: { t0: [1500, 3000], t1: [2000, 3500], t2: [2500, 4000], t3: [3000, 5000], t4: [4000, 7000] }, coin: { t0: [25, 50], t1: [25, 50], t2: [50, 100], t3: [50, 100], t4: [100, 200] }, cheval: { t0: [25, 50], t1: [25, 75], t2: [50, 100], t3: [75, 150], t4: [100, 200] } },
+  mat: { autocollant: { A5: [150, 300], A4: [250, 500], A3: [400, 800] }, carton: { A5: [300, 600], A4: [500, 1000], A3: [800, 1500] }, garde: { A5: [50, 100], A4: [75, 150], A3: [100, 200] } },
+  fin: { brillant: { A5: [150, 250], A4: [200, 400], A3: [400, 700] }, mat: { A5: [150, 250], A4: [200, 400], A3: [400, 700] }, plastif: { A5: [200, 300], A4: [300, 500], A3: [500, 800] }, rognage: { A5: [50, 100], A4: [100, 200], A3: [150, 300] }, pliage: { A5: [10, 25], A4: [15, 25], A3: [25, 50] }, perfo: { A5: [25, 50], A4: [25, 50], A3: [50, 100] } },
+  conc: { couv: { s: [2000, 3000], m: [3000, 5000], c: [5000, 10000] }, mep: { s: [100, 200], m: [200, 300], c: [300, 500] }, saisie: { s: [100, 150], m: [150, 250], c: [250, 400] } },
+  reserve: { pct: 25, base: 'encaisse' }
+};
+const grille = () => { const g = S.grille || {}, d = JSON.parse(JSON.stringify(G_DEPART)); ['int', 'couv', 'ass', 'mat', 'fin', 'conc'].forEach(k => { if (g[k]) Object.keys(g[k]).forEach(r => { d[k][r] = Object.assign({}, d[k][r], g[k][r]); }); }); if (g.reserve) d.reserve = Object.assign(d.reserve, g.reserve); return d; };
+const gCell = (sec, row, col) => { const s = grille()[sec] || {}, r = s[row]; if (!r) return null; const c = r[col]; return Array.isArray(c) ? [num(c[0]), num(c[1])] : null; };
+const trancheDe = pages => Math.max(0, TRANCHES.findIndex(t => num(pages) <= t[1]));
+/* prix proposé : client ordinaire = haut de la fourchette ; partenaire = bas (l'intérieur partenaire suit son accord) */
+const gPrix = (sec, row, col) => { const c = gCell(sec, row, col); return c ? (cptPart() ? c[0] : c[1]) : ''; };
+const gHors = (sec, row, col, v) => { const c = gCell(sec, row, col); v = num(v); return !!(c && v > 0 && (v < c[0] || v > c[1])); };
+const FAB_TYPES = [['broche', 'Brochure dos carré collé', 'collage'], ['spirale', 'Reliure spirale', 'spirale'], ['thermique', 'Reliure thermique', 'thermique'], ['dosdur', 'Livre relié dos dur', 'dosdur'], ['livret', 'Livret agrafé à cheval', 'cheval'], ['agrafe', 'Document agrafé en coin', 'coin']];
+const estFab = b => FAB_TYPES.some(t => t[0] === b.type);
+const fabDe = b => FAB_TYPES.find(t => t[0] === b.type);
+function fabNouvelle(b) {
+  const livret = b.type === 'livret', fmt = livret ? 'A5' : 'A4', relie = b.type === 'dosdur';
+  b.fab = { fmt, coul: 'nb', pu: '', couv: { on: b.type !== 'agrafe', pap: 'p135', fmt: livret ? 'A4' : relie ? 'A3' : 'A4', pu: '' }, ass: { pu: '' }, mat: {}, fin: {}, conc: {} };
+  if (relie) { b.fab.mat.autocollant = { on: true, fmt: 'A3', pu: '' }; b.fab.mat.carton = { on: true, fmt: 'A4', pu: '' }; }
+  if (b.type === 'broche' || relie) b.fab.fin.rognage = { on: true, pu: '' };
+  if (livret) b.fab.fin.pliage = { on: true, pu: '' };
+  fabPrixAuto(b, true); return b;
+}
+/* remplit les prix vides (ou tous si « tout ») à partir de la grille et de l'accord partenaire */
+function fabPrixAuto(b, tout) {
+  const f = b.fab, A = cptPart() ? accordDe(cptClient()) : null, put = (o, v) => { if (tout || o.pu === '' || o.pu == null) o.pu = v === '' ? '' : v; };
+  put(f, A && (f.coul === 'coul' ? A.coul : A.nb) && f.fmt === 'A4' ? (f.coul === 'coul' ? A.coul : A.nb) : gPrix('int', f.fmt, f.coul));
+  if (f.couv) put(f.couv, gPrix('couv', f.couv.pap, f.couv.fmt));
+  put(f.ass, gPrix('ass', fabDe(b)[2], 't' + trancheDe(b.pages)));
+  Object.keys(f.mat).forEach(k => put(f.mat[k], gPrix('mat', k, f.mat[k].fmt)));
+  Object.keys(f.fin).forEach(k => put(f.fin[k], gPrix('fin', k, f.fmt === 'A5' && b.type === 'livret' ? 'A4' : f.fmt)));
+  Object.keys(f.conc).forEach(k => put(f.conc[k], gPrix('conc', k, f.conc[k].niv || 's')));
+}
+const LIB_FIN = { brillant: 'pelliculage brillant', mat: 'pelliculage mat', plastif: 'plastification', rognage: 'rognage', pliage: 'pliage', perfo: 'perforation' };
+const LIB_MAT = { autocollant: 'papier autocollant', carton: 'carton du dos', garde: 'papier de garde' };
+const LIB_CONC = { couv: 'Conception de la couverture', mep: 'Mise en page de l\'intérieur', saisie: 'Saisie de texte' };
+const LIB_PAP = { p135: 'papier photo 135 g', p180: 'papier photo 180 g', p200: 'papier photo 200 g', p250: 'papier photo 250 g', p300: 'papier photo 300 g', carton: 'carton / bristol' };
+/* calcul d'une ligne de fabrication : prix par exemplaire × exemplaires + conception (une seule fois) */
+function fabCalc(l) {
+  const b = l.bon, f = b.fab, pages = Math.max(0, num(b.pages)), ex = Math.max(0, num(b.ex));
+  const pInt = pages * num(f.pu), pCouv = f.couv && f.couv.on ? num(f.couv.pu) : 0, pAss = num(f.ass.pu);
+  const mats = Object.keys(LIB_MAT).filter(k => f.mat[k] && f.mat[k].on), fins = Object.keys(LIB_FIN).filter(k => f.fin[k] && f.fin[k].on), concs = Object.keys(LIB_CONC).filter(k => f.conc[k] && f.conc[k].on);
+  const pMat = mats.reduce((s, k) => s + num(f.mat[k].pu), 0), pFin = fins.reduce((s, k) => s + num(f.fin[k].pu), 0);
+  const conc = concs.reduce((s, k) => s + num(f.conc[k].pu) * (k === 'couv' ? 1 : Math.max(1, pages)), 0);
+  const parEx = pInt + pCouv + pAss + pMat + pFin, mt = Math.round(parEx * ex + conc);
+  const T = fabDe(b);
+  l.qte = ex; l.montant = l.brut = mt; l.pu = ex ? Math.round(mt / ex * 100) / 100 : 0; l.remiseL = 0; l.prixManuel = true; l.unite = 'exemplaire'; l.famille = 'C';
+  const ext = ((S.cpt && S.cpt.bon && S.cpt.bon.cols) || []).map(c => b.x && String(b.x[c] || '').trim() ? c + ' : ' + String(b.x[c]).trim() : '').filter(Boolean);
+  l.designation = (String(b.doc || '').trim() || 'Document') + ' · ' + T[1] + ' · ' + f.fmt + ' ' + (f.coul === 'coul' ? 'couleur' : 'N&B') + ' · ' + fq(pages) + ' p.' + (ext.length ? ' · ' + ext.join(' · ') : '');
+  l.detail = [['Intérieur ' + f.fmt + ' ' + (f.coul === 'coul' ? 'couleur' : 'N&B') + ', ' + fq(pages) + ' p. × ' + fq(num(f.pu)) + ' F', pInt, 'ex']]
+    .concat(pCouv ? [['Couverture ' + f.couv.fmt + ' ' + (LIB_PAP[f.couv.pap] || ''), pCouv, 'ex']] : [])
+    .concat(pAss ? [[T[1] + (T[2] === 'cheval' || T[2] === 'coin' ? '' : ' (' + TRANCHES[trancheDe(pages)][2] + ')'), pAss, 'ex']] : [])
+    .concat(mats.length ? [[mats.map(k => LIB_MAT[k] + ' ' + f.mat[k].fmt).join(' · '), pMat, 'ex']] : [])
+    .concat(fins.length ? [[fins.map(k => LIB_FIN[k]).join(' · '), pFin, 'ex']] : [])
+    .concat(concs.map(k => [LIB_CONC[k] + ' (' + (NIV.find(n => n[0] === (f.conc[k].niv || 's')) || NIV[0])[1] + (k === 'couv' ? ', forfait' : ', ' + fq(pages) + ' p.') + ')', num(f.conc[k].pu) * (k === 'couv' ? 1 : Math.max(1, pages)), 'f']));
+  l.carac = ''; return l;
+}
+function fabSommes(l) {
+  const b = l.bon, f = b.fab, pages = num(b.pages), on = o => Object.keys(o).filter(k => o[k].on);
+  const r = { int: pages * num(f.pu), couv: f.couv && f.couv.on ? num(f.couv.pu) : 0, ass: num(f.ass.pu), mat: on(f.mat).reduce((s, k) => s + num(f.mat[k].pu), 0), fin: on(f.fin).reduce((s, k) => s + num(f.fin[k].pu), 0), conc: (l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0) };
+  r.parEx = r.int + r.couv + r.ass + r.mat + r.fin; return r;
+}
+function fabMajTexte(tr, l) {
+  const S2 = fabSommes(l), i = tr.dataset.fi;
+  $$('[data-s]', tr).forEach(x => { const k = x.dataset.s; x.textContent = k === 'couv' && !S2.couv ? '—' : fcfa(S2[k]) + (k === 'conc' ? '' : ' / ex.'); });
+  const c = $('.fab-c', tr); if (c) c.innerHTML = '<span>' + fcfa(S2.parEx) + ' par exemplaire × ' + fq(num(l.bon.ex)) + ' ex.' + (S2.conc ? ' + conception' : '') + '</span><b>= ' + fcfa(l.montant) + '</b>';
+  const row = $('tr[data-bi="' + i + '"]'); if (row) { const m = $('.bon-mt b', row); if (m) m.textContent = fcfa(montantLigne(l)); const pe = $('.fab-pex', row); if (pe) pe.textContent = fcfa(S2.parEx); }
+  const br = $('#bon-r'); if (br) br.innerHTML = bonResumeHtml(bonResume());
+}
+function fabMajTr(i) {
+  const l = S.cpt.lignes[i], tr = $('tr.fab-tr[data-fi="' + i + '"]'); if (!l || !tr) return;
+  const t = document.createElement('tbody'); t.innerHTML = fabHtml(l, i); const n = t.firstElementChild; tr.replaceWith(n); fabLier(n, l); fabMajTexte(n, l);
+}
+function fabHtml(l, i) {
+  const b = l.bon, f = b.fab, T = fabDe(b), pages = num(b.pages);
+  const sel = (path, opts, cur) => '<select data-fp="' + path + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+  const pu = (path, v, hors) => '<input class="bon-pu fab-pu" inputmode="decimal" data-fp="' + path + '" value="' + esc(v) + '" placeholder="F">' + (hors ? '<small class="bon-h">hors fourchette</small>' : '');
+  const ck = (path, on, lib, extra) => '<label class="fab-ck' + (on ? ' on' : '') + '"><input type="checkbox" data-fc="' + path + '"' + (on ? ' checked' : '') + '> ' + lib + '</label>' + (on ? extra : '');
+  const fmtOpts = FMT3.map(x => [x, x]), finFmt = f.fmt === 'A5' && b.type === 'livret' ? 'A4' : f.fmt;
+  const parEx = num(l.montant) - (l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0);
+  return '<tr class="fab-tr" data-fi="' + i + '"><td colspan="99"><div class="fab">' +
+    '<div class="fab-h"><b>Fiche de fabrication · ' + esc(T[1]) + '</b><span class="muet">les prix se remplissent depuis la grille et restent modifiables</span></div>' +
+    '<div class="fab-b"><b class="fab-t">① Intérieur</b><div class="fab-o">' + sel('fmt', fmtOpts, f.fmt) + sel('coul', [['nb', 'Noir et blanc'], ['coul', 'Couleur']], f.coul) + '<span>' + fq(pages) + ' pages × </span>' + pu('pu', f.pu, gHors('int', f.fmt, f.coul, f.pu)) + '<span>F la page</span>' + (b.type === 'livret' && pages % 4 ? '<small class="fab-w">un livret se fait par multiples de 4 pages (ici ' + fq(pages) + ')</small>' : '') + '</div><b class="fab-s" data-s="int">' + fcfa(pages * num(f.pu)) + ' / ex.</b></div>' +
+    '<div class="fab-b"><b class="fab-t">② Couverture</b><div class="fab-o">' + ck('couv.on', f.couv && f.couv.on, 'Avec couverture', sel('couv.pap', Object.keys(LIB_PAP).map(k => [k, LIB_PAP[k]]), f.couv.pap) + sel('couv.fmt', fmtOpts, f.couv.fmt) + pu('couv.pu', f.couv.pu, gHors('couv', f.couv.pap, f.couv.fmt, f.couv.pu))) + '</div><b class="fab-s" data-s="couv">' + (f.couv && f.couv.on ? fcfa(num(f.couv.pu)) + ' / ex.' : '—') + '</b></div>' +
+    '<div class="fab-b"><b class="fab-t">③ ' + esc(T[1]) + '</b><div class="fab-o"><span class="muet">' + (T[2] === 'cheval' || T[2] === 'coin' ? 'agrafage' : 'tranche ' + TRANCHES[trancheDe(pages)][2]) + '</span>' + pu('ass.pu', f.ass.pu, gHors('ass', T[2], 't' + trancheDe(pages), f.ass.pu)) + '</div><b class="fab-s" data-s="ass">' + fcfa(num(f.ass.pu)) + ' / ex.</b></div>' +
+    '<div class="fab-b"><b class="fab-t">④ Matériaux</b><div class="fab-o">' + Object.keys(LIB_MAT).map(k => { const m = f.mat[k] || {}; return ck('mat.' + k + '.on', m.on, LIB_MAT[k], sel('mat.' + k + '.fmt', fmtOpts, m.fmt || 'A4') + pu('mat.' + k + '.pu', m.pu, gHors('mat', k, m.fmt || 'A4', m.pu))); }).join('') + '</div><b class="fab-s" data-s="mat">' + fcfa(Object.keys(f.mat).filter(k => f.mat[k].on).reduce((s, k) => s + num(f.mat[k].pu), 0)) + ' / ex.</b></div>' +
+    '<div class="fab-b"><b class="fab-t">⑤ Finitions<small>cochez-en plusieurs</small></b><div class="fab-o">' + Object.keys(LIB_FIN).map(k => { const m = f.fin[k] || {}; return ck('fin.' + k + '.on', m.on, LIB_FIN[k].replace(/^./, c => c.toUpperCase()), pu('fin.' + k + '.pu', m.pu, gHors('fin', k, finFmt, m.pu))); }).join('') + '</div><b class="fab-s" data-s="fin">' + fcfa(Object.keys(f.fin).filter(k => f.fin[k].on).reduce((s, k) => s + num(f.fin[k].pu), 0)) + ' / ex.</b></div>' +
+    '<div class="fab-b"><b class="fab-t">⑥ Conception<small>une seule fois</small></b><div class="fab-o">' + Object.keys(LIB_CONC).map(k => { const m = f.conc[k] || {}; return ck('conc.' + k + '.on', m.on, LIB_CONC[k], sel('conc.' + k + '.niv', NIV, m.niv || 's') + pu('conc.' + k + '.pu', m.pu, gHors('conc', k, m.niv || 's', m.pu)) + (k === 'couv' ? '' : '<span class="muet">par page</span>')); }).join('') + '</div><b class="fab-s" data-s="conc">' + fcfa((l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0)) + '</b></div>' +
+    '<div class="fab-c"><span>' + fcfa(parEx / Math.max(1, num(b.ex))) + ' par exemplaire × ' + fq(num(b.ex)) + ' ex.' + ((l.detail || []).some(d => d[2] === 'f') ? ' + conception' : '') + '</span><b>= ' + fcfa(l.montant) + '</b></div></div></td></tr>';
+}
+function fabLier(tr, l) {
+  const b = l.bon, f = b.fab, get = p => p.split('.').reduce((o, k) => o == null ? o : o[k], f);
+  const set = (p, val) => { const ks = p.split('.'); let o = f; ks.slice(0, -1).forEach(k => { if (o[k] == null) o[k] = {}; o = o[k]; }); o[ks[ks.length - 1]] = val; };
+  const refaire = () => { fabCalc(l); fabMajTr(+tr.dataset.fi); cptRendrePanier(); };
+  $$('input[data-fp]', tr).forEach(x => x.oninput = () => { set(x.dataset.fp, x.value); fabCalc(l); fabMajTexte(tr, l); cptRendrePanier(); });
+  $$('select[data-fp]', tr).forEach(x => x.onchange = () => { const p = x.dataset.fp; set(p, x.value);
+    const base = p.replace(/\.(fmt|pap|niv)$/, '').replace(/^(fmt|coul)$/, '');
+    if (p === 'fmt' || p === 'coul') { f.pu = ''; Object.keys(f.fin).forEach(k => { f.fin[k].pu = ''; }); }
+    else { const o = get(base); if (o) o.pu = ''; }
+    fabPrixAuto(b, false); refaire(); });
+  $$('input[data-fc]', tr).forEach(x => x.onchange = () => { const p = x.dataset.fc; set(p, x.checked); const base = p.replace(/\.on$/, ''), o = get(base); if (o && x.checked && (o.pu === '' || o.pu == null)) { if (!o.fmt && /^mat\./.test(base)) o.fmt = 'A4'; fabPrixAuto(b, false); } refaire(); });
+}
+/* ---------- page « Grille des prix » (PDG) ---------- */
+PAGES.grille = function () {
+  if (!estPDG()) return entete('Grille des prix', 'Réservée au PDG') + vide('bouclier', 'Accès réservé au PDG', 'Seul le PDG fixe les fourchettes de prix.');
+  const G = grille(), R = G.reserve, pc = num(R.pct) || 25, debM = new Date(new Date().getFullYear(), new Date().getMonth(), 1), debA = new Date(new Date().getFullYear(), 0, 1);
+  const enc = d => S.data.paiements.filter(p => (toDate(p.date) || toDate(p.createdAt) || new Date(0)) >= d).reduce((s, p) => s + num(p.montant), 0);
+  const fac = d => S.data.commandes.filter(c => c.type === 'commande' && c.statut !== 'annulée' && (toDate(c.createdAt) || new Date(0)) >= d).reduce((s, c) => s + num(c.total), 0);
+  const base = d => R.base === 'facture' ? fac(d) : enc(d);
+  const cell = (k, r, c, v) => '<td><span class="gp"><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|0" value="' + esc(v ? v[0] : '') + '"><i>à</i><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|1" value="' + esc(v ? v[1] : '') + '"></span></td>';
+  return entete('Grille des prix', 'Fourchettes de prix de chaque élément · réservée au PDG', btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok')) +
+    '<div class="carte carte-pad g-res"><h2>' + I('argent') + 'Réserve pour l\'achat du matériel</h2><div class="g-rg"><div><span class="muet">Ce mois</span><b>' + fcfa(base(debM) * pc / 100) + '</b></div><div><span class="muet">Depuis le 1er janvier</span><b>' + fcfa(base(debA) * pc / 100) + '</b></div>' +
+    '<label><span>Taux (%)</span><input inputmode="decimal" id="g-pct" value="' + esc(pc) + '"></label><label><span>Calculée sur</span><select id="g-base"><option value="encaisse"' + (R.base !== 'facture' ? ' selected' : '') + '>l\'argent encaissé</option><option value="facture"' + (R.base === 'facture' ? ' selected' : '') + '>le montant facturé</option></select></label></div><p class="muet" style="margin:6px 0 0">Visible seulement par la direction, jamais sur les factures.</p></div>' +
+    '<p class="muet ap-i">Chaque prix est une fourchette « de … à … ». Au comptoir, un client ordinaire reçoit le haut de la fourchette, un partenaire le bas (ou son accord) ; l\'employé peut toujours modifier, et un prix hors fourchette est signalé. Changez les prix ici quand le marché change.</p>' +
+    G_SECTIONS.map(sct => '<div class="carte carte-pad g-sec"><h2>' + esc(sct.t) + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + esc(sct.u) + '</span></h2><div class="g-w"><table class="g-t"><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th>' + esc(c[1]) + '</th>').join('') + '</tr></thead><tbody>' +
+      sct.rows.map(r => '<tr><td class="g-l">' + esc(r[1]) + '</td>' + sct.cols.map(c => cell(sct.k, r[0], c[0], gCell(sct.k, r[0], c[0]))).join('') + '</tr>').join('') + '</tbody></table></div></div>').join('') +
+    '<div class="actions" style="justify-content:flex-end">' + btn('Revenir aux valeurs de départ', 'g-depart', 'btn-clair', 'actualiser') + btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok') + '</div>';
+};
+async function grilleEnregistrer() {
+  if (!estPDG()) return toast('Réservé au PDG.', true);
+  const g = JSON.parse(JSON.stringify(grille())), err = [];
+  $$('.g-t [data-g]').forEach(x => { const [k, r, c, j] = x.dataset.g.split('|'), o = g[k][r] = g[k][r] || {}; const cible = o[c] = o[c] || [0, 0]; cible[+j] = num(x.value); });
+  G_SECTIONS.forEach(s => s.rows.forEach(r => s.cols.forEach(c => { const x = (g[s.k][r[0]] || {})[c[0]]; if (x && num(x[0]) > num(x[1])) err.push(r[1] + ' (' + c[1] + ')'); })));
+  if (err.length) return toast('Le minimum dépasse le maximum : ' + err.slice(0, 3).join(', '), true);
+  g.reserve = { pct: num($('#g-pct').value) || 25, base: $('#g-base').value };
+  const avant = JSON.stringify(S.grille || {});
+  S.grille = g;
+  await ecrire(db.collection('parametres').doc('grille').set(Object.assign({}, g, { majLe: new Date().toISOString(), majPar: S.profil ? S.profil.nom : '' })), 'Grille des prix enregistrée');
+  journaliser('prix', 'Grille des prix de fabrication modifiée' + (avant === '{}' ? ' (première saisie)' : ''));
+  page();
+}
+
 /* ============ v64 : client ordinaire / partenaire et bon de commande (une ligne par document) ============ */
 const PART_MIN = () => num((S.params || {}).partMin) || 7.5, PART_MAX = () => num((S.params || {}).partMax) || 9.5;
-const BON_TYPES = [['nb', 'N&B'], ['coul', 'Couleur'], ['fin', 'Finition'], ['autre', 'Autre']];
+const BON_TYPES = [['nb', 'Impression N&B'], ['coul', 'Impression couleur']].concat(FAB_TYPES.map(t => [t[0], t[1]])).concat([['fin', 'Finition seule'], ['autre', 'Autre']]);
 const bonImp = b => b.type === 'nb' || b.type === 'coul';
 const cptPart = () => S.cpt && S.cpt.typeCli === 'part';
 function accordDe(c) { const a = (c && c.accord) || {}; return { nb: num(a.nb), coul: num(a.coul), fin: num(a.fin), note: a.note || '' }; }
-function bonPrixDefaut(type) { if (!cptPart()) return ''; const a = accordDe(cptClient()); return type === 'nb' ? a.nb || '' : type === 'coul' ? a.coul || '' : type === 'fin' ? a.fin || '' : ''; }
+function bonPrixDefaut(type) { if (!cptPart()) return type === 'nb' || type === 'coul' ? gPrix('int', 'A4', type) : ''; const a = accordDe(cptClient()); return type === 'nb' ? a.nb || '' : type === 'coul' ? a.coul || '' : type === 'fin' ? a.fin || '' : ''; }
 function bonCalc(l) {
+  if (estFab(l.bon)) { const b = l.bon; if (!b.fab) fabNouvelle(b); const t = trancheDe(b.pages); if (b.fab.trn !== t) { if (b.fab.trn != null) b.fab.ass.pu = gPrix('ass', fabDe(b)[2], 't' + t); b.fab.trn = t; } return fabCalc(l); }
+  delete l.detail;
   const b = l.bon, imp = bonImp(b), pages = Math.max(0, num(b.pages)), ex = Math.max(0, num(b.ex)), pu = Math.max(0, num(b.pu));
   l.qte = imp ? pages * ex : ex; l.pu = pu; l.montant = l.brut = Math.round(l.qte * pu); l.remiseL = 0; l.prixManuel = true;
   l.unite = imp ? 'page' : 'unité'; l.famille = imp ? 'A' : b.type === 'fin' ? 'C' : 'G';
@@ -2640,10 +2789,10 @@ function bonCalc(l) {
   l.carac = ''; return l;
 }
 function bonNouvelle(type) { type = type || 'nb'; return bonCalc({ bon: { doc: '', pages: '', ex: '', type, rv: 'non', pu: bonPrixDefaut(type), x: {} } }); }
-const bonHors = b => cptPart() && bonImp(b) && num(b.pu) > 0 && (num(b.pu) < PART_MIN() || num(b.pu) > PART_MAX());
+const bonHors = b => bonImp(b) && num(b.pu) > 0 && (cptPart() ? (num(b.pu) < PART_MIN() || num(b.pu) > PART_MAX()) : gHors('int', 'A4', b.type, b.pu));
 function bonResume() {
   const B = S.cpt.lignes.filter(l => l.bon);
-  return { n: B.length, pages: B.filter(l => bonImp(l.bon)).reduce((s, l) => s + num(l.qte), 0), mt: B.reduce((s, l) => s + montantLigne(l), 0) };
+  return { n: B.length, pages: B.filter(l => bonImp(l.bon) || estFab(l.bon)).reduce((s, l) => s + (estFab(l.bon) ? num(l.bon.pages) * num(l.bon.ex) : num(l.qte)), 0), mt: B.reduce((s, l) => s + montantLigne(l), 0) };
 }
 function cptRendreTyp() {
   const el = $('#cpt-typ'); if (!el) return;
@@ -2658,33 +2807,36 @@ function cptRendreBon() {
   const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
   el.innerHTML = '<h2><span class="pas">2</span>Bon de commande <span class="muet" style="font-weight:500;font-size:13px">· une ligne par document, autant que nécessaire</span></h2>' +
     '<div class="bon-w"><table class="bon"><thead><tr><th class="bn">N°</th><th>Document</th><th class="nm">Pages</th><th class="nm">Exemplaires</th><th>Type</th><th>Recto verso</th>' + cols.map((c, j) => '<th>' + esc(c) + ' <button type="button" class="bon-cx" data-act="cpt-bon-colx" data-k="' + j + '" aria-label="Retirer la colonne ' + esc(c) + '">' + I('x') + '</button></th>').join('') + '<th class="nm">' + 'Prix unitaire' + '</th><th class="nm">Montant</th><th></th></tr></thead><tbody>' +
-    B.map(([l, i], n) => { const b = l.bon, imp = bonImp(b);
+    B.map(([l, i], n) => { const b = l.bon, imp = bonImp(b), fb = estFab(b);
       return '<tr data-bi="' + i + '"><td class="bn" data-l="N°">' + (n + 1) + '</td>' +
         '<td data-l="Document"><input dir="auto" data-bf="doc" value="' + esc(b.doc) + '" placeholder="Nom du document" maxlength="120"></td>' +
-        '<td class="nm" data-l="Pages"><input inputmode="numeric" data-bf="pages" value="' + esc(imp ? b.pages : '') + '"' + (imp ? '' : ' disabled placeholder="—"') + '></td>' +
+        '<td class="nm" data-l="Pages"><input inputmode="numeric" data-bf="pages" value="' + esc(imp || fb ? b.pages : '') + '"' + (imp || fb ? '' : ' disabled placeholder="—"') + '></td>' +
         '<td class="nm" data-l="Exemplaires"><input inputmode="numeric" data-bf="ex" value="' + esc(b.ex) + '"></td>' +
         '<td data-l="Type"><select data-bf="type">' + BON_TYPES.map(t => opt(t[0], t[1], b.type)).join('') + '</select></td>' +
         '<td data-l="Recto verso">' + (imp ? '<select data-bf="rv">' + opt('non', 'Non', b.rv) + opt('oui', 'Oui', b.rv) + '</select>' : '') + '</td>' +
         cols.map(c => '<td data-l="' + esc(c) + '"><input dir="auto" data-bx="' + esc(c) + '" value="' + esc((b.x || {})[c] || '') + '"></td>').join('') +
-        '<td class="nm" data-l="' + (imp ? 'Prix / page' : 'Prix unitaire') + '"><input inputmode="decimal" class="bon-pu" data-bf="pu" value="' + esc(b.pu) + '" placeholder="' + (imp ? 'F/page' : 'F') + '"><small class="bon-h"' + (bonHors(b) ? '' : ' hidden') + '>hors repère ' + fq(PART_MIN()) + '–' + fq(PART_MAX()) + '</small></td>' +
+        (fb ? '<td class="nm" data-l="Prix / ex."><b class="fab-pex">' + fcfa(num(l.qte) ? (num(l.montant) - (l.detail || []).filter(d => d[2] === 'f').reduce((s2, d) => s2 + num(d[1]), 0)) / num(l.qte) : 0) + '</b><button type="button" class="fab-tg" data-act="cpt-fab-t" data-i="' + i + '">' + (b.ferme ? 'Fiche ▸' : 'Fiche ▾') + '</button></td>' : '<td class="nm" data-l="' + (imp ? 'Prix / page' : 'Prix unitaire') + '"><input inputmode="decimal" class="bon-pu" data-bf="pu" value="' + esc(b.pu) + '" placeholder="' + (imp ? 'F/page' : 'F') + '"><small class="bon-h"' + (bonHors(b) ? '' : ' hidden') + '>' + (cptPart() ? 'hors repère ' + fq(PART_MIN()) + '–' + fq(PART_MAX()) : 'hors fourchette') + '</small></td>') +
         '<td class="nm bon-mt" data-l="Montant"><b>' + fcfa(montantLigne(l)) + '</b></td>' +
-        '<td><button type="button" class="btn-icone" data-act="cpt-bon-del" data-i="' + i + '" aria-label="Retirer la ligne">' + I('x') + '</button></td></tr>'; }).join('') +
+        '<td><button type="button" class="btn-icone" data-act="cpt-bon-del" data-i="' + i + '" aria-label="Retirer la ligne">' + I('x') + '</button></td></tr>' + (fb && !b.ferme ? fabHtml(l, i) : ''); }).join('') +
     '</tbody></table></div>' +
     (B.length ? '' : '<p class="muet" style="margin:6px 0 0">Aucune ligne. Touchez « Ajouter une ligne » pour chaque document du client' + (p ? ' : le prix convenu se remplit tout seul.' : '.') + '</p>') +
     '<div class="bon-o">' + btn('Ajouter une ligne', 'cpt-bon-add', 'btn-orange btn-petit', 'plus') + btn('Ajouter une colonne', 'cpt-bon-col', 'btn-clair btn-petit', 'plus') + btn('Fiche du bon à imprimer', 'cpt-bon-fiche', 'btn-clair btn-petit', 'imprimer') + btn('Bon rempli : photo', 'cpt-bon-photo', 'btn-clair btn-petit', 'image') + '</div>' +
     '<div class="bon-r" id="bon-r">' + bonResumeHtml(R) + '</div>' +
-    '<p class="muet bon-n">Montant = pages × exemplaires × prix par page (finition et autre : exemplaires × prix). Prix toujours libres' + (p ? ' ; repère partenaires ' + fq(PART_MIN()) + ' à ' + fq(PART_MAX()) + ' F la page, à titre indicatif.' : '.') + ' Les noms en arabe sont acceptés.</p>';
+    (estPDG() ? '<p class="bon-n"><button type="button" class="lien" data-act="aller" data-r="grille">Grille des prix (PDG)</button></p>' : '') +
+    '<p class="muet bon-n">Montant = pages × exemplaires × prix par page (finition et autre : exemplaires × prix ; brochure, reliure, livret : fiche de fabrication). Prix toujours libres' + (p ? ' ; repère partenaires ' + fq(PART_MIN()) + ' à ' + fq(PART_MAX()) + ' F la page, à titre indicatif.' : '.') + ' Les noms en arabe sont acceptés.</p>';
   $$('tr[data-bi]', el).forEach(tr => {
     const i = +tr.dataset.bi, l = k.lignes[i];
-    const maj = () => { bonCalc(l); $('.bon-mt b', tr).textContent = fcfa(montantLigne(l)); const h = $('.bon-h', tr); if (h) h.hidden = !bonHors(l.bon); $('#bon-r', el).innerHTML = bonResumeHtml(bonResume()); cptRendrePanier(); };
-    $$('input[data-bf]', tr).forEach(x => x.oninput = () => { l.bon[x.dataset.bf] = x.value; maj(); });
+    const maj = () => { bonCalc(l); if (estFab(l.bon)) { fabMajTr(i); cptRendrePanier(); return; } $('.bon-mt b', tr).textContent = fcfa(montantLigne(l)); const h = $('.bon-h', tr); if (h) h.hidden = !bonHors(l.bon); $('#bon-r', el).innerHTML = bonResumeHtml(bonResume()); cptRendrePanier(); };
+    $$('input[data-bf]', tr).forEach(x => { x.oninput = () => { l.bon[x.dataset.bf] = x.value; maj(); }; });
     $$('input[data-bx]', tr).forEach(x => x.oninput = () => { (l.bon.x = l.bon.x || {})[x.dataset.bx] = x.value; maj(); });
     $$('select[data-bf]', tr).forEach(x => x.onchange = () => { const f = x.dataset.bf, av = l.bon.type; l.bon[f] = x.value;
-      if (f === 'type') { const d0 = bonPrixDefaut(av), d1 = bonPrixDefaut(x.value); if (!num(l.bon.pu) || String(l.bon.pu) === String(d0)) l.bon.pu = d1; if (!bonImp(l.bon)) { l.bon.pages = ''; l.bon.rv = 'non'; } }
+      if (f === 'type') { const d0 = bonPrixDefaut(av), d1 = bonPrixDefaut(x.value); if (!num(l.bon.pu) || String(l.bon.pu) === String(d0)) l.bon.pu = d1; if (estFab(l.bon)) { if (!l.bon.fab || fabDe(l.bon)[0] !== av) { delete l.bon.fab; fabNouvelle(l.bon); l.bon.ferme = false; } } else { delete l.bon.fab; if (!bonImp(l.bon)) { l.bon.pages = ''; l.bon.rv = 'non'; } } }
       bonCalc(l); cptRendreBon(); cptRendrePanier(); });
   });
+  bonLierFab(el);
 }
 const nfr = x => Number(x || 0).toLocaleString('fr-FR').replace(/\s/g, ' ');
+function bonLierFab(el) { $$('tr.fab-tr', el).forEach(tr => fabLier(tr, S.cpt.lignes[+tr.dataset.fi])); }
 const bonResumeHtml = R => R.n ? '<span>' + R.n + ' ligne' + (R.n > 1 ? 's' : '') + '</span><span>' + nfr(R.pages) + ' pages imprimées</span><b>' + fcfa(R.mt) + '</b>' : '';
 function bonColonne() {
   modal({ titre: 'Ajouter une colonne au bon', corps: '<form id="f-bc">' + champ('Nom de la colonne', input('nom', '', 'required maxlength="24" placeholder="Ex. : Format, Agrafage, Date voulue"')) + '<div class="puces">' + ['Format', 'Papier', 'Agrafage', 'Date voulue', 'Classe'].map(x => '<button type="button" class="puce" data-sug="' + x + '">' + x + '</button>').join('') + '</div></form>',
@@ -2854,7 +3006,7 @@ async function cptEnregistrer(type) {
   const part = k.typeCli === 'part';
   if (cli) { clientId = cli.id; const mj = {}; if (tel && tel !== cli.tel) Object.assign(mj, { tel, whatsapp: tel }); if (part && !cli.partenaire) mj.partenaire = true; if (Object.keys(mj).length) b.update(db.collection('clients').doc(clientId), mj); }
   else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, Object.assign({ nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }, part ? { partenaire: true, accord: {} } : {})); }
-  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), bon: l.bon || null, remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
+  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), bon: l.bon || null, detail: l.detail || null, remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
   const TT = cptTotaux();
   if (TT.z && (TT.liv > 0 || TT.offerte)) lignes.push({ designation: 'Livraison · ' + TT.z.nom + (TT.offerte ? ' (offerte)' : ''), qte: 1, pu: TT.liv, montant: TT.liv, produitId: '', config: null, cout: 0, conso: {}, technique: null });
   if (TT.frais) lignes.push({ designation: 'Frais supplémentaires', qte: 1, pu: TT.frais, montant: TT.frais, produitId: '', config: null, cout: 0, conso: {}, technique: null, famille: 'G' });
@@ -3007,7 +3159,7 @@ function formLivraison(c) {
 async function emettreFacture(c) {
   if (c.factureId) return S.data.factures.find(f => f.id === c.factureId) || null;
   const numero = await prochainNumero('facture'), ref = db.collection('factures').doc();
-  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', partenaire: !!c.partenaire, lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)) })),
+  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', partenaire: !!c.partenaire, lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), detail: l.detail || null })),
     remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, createdAt: now() };
   const b = db.batch(); b.set(ref, f); b.update(db.collection('commandes').doc(c.id), { factureId: ref.id, factureNumero: numero, updatedAt: now() });
   ecrire(b.commit(), 'Facture ' + numero + ' émise');
@@ -3131,7 +3283,7 @@ PAGES.catalogue = function () {
   const q = norm(S.f.catQ), cats = {}, admin = estAdmin();
   S.data.produits.filter(p => !q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0).forEach(p => { (cats[p.categorie || 'Divers'] = cats[p.categorie || 'Divers'] || []).push(p); });
   const noms = Object.keys(cats).sort(), sansRecette = !S.data.produits.some(aRecette);
-  return entete('Catalogue et tarifs', S.data.produits.length + ' service(s)', (admin ? (sansRecette ? btn('Installer les services DG', 'installer-depart', 'btn-noir', 'telecharger') : '') + btn('Nouveau service', 'nouveau-produit', 'btn-orange', 'plus') : '')) +
+  return entete('Catalogue et tarifs', S.data.produits.length + ' service(s)', (estPDG() ? btn('Grille des prix', 'aller', 'btn-clair', 'argent', ' data-r="grille"') : '') + (admin ? (sansRecette ? btn('Installer les services DG', 'installer-depart', 'btn-noir', 'telecharger') : '') + btn('Nouveau service', 'nouveau-produit', 'btn-orange', 'plus') : '')) +
     (admin && sansRecette ? '<div class="info">Les services DG contiennent leurs <b>recettes</b> (papier, encre, finitions, temps de travail). Une fois vos prix d\'achat saisis dans Stock et achats, le coût de revient et le prix conseillé se calculent tout seuls.</div>' : '') +
     (S.data.produits.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cat" type="search" placeholder="Rechercher un service…" value="' + esc(S.f.catQ) + '" aria-label="Rechercher"></label></div>' +
       noms.map(n => '<div class="carte" style="margin-bottom:14px"><div class="carte-pad" style="padding-bottom:4px"><h2 style="margin:0">' + esc(n) + '</h2></div><div class="tableau-wrap"><table class="tab tab-pile"><tbody>' +
@@ -6173,7 +6325,7 @@ function imprimer(type, c, p) {
     corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
       '<div class="doc-sign"><div>Encaissé par : ' + esc(p.par || '') + '</div><div>Signature et cachet</div></div>';
   } else {
-    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(l.montant != null ? l.montant : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
+    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' + l.detail.map(d => '<div class="doc-det"><span>' + esc(d[0]) + '</span><span>' + fcfa(d[1]) + (d[2] === 'ex' ? ' / ex.' : '') + '</span></div>').join('') : esc(l.designation)) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(l.montant != null ? l.montant : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
       '<div class="tot"><div><span>Sous-total</span><span>' + fcfa((c.lignes || []).reduce((s, l) => s + (l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu)), 0)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
       (type === 'facture' && num(c.avoirs) ? '<div><span>Avoirs</span><span>−' + fcfa(c.avoirs) + '</span></div>' : '') +
       (type === 'facture' ? '<div><span>Déjà payé</span><span>' + fcfa(c.paye) + '</span></div><div><b>Reste à payer</b><b>' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' +
@@ -6504,6 +6656,9 @@ const ACT = {
   'cpt-bon-add': () => { const k = cptInit(), B = k.lignes.filter(l => l.bon), der = B[B.length - 1]; k.lignes.push(bonNouvelle(der ? der.bon.type : 'nb')); cptRendreBon(); cptRendrePanier(); const r = $$('#cpt-bon tr[data-bi]').pop(); if (r) { const x = $('input[data-bf=doc]', r); if (x) x.focus(); } },
   'cpt-bon-del': d => { cptInit().lignes.splice(+d.i, 1); cptRendreBon(); cptRendrePanier(); },
   'cpt-bon-col': () => bonColonne(),
+  'cpt-fab-t': d => { const l = cptInit().lignes[+d.i]; if (l && l.bon) { l.bon.ferme = !l.bon.ferme; cptRendreBon(); } },
+  'g-save': () => grilleEnregistrer(),
+  'g-depart': async () => { if (await confirmer('Remettre toute la grille aux valeurs de départ ? Les prix enregistrés seront remplacés après « Enregistrer ».', 'Remettre')) { S.grille = null; page(); toast('Valeurs de départ affichées : touchez « Enregistrer la grille » pour les garder.'); } },
   'cpt-bon-colx': d => { const k = cptInit(), c = k.bon.cols[+d.k]; k.bon.cols.splice(+d.k, 1); k.lignes.forEach(l => { if (l.bon && l.bon.x) { delete l.bon.x[c]; bonCalc(l); } }); cptRendreBon(); cptRendrePanier(); },
   'cpt-bon-fiche': () => imprimerFicheBon(),
   'cpt-bon-photo': () => cptJoindre(true),
