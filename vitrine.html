@@ -382,6 +382,13 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   if (enCache && enCache.v === 1) { D = enCache; selonAdresse(); }
   fetch(SOURCE, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (doc) {
     var d = JSON.parse(((doc.fields || {}).j || {}).stringValue || 'null'); if (!d || d.v !== 1) throw new Error('vide');
+    /* Compléments publiés à part (photos des services, descriptifs, Instagram, YouTube) */
+    var x = null; try { x = JSON.parse(((doc.fields || {}).x || {}).stringValue || 'null'); } catch (e2) { x = null; }
+    if (x && x.v === 1 && !d.off) {
+      if (x.ig) d.ig = x.ig; if (x.yt) d.yt = x.yt;
+      (d.prix || []).forEach(function (p) { var k = x.i && x.i[p.n]; if (typeof k === 'string') p.i = k; });
+      (d.travaux || []).forEach(function (w) { var k = x.ds && x.ds[w.id]; if (typeof k === 'string') w.ds = k; });
+    }
     var avant = JSON.stringify(D); D = d; try { localStorage.setItem('dg-vitrine', JSON.stringify(d)); } catch (e) { /* rien */ }
     if (JSON.stringify(D) !== avant && !$('.vis')) selonAdresse(); else if (JSON.stringify(D) !== avant) cadre();
   }).catch(function () {

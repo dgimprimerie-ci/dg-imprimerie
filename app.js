@@ -535,7 +535,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
-  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (!estAssocie()) {
@@ -5118,28 +5118,44 @@ function vitrineContenu() {
   const court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   return {
     v: 1, nom: court(e.nom, 60), adresse: court(e.adresse, 120), tel: court(R.whatsapp || e.tel, 30),
-    wa: lienWa(R.whatsapp || e.tel).replace('https://wa.me/', ''), fb: lienSur(R.facebook), tt: lienSur(R.tiktok), ig: lienSur(R.instagram), yt: lienSur(R.youtube),
+    wa: lienWa(R.whatsapp || e.tel).replace('https://wa.me/', ''), fb: lienSur(R.facebook), tt: lienSur(R.tiktok),
     accroche: court(V.accroche, 80), sous: court(V.sous, 160), horaires: court(V.horaires, 120), offres: (A.offres || []).map(x => court(x, 140)).filter(Boolean).slice(0, 8),
-    travaux: reals().slice(0, 200).map(x => { const o = { id: String(x.id), t: court(x.titre, 60), f: court(x.famille, 40) }; if (x.drive) o.d = String(x.drive); else o.u = lienSur(x.url); if (x.client && x.clientOk) o.c = court(x.client, 60); if (x.desc) o.ds = court(x.desc, 220); return o; }),
+    travaux: reals().slice(0, 200).map(x => { const o = { id: String(x.id), t: court(x.titre, 60), f: court(x.famille, 40) }; if (x.drive) o.d = String(x.drive); else o.u = lienSur(x.url); if (x.client && x.clientOk) o.c = court(x.client, 60); return o; }),
     prix: S.data.produits.filter(p => p.actif !== false && vitChoix(p) !== 'non').sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom))
-      .map(p => { const o = { n: court(p.nom, 70), g: court(p.categorie || 'Autres services', 40) }; if (vitChoix(p) === 'prix') { o.p = prixMini(p); o.u = court(p.unite || 'unité', 20); } if (p.photo && /^[-\w]{20,}$/.test(String(p.photo))) o.i = String(p.photo); return o; }),
+      .map(p => { const o = { n: court(p.nom, 70), g: court(p.categorie || 'Autres services', 40) }; if (vitChoix(p) === 'prix') { o.p = prixMini(p); o.u = court(p.unite || 'unité', 20); } return o; }),
     livres: V.livres === false ? [] : S.data.titres.filter(t => t.etape === 'diffusion').sort((a, b) => String(a.titre).localeCompare(String(b.titre))).slice(0, 60).map(t => { const o = { t: court(t.titre, 80), a: court(t.auteurNom, 60) }; if (num(t.prixPublic) > 0) o.p = num(t.prixPublic); return o; })
   };
 }
-const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu());
+/* v53 : compléments de l'espace visiteur (photos des services, descriptifs, Instagram, YouTube), rangés dans un champ à part « x ».
+   Le champ « j » garde exactement son ancien format : une session restée sur une ancienne version ne voit donc aucune différence et ne réécrit pas le document. */
+function vitrineExtras() {
+  const V = vit(), R = acc().reseaux || {};
+  if (V.on === false) return '';
+  const court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n), i = {}, ds = {};
+  S.data.produits.filter(p => p.actif !== false && vitChoix(p) !== 'non' && p.photo && /^[-\w]{20,}$/.test(String(p.photo))).forEach(p => { i[court(p.nom, 70)] = String(p.photo); });
+  reals().slice(0, 200).forEach(x => { if (x.desc) ds[String(x.id)] = court(x.desc, 220); });
+  return JSON.stringify({ v: 1, ig: lienSur(R.instagram), yt: lienSur(R.youtube), i, ds });
+}
+const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras();
 /* Publie la vitrine si elle a changé. manuel = true : on prévient l'utilisateur du résultat. */
 async function publierVitrine(manuel) {
   if (!estAdmin() || !S.vitPub) return false;
-  const j = JSON.stringify(vitrineContenu());
-  if (S.vitPub.ok === true && S.vitPub.j === j) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
-  try { await db.collection('vitrine').doc('public').set({ j, maj: new Date().toISOString() }); S.vitPub = { ok: true, j }; if (manuel) toast('Vitrine mise à jour'); return true; }
+  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras();
+  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
+  try { await db.collection('vitrine').doc('public').set({ j, x, maj: new Date().toISOString() }); S.vitPub = { ok: true, j, x }; if (manuel) toast('Vitrine mise à jour'); return true; }
   catch (e) { S.vitPub = { ok: false, j: '' }; if (manuel) toast('La vitrine n\'est pas encore ouverte au public (autorisation à activer).', true); return false; }
 }
 let vitMinuterie = 0;
 /* Après une modification faite par un responsable, la vitrine se met à jour toute seule (jamais pendant le chargement des données) */
 function vitrineSuivre() {
   if (!estAdmin() || !S.vitPub || S.vitPub.ok !== true || !S.vitPret) return;
-  clearTimeout(vitMinuterie); vitMinuterie = setTimeout(() => { if (S.data.produits.length && !vitAJour()) publierVitrine(false); }, 2500);
+  clearTimeout(vitMinuterie); vitMinuterie = setTimeout(() => {
+    if (!S.data.produits.length || vitAJour()) return;
+    /* Garde-fou : si deux versions de l'application se réécrivent l'une l'autre, on s'arrête après 5 publications en 2 minutes */
+    const t = Date.now(); S.vitEcr = (S.vitEcr || []).filter(x => t - x < 120000);
+    if (S.vitEcr.length >= 5) { console.warn('vitrine : publications automatiques suspendues (trop rapprochées)'); return; }
+    S.vitEcr.push(t); publierVitrine(false);
+  }, 2500);
 }
 function dessinerQR(cv, texte, o2) {
   o2 = o2 || {};
