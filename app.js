@@ -148,6 +148,7 @@ const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
 const fcfa = n => Math.round(Number(n) || 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ') + ' F';
+const fpu = n => { const x = Number(n) || 0; return Math.abs(x - Math.round(x)) > 0.004 ? (Math.round(x * 100) / 100).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' F' : fcfa(x); };
 const toDate = v => !v ? null : (v.toDate ? v.toDate() : new Date(v));
 const dfmt = d => d ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const dcourt = d => d ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '—';
@@ -1108,7 +1109,7 @@ function detailCommande(id) {
     (!devis ? '<div><span>Responsable</span>' + esc(c.responsable || '—') + '</div>' : '') + (c.devisNumero ? '<div><span>Issu du devis</span>' + esc(c.devisNumero) + '</div>' : '') + '</div>' +
     (!devis && c.statut !== 'annulée' ? '<div class="champ" style="margin:0"><label>Avancement (appuyez sur une étape)</label></div><div class="etapes">' + ETAPES.map((e, i) => '<button class="etape' + (i < idx ? ' faite' : i === idx ? ' courante' : '') + '" data-etape="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>' : '') +
     '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px;margin-bottom:14px"><table class="tab"><thead><tr><th>Désignation</th><th class="num">Qté</th>' + (argent ? '<th class="num">P.U.</th><th class="num">Montant</th>' : '') + '</tr></thead><tbody>' +
-    (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td>' + (argent ? '<td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
+    (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td>' + (argent ? '<td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(num(l.qte) * num(l.pu)) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' +
     (!devis && c.statut !== 'annulée' && (c.lignes || []).filter(l => !LIGNE_HORS(l)).length ? '<div class="suivi-l"><div class="suivi-l-h"><b>Suivi par prestation</b><span class="muet">' + avancementL(c).faites + ' / ' + avancementL(c).n + ' terminée(s)</span></div>' +
       (c.lignes || []).map((l, i) => LIGNE_HORS(l) ? '' : (() => { const stL = statutL(l), fin = stL === 'livrée'; return '<div class="sl"><div class="sl-h"><b>' + esc(l.designation) + '</b>' + badge(stL === 'livrée' ? 'livrée' + (num(l.livre) < num(l.qte) ? '' : '') : stL, BADGE_L[stL]) + '</div>' + (l.carac ? '<div class="muet">' + esc(l.carac) + '</div>' : '') + (num(l.livre) > 0 && !fin ? '<div class="muet">' + fq(l.livre) + ' / ' + fq(l.qte) + ' déjà remis</div>' : '') +
         (!fin && c.statut !== 'livrée' ? '<div class="sl-ch">' + STATUTS_L.map(x => '<button type="button" class="' + (x === stL ? 'on' : '') + '" data-lst="' + i + '" data-st="' + esc(x) + '">' + esc(x) + '</button>').join('') + '</div>' : '') + (l.statutPar ? '<div class="muet sl-p">' + esc(l.statutPar) + ' · ' + dhfmt(new Date(l.statutLe)) + '</div>' : '') + '</div>'; })()).join('') + '</div>' : '') +
@@ -1400,7 +1401,7 @@ function listeClients() {
   const l = S.data.clients.filter(c => !q || norm([c.nom, c.tel, c.entreprise].join(' ')).indexOf(q) >= 0).sort((a, b) => norm(a.nom).localeCompare(norm(b.nom)));
   if (!l.length) return '<div class="carte">' + vide('clients', S.data.clients.length ? 'Aucun résultat' : 'Aucun client', 'Les clients sont aussi créés automatiquement avec les commandes.', btn('Nouveau client', 'nouveau-client', 'btn-orange', 'plus')) + '</div>';
   return '<div class="carte tableau-wrap adaptable"><table class="tab"><thead><tr><th>Client</th><th>Téléphone</th><th class="num">Commandes</th>' + (argent ? '<th class="num">Chiffre total</th><th class="num">Reste dû</th>' : '') + '</tr></thead><tbody>' +
-    l.map(c => { const s = statsClient(c.id); return '<tr class="clic" data-act="voir-client" data-id="' + c.id + '"><td><div class="fort">' + esc(c.nom) + (num(c.remisePct) ? ' ' + badge('−' + fq(c.remisePct) + ' %', 'b-bleu') : '') + '</div><div class="muet">' + esc(TYPES_CLI[c.type] || 'Client') + (c.entreprise ? ' · ' + esc(c.entreprise) : '') + '</div></td><td>' + esc(c.tel || '—') + '</td><td class="num">' + s.nb + '</td>' + (argent ? '<td class="num">' + fcfa(s.total) + '</td><td class="num' + (s.reste ? ' fort' : '') + '" style="' + (s.reste ? 'color:var(--rouge)' : '') + '">' + fcfa(s.reste) + '</td>' : '') + '</tr>'; }).join('') +
+    l.map(c => { const s = statsClient(c.id); return '<tr class="clic" data-act="voir-client" data-id="' + c.id + '"><td><div class="fort">' + esc(c.nom) + (c.partenaire ? ' ' + badge('Partenaire', 'b-violet') : '') + (num(c.remisePct) ? ' ' + badge('−' + fq(c.remisePct) + ' %', 'b-bleu') : '') + '</div><div class="muet">' + esc(TYPES_CLI[c.type] || 'Client') + (c.entreprise ? ' · ' + esc(c.entreprise) : '') + '</div></td><td>' + esc(c.tel || '—') + '</td><td class="num">' + s.nb + '</td>' + (argent ? '<td class="num">' + fcfa(s.total) + '</td><td class="num' + (s.reste ? ' fort' : '') + '" style="' + (s.reste ? 'color:var(--rouge)' : '') + '">' + fcfa(s.reste) + '</td>' : '') + '</tr>'; }).join('') +
     '</tbody></table></div><div class="liste-mobile">' + l.map(c => { const s = statsClient(c.id); return '<button class="item" data-act="voir-client" data-id="' + c.id + '"><div class="haut"><div style="display:flex;gap:10px;align-items:center"><div class="avatar" style="width:38px;height:38px">' + esc(initiales(c.nom)) + '</div><div><div class="titre">' + esc(c.nom) + '</div><div class="muet">' + esc(c.tel || 'Pas de téléphone') + '</div></div></div>' + (argent && s.reste ? badge('Doit ' + fcfa(s.reste), 'b-rouge') : '') + '</div></button>'; }).join('') + '</div>';
 }
 POST.clients = c => { const q = $('#q-cli', c); q.oninput = () => { S.f.cliQ = q.value; $('#liste-cli').innerHTML = listeClients(); }; };
@@ -1411,15 +1412,21 @@ function formClient(x) {
     corps: '<form id="f-cli">' + champ('Nom complet ou raison sociale', input('nom', x.nom, 'required')) +
       '<div class="ligne-champs">' + champ('Téléphone / WhatsApp', input('tel', x.tel, 'type="tel" inputmode="tel" placeholder="07 00 00 00 00"')) + champ('Entreprise / école (facultatif)', input('entreprise', x.entreprise)) + '</div>' +
       '<div class="ligne-champs">' + champ('E-mail (facultatif)', input('email', x.email, 'type="email"')) + champ('Adresse / quartier', input('adresse', x.adresse)) + '</div>' +
-      '<div class="ligne-champs">' + champ('Type de client', select('type', Object.keys(TYPES_CLI).map(k => ({ v: k, l: TYPES_CLI[k] })), x.type || 'particulier')) + champ('Remise permanente, tarif conventionné (%)', input('remisePct', x.remisePct || '', (estAdmin() ? '' : 'disabled ') + 'inputmode="decimal" placeholder="0"')) + '</div></form>',
+      '<div class="ligne-champs">' + champ('Type de client', select('type', Object.keys(TYPES_CLI).map(k => ({ v: k, l: TYPES_CLI[k] })), x.type || 'particulier')) + champ('Remise permanente, tarif conventionné (%)', input('remisePct', x.remisePct || '', (estAdmin() ? '' : 'disabled ') + 'inputmode="decimal" placeholder="0"')) + '</div>' +
+      '<div class="cli-part"><label class="check"><input type="checkbox" name="partenaire"' + (x.partenaire ? ' checked' : '') + '> <b>Partenaire</b> : prix convenus avec lui</label>' +
+      '<div class="ligne-champs">' + champ('Prix convenu · page N&B (F)', input('accNb', accordDe(x).nb || '', 'inputmode="decimal" placeholder="Ex. : 8"')) + champ('Prix convenu · page couleur (F)', input('accCoul', accordDe(x).coul || '', 'inputmode="decimal" placeholder="Ex. : 9"')) + '</div>' +
+      '<div class="ligne-champs">' + champ('Finition / reliure (F l\'unité)', input('accFin', accordDe(x).fin || '', 'inputmode="decimal" placeholder="Ex. : 400"')) + champ('Note sur l\'accord', input('accNote', accordDe(x).note, 'maxlength="120" placeholder="Ex. : paiement en fin de mois"')) + '</div>' +
+      '<p class="muet" style="margin:0">Repère partenaires : ' + fq(PART_MIN()) + ' à ' + fq(PART_MAX()) + ' F la page. Les prix restent modifiables à chaque commande.</p></div></form>',
     pied: (x.id && estAdmin() ? '<button class="btn btn-danger" id="b-del-cli" style="margin-right:auto">' + I('supprimer') + 'Supprimer</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-cli">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => {
       $('#b-cli', el).onclick = () => {
         const f = $('#f-cli', el), d = { nom: v(f, 'nom'), tel: v(f, 'tel'), whatsapp: v(f, 'tel'), entreprise: v(f, 'entreprise'), email: v(f, 'email'), adresse: v(f, 'adresse'), type: v(f, 'type'), updatedAt: now() };
         if (estAdmin()) d.remisePct = num(v(f, 'remisePct'));
+        d.partenaire = !!f.partenaire.checked; d.accord = { nb: num(v(f, 'accNb')), coul: num(v(f, 'accCoul')), fin: num(v(f, 'accFin')), note: v(f, 'accNote') };
         if (!d.nom) return toast('Le nom est obligatoire.', true);
         if (x.id) ecrire(db.collection('clients').doc(x.id).update(d)); else ecrire(db.collection('clients').add(Object.assign(d, { createdAt: now() })));
         fermer(); toast('Client enregistré');
+        if (S.route === 'comptoir' && S.cpt) setTimeout(() => { if (d.partenaire) S.cpt.typeCli = 'part'; S.cpt.lignes.forEach(l => { if (l.bon && !num(l.bon.pu)) { l.bon.pu = bonPrixDefaut(l.bon.type); bonCalc(l); } }); cptRendreTyp(); cptRendreClient(); cptRendreBon(); cptRendrePanier(); }, 400);
       };
       const del = $('#b-del-cli', el);
       if (del) del.onclick = async () => {
@@ -2442,7 +2449,7 @@ function familleDe(p) {
   if (/impression|imprim|photocopie|carte|bulletin|livre|brochure|grand format|banderole|affiche|flyer|kakemono|scolaire|memoire|carnet|calendrier|sticker|autocollant|bache|textile|t-shirt|objet/.test(t)) return 'A';
   return 'G';
 }
-const CPT_VIDE = () => ({ clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false, priorite: 'normale', validite: '', frais: '', fichiers: [], ouv: {} });
+const CPT_VIDE = () => ({ clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false, priorite: 'normale', validite: '', frais: '', fichiers: [], ouv: {}, typeCli: 'ord', bon: { cols: [] } });
 /* Brouillon enregistré automatiquement sur cet appareil (7 jours), pour ne jamais perdre une saisie */
 function brouillonCpt() {
   try { const b = JSON.parse(localStorage.getItem('dg-cpt-brouillon') || 'null'); if (!b || !b.k || (S.user && b.par && b.par !== S.user.uid) || Date.now() - num(b.at) > 7 * 864e5) return null; return (b.k.lignes || []).length || b.k.clientNom ? b : null; } catch (e) { return null; }
@@ -2457,7 +2464,7 @@ function cptInit() {
     if (b) { S.cpt = Object.assign(CPT_VIDE(), b.k, { serviceId: '', cfg: null }); if (!S.cptVise) S.cptVise = b.vise || ''; S.cptRepris = true; }
     else S.cpt = CPT_VIDE();
   }
-  const k = S.cpt; if (!k.fichiers) k.fichiers = []; if (!k.ouv) k.ouv = {}; if (k.fam && !FAMILLES_PRS.some(f => f[0] === k.fam)) k.fam = '';
+  const k = S.cpt; if (!k.fichiers) k.fichiers = []; if (!k.ouv) k.ouv = {}; if (!k.typeCli) k.typeCli = 'ord'; if (!k.bon || !Array.isArray(k.bon.cols)) k.bon = { cols: [] }; if (k.fam && !FAMILLES_PRS.some(f => f[0] === k.fam)) k.fam = '';
   return k;
 }
 /* Remise par prestation : le prix unitaire devient le prix net, pour que factures et reçus restent justes */
@@ -2471,10 +2478,11 @@ function cptRemise(l) {
 /* Reprendre une ancienne opération (ou dupliquer un devis) : client et prestations, au prix du jour */
 function cptDepuis(c) {
   const k = S.cpt = CPT_VIDE();
-  k.clientNom = c.clientNom || ''; k.clientTel = c.clientTel || ''; k.notes = c.notes || ''; k.priorite = c.priorite || 'normale';
+  k.clientNom = c.clientNom || ''; k.clientTel = c.clientTel || ''; k.notes = c.notes || ''; k.priorite = c.priorite || 'normale'; k.typeCli = c.partenaire ? 'part' : 'ord'; k.bon = { cols: (c.bonCols || []).slice() };
   k.lignes = (c.lignes || []).filter(l => !/^(Livraison · |Frais supplémentaires)/.test(l.designation || '')).map(l => {
     const p = l.produitId && S.data.produits.find(x => x.id === l.produitId);
     if (p && l.config && p.actif !== false) { const n = cptLigneDe(p, JSON.parse(JSON.stringify(l.config))); n.carac = l.carac || ''; if (!n.montant) { n.montant = montantLigne(l); n.pu = num(l.pu); n.prixManuel = true; } return n; }
+    if (l.bon) return bonCalc({ bon: JSON.parse(JSON.stringify(l.bon)) });
     return { designation: l.designation, qte: num(l.qte) || 1, pu: num(l.puBrut || l.pu), montant: Math.round((num(l.qte) || 1) * num(l.puBrut || l.pu)), prixManuel: true, famille: l.famille || familleDe(l), carac: l.carac || '' };
   });
   cptSauver();
@@ -2605,24 +2613,109 @@ PAGES.comptoir = function () {
   cptInit();
   const dv = S.cptVise === 'devis';
   return entete(dv ? 'Nouveau devis' : 'Comptoir · nouvelle commande', (dv ? 'Cochez les prestations, puis « Enregistrer le devis »' : 'Du client à la facture, plusieurs prestations dans un même dossier') + ' · brouillon enregistré automatiquement', (dv && peut('devis') ? btn('Tous les devis', 'aller', 'btn-clair', 'devis', ' data-r="devis"') : '') + btn('Tout effacer', 'cpt-vider', 'btn-clair', 'x')) +
-    '<div class="cpt-assist"><button data-act="cpt-photo">' + I('image') + '<span>Photographier</span></button><button data-act="cpt-joindre">' + I('facture') + '<span>Joindre un fichier</span></button><button data-act="cpt-reprendre">' + I('rapports') + '<span>Reprendre</span></button><button data-act="cpt-libre">' + I('plus') + '<span>Prestation libre</span></button><button data-act="cpt-dicter">' + I('micro') + '<span>Dicter</span></button></div>' +
-    '<div class="cpt"><div class="cpt-g">' +
-    '<section class="carte carte-pad"><h2><span class="pas">1</span>Client</h2><datalist id="dl-cpt-cli">' + S.data.clients.map(x => '<option value="' + esc(x.nom) + '">').join('') + '</datalist>' +
+    '<div class="cpt-assist"><button data-act="cpt-photo">' + I('image') + '<span>Photographier</span></button><button data-act="cpt-joindre">' + I('facture') + '<span>Joindre un fichier</span></button><button data-act="cpt-reprendre">' + I('rapports') + '<span>Reprendre</span></button><button data-act="cpt-libre">' + I('plus') + '<span>Ligne libre</span></button><button data-act="cpt-dicter">' + I('micro') + '<span>Dicter</span></button></div>' +
+    '<div class="cpt-haut">' +
+    '<section class="carte carte-pad"><h2><span class="pas">1</span>Client</h2><div class="cpt-typ" id="cpt-typ"></div><datalist id="dl-cpt-cli">' + S.data.clients.map(x => '<option value="' + esc(x.nom) + '">').join('') + '</datalist><datalist id="dl-cpt-part">' + S.data.clients.filter(x => x.partenaire).map(x => '<option value="' + esc(x.nom) + '">').join('') + '</datalist>' +
     '<div class="ligne-champs">' + champ('Nom du client', '<input id="cpt-nom" list="dl-cpt-cli" autocomplete="off" placeholder="Nom, école, entreprise…" value="' + esc(S.cpt.clientNom) + '">') +
     champ('Téléphone / WhatsApp', '<input id="cpt-tel" type="tel" inputmode="tel" placeholder="07 00 00 00 00" value="' + esc(S.cpt.clientTel) + '">') + '</div><div id="cpt-cli-info"></div></section>' +
-    '<section class="carte carte-pad"><h2><span class="pas">2</span>Prestations <span class="muet" style="font-weight:500;font-size:13px">· cochez-en plusieurs ; touchez un nom pour régler papier, couleur, finitions</span></h2><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="cpt-q" type="search" placeholder="Chercher une prestation…" value="' + esc(S.cpt.q) + '" aria-label="Chercher un service"></label><div id="cpt-fam" class="puces" style="margin-bottom:12px"></div><div id="cpt-services" class="svc-grille"></div></section>' +
+    '<section class="carte carte-pad" id="cpt-bon"></section>' +
+    '</div><div class="cpt"><div class="cpt-g">' +
+    '<section class="carte carte-pad"><h2><span class="pas">3</span>Prestations du catalogue <span class="muet" style="font-weight:500;font-size:13px">· cochez-en plusieurs ; touchez un nom pour régler papier, couleur, finitions</span></h2><label class="recherche" style="margin-bottom:10px">' + I('loupe') + '<input id="cpt-q" type="search" placeholder="Chercher une prestation…" value="' + esc(S.cpt.q) + '" aria-label="Chercher un service"></label><div id="cpt-fam" class="puces" style="margin-bottom:12px"></div><div id="cpt-services" class="svc-grille"></div></section>' +
     '<section class="carte carte-pad" id="cpt-config"></section></div>' +
     '<div class="cpt-d"><section class="carte carte-pad cpt-panier" id="cpt-panier"></section></div></div><div class="cpt-barre" id="cpt-barre"></div>';
 };
+/* ============ v64 : client ordinaire / partenaire et bon de commande (une ligne par document) ============ */
+const PART_MIN = () => num((S.params || {}).partMin) || 7.5, PART_MAX = () => num((S.params || {}).partMax) || 9.5;
+const BON_TYPES = [['nb', 'N&B'], ['coul', 'Couleur'], ['fin', 'Finition'], ['autre', 'Autre']];
+const bonImp = b => b.type === 'nb' || b.type === 'coul';
+const cptPart = () => S.cpt && S.cpt.typeCli === 'part';
+function accordDe(c) { const a = (c && c.accord) || {}; return { nb: num(a.nb), coul: num(a.coul), fin: num(a.fin), note: a.note || '' }; }
+function bonPrixDefaut(type) { if (!cptPart()) return ''; const a = accordDe(cptClient()); return type === 'nb' ? a.nb || '' : type === 'coul' ? a.coul || '' : type === 'fin' ? a.fin || '' : ''; }
+function bonCalc(l) {
+  const b = l.bon, imp = bonImp(b), pages = Math.max(0, num(b.pages)), ex = Math.max(0, num(b.ex)), pu = Math.max(0, num(b.pu));
+  l.qte = imp ? pages * ex : ex; l.pu = pu; l.montant = l.brut = Math.round(l.qte * pu); l.remiseL = 0; l.prixManuel = true;
+  l.unite = imp ? 'page' : 'unité'; l.famille = imp ? 'A' : b.type === 'fin' ? 'C' : 'G';
+  const ext = ((S.cpt && S.cpt.bon && S.cpt.bon.cols) || []).map(c => b.x && String(b.x[c] || '').trim() ? c + ' : ' + String(b.x[c]).trim() : '').filter(Boolean);
+  l.designation = (String(b.doc || '').trim() || 'Document') + (imp ? ' · ' + (b.type === 'coul' ? 'Couleur' : 'N&B') + (b.rv === 'oui' ? ' recto verso' : '') + ' · ' + fq(pages) + ' p. × ' + fq(ex) + ' ex.' : '') + (ext.length ? ' · ' + ext.join(' · ') : '');
+  l.carac = ''; return l;
+}
+function bonNouvelle(type) { type = type || 'nb'; return bonCalc({ bon: { doc: '', pages: '', ex: '', type, rv: 'non', pu: bonPrixDefaut(type), x: {} } }); }
+const bonHors = b => cptPart() && bonImp(b) && num(b.pu) > 0 && (num(b.pu) < PART_MIN() || num(b.pu) > PART_MAX());
+function bonResume() {
+  const B = S.cpt.lignes.filter(l => l.bon);
+  return { n: B.length, pages: B.filter(l => bonImp(l.bon)).reduce((s, l) => s + num(l.qte), 0), mt: B.reduce((s, l) => s + montantLigne(l), 0) };
+}
+function cptRendreTyp() {
+  const el = $('#cpt-typ'); if (!el) return;
+  const p = cptPart();
+  el.innerHTML = '<button type="button" class="ct' + (!p ? ' on' : '') + '" data-act="cpt-typ" data-k="ord"><b>Client ordinaire</b><small>prix du catalogue</small></button><button type="button" class="ct' + (p ? ' on' : '') + '" data-act="cpt-typ" data-k="part"><b>Partenaire</b><small>prix convenus avec lui</small></button>';
+  const n = $('#cpt-nom'); if (n) { n.setAttribute('list', p ? 'dl-cpt-part' : 'dl-cpt-cli'); n.placeholder = p ? 'Nom du partenaire (école, entreprise…)' : 'Nom, école, entreprise…'; }
+  const lb = n && n.closest('.champ') && n.closest('.champ').querySelector('label'); if (lb) lb.textContent = p ? 'Partenaire' : 'Nom du client';
+}
+function cptRendreBon() {
+  const el = $('#cpt-bon'); if (!el) return;
+  const k = S.cpt, cols = k.bon.cols || [], B = k.lignes.map((l, i) => [l, i]).filter(x => x[0].bon), R = bonResume(), p = cptPart();
+  const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
+  el.innerHTML = '<h2><span class="pas">2</span>Bon de commande <span class="muet" style="font-weight:500;font-size:13px">· une ligne par document, autant que nécessaire</span></h2>' +
+    '<div class="bon-w"><table class="bon"><thead><tr><th class="bn">N°</th><th>Document</th><th class="nm">Pages</th><th class="nm">Exemplaires</th><th>Type</th><th>Recto verso</th>' + cols.map((c, j) => '<th>' + esc(c) + ' <button type="button" class="bon-cx" data-act="cpt-bon-colx" data-k="' + j + '" aria-label="Retirer la colonne ' + esc(c) + '">' + I('x') + '</button></th>').join('') + '<th class="nm">' + 'Prix unitaire' + '</th><th class="nm">Montant</th><th></th></tr></thead><tbody>' +
+    B.map(([l, i], n) => { const b = l.bon, imp = bonImp(b);
+      return '<tr data-bi="' + i + '"><td class="bn" data-l="N°">' + (n + 1) + '</td>' +
+        '<td data-l="Document"><input dir="auto" data-bf="doc" value="' + esc(b.doc) + '" placeholder="Nom du document" maxlength="120"></td>' +
+        '<td class="nm" data-l="Pages"><input inputmode="numeric" data-bf="pages" value="' + esc(imp ? b.pages : '') + '"' + (imp ? '' : ' disabled placeholder="—"') + '></td>' +
+        '<td class="nm" data-l="Exemplaires"><input inputmode="numeric" data-bf="ex" value="' + esc(b.ex) + '"></td>' +
+        '<td data-l="Type"><select data-bf="type">' + BON_TYPES.map(t => opt(t[0], t[1], b.type)).join('') + '</select></td>' +
+        '<td data-l="Recto verso">' + (imp ? '<select data-bf="rv">' + opt('non', 'Non', b.rv) + opt('oui', 'Oui', b.rv) + '</select>' : '') + '</td>' +
+        cols.map(c => '<td data-l="' + esc(c) + '"><input dir="auto" data-bx="' + esc(c) + '" value="' + esc((b.x || {})[c] || '') + '"></td>').join('') +
+        '<td class="nm" data-l="' + (imp ? 'Prix / page' : 'Prix unitaire') + '"><input inputmode="decimal" class="bon-pu" data-bf="pu" value="' + esc(b.pu) + '" placeholder="' + (imp ? 'F/page' : 'F') + '"><small class="bon-h"' + (bonHors(b) ? '' : ' hidden') + '>hors repère ' + fq(PART_MIN()) + '–' + fq(PART_MAX()) + '</small></td>' +
+        '<td class="nm bon-mt" data-l="Montant"><b>' + fcfa(montantLigne(l)) + '</b></td>' +
+        '<td><button type="button" class="btn-icone" data-act="cpt-bon-del" data-i="' + i + '" aria-label="Retirer la ligne">' + I('x') + '</button></td></tr>'; }).join('') +
+    '</tbody></table></div>' +
+    (B.length ? '' : '<p class="muet" style="margin:6px 0 0">Aucune ligne. Touchez « Ajouter une ligne » pour chaque document du client' + (p ? ' : le prix convenu se remplit tout seul.' : '.') + '</p>') +
+    '<div class="bon-o">' + btn('Ajouter une ligne', 'cpt-bon-add', 'btn-orange btn-petit', 'plus') + btn('Ajouter une colonne', 'cpt-bon-col', 'btn-clair btn-petit', 'plus') + btn('Fiche du bon à imprimer', 'cpt-bon-fiche', 'btn-clair btn-petit', 'imprimer') + btn('Bon rempli : photo', 'cpt-bon-photo', 'btn-clair btn-petit', 'image') + '</div>' +
+    '<div class="bon-r" id="bon-r">' + bonResumeHtml(R) + '</div>' +
+    '<p class="muet bon-n">Montant = pages × exemplaires × prix par page (finition et autre : exemplaires × prix). Prix toujours libres' + (p ? ' ; repère partenaires ' + fq(PART_MIN()) + ' à ' + fq(PART_MAX()) + ' F la page, à titre indicatif.' : '.') + ' Les noms en arabe sont acceptés.</p>';
+  $$('tr[data-bi]', el).forEach(tr => {
+    const i = +tr.dataset.bi, l = k.lignes[i];
+    const maj = () => { bonCalc(l); $('.bon-mt b', tr).textContent = fcfa(montantLigne(l)); const h = $('.bon-h', tr); if (h) h.hidden = !bonHors(l.bon); $('#bon-r', el).innerHTML = bonResumeHtml(bonResume()); cptRendrePanier(); };
+    $$('input[data-bf]', tr).forEach(x => x.oninput = () => { l.bon[x.dataset.bf] = x.value; maj(); });
+    $$('input[data-bx]', tr).forEach(x => x.oninput = () => { (l.bon.x = l.bon.x || {})[x.dataset.bx] = x.value; maj(); });
+    $$('select[data-bf]', tr).forEach(x => x.onchange = () => { const f = x.dataset.bf, av = l.bon.type; l.bon[f] = x.value;
+      if (f === 'type') { const d0 = bonPrixDefaut(av), d1 = bonPrixDefaut(x.value); if (!num(l.bon.pu) || String(l.bon.pu) === String(d0)) l.bon.pu = d1; if (!bonImp(l.bon)) { l.bon.pages = ''; l.bon.rv = 'non'; } }
+      bonCalc(l); cptRendreBon(); cptRendrePanier(); });
+  });
+}
+const nfr = x => Number(x || 0).toLocaleString('fr-FR').replace(/\s/g, ' ');
+const bonResumeHtml = R => R.n ? '<span>' + R.n + ' ligne' + (R.n > 1 ? 's' : '') + '</span><span>' + nfr(R.pages) + ' pages imprimées</span><b>' + fcfa(R.mt) + '</b>' : '';
+function bonColonne() {
+  modal({ titre: 'Ajouter une colonne au bon', corps: '<form id="f-bc">' + champ('Nom de la colonne', input('nom', '', 'required maxlength="24" placeholder="Ex. : Format, Agrafage, Date voulue"')) + '<div class="puces">' + ['Format', 'Papier', 'Agrafage', 'Date voulue', 'Classe'].map(x => '<button type="button" class="puce" data-sug="' + x + '">' + x + '</button>').join('') + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-bc">' + I('plus') + 'Ajouter</button>',
+    ouvert: (el, fermer) => { const f = $('#f-bc', el); $$('[data-sug]', el).forEach(b => b.onclick = () => { $('[name=nom]', f).value = b.dataset.sug; });
+      $('#b-bc', el).onclick = () => { const n = v(f, 'nom'); if (!n) return toast('Donnez un nom à la colonne.', true); const C = S.cpt.bon.cols; if (C.some(c => norm(c) === norm(n))) return toast('Cette colonne existe déjà.', true); if (C.length >= 4) return toast('4 colonnes en plus au maximum.', true); C.push(n); fermer(); cptRendreBon(); cptSauver(); }; } });
+}
+function imprimerFicheBon() {
+  const e = ent(), k = S.cpt || {}, nom = String(k.clientNom || '').trim(), tel = String(k.clientTel || '').trim(), cols = ((k.bon || {}).cols || []);
+  const bi = (fr, ar) => '<span class="fb-fr">' + fr + '</span><span class="fb-ar" dir="rtl" lang="ar">' + ar + '</span>';
+  const lignes = Array.from({ length: 15 }, (_, i) => '<tr><td class="fb-n">' + (i + 1) + '</td><td></td><td></td><td></td><td class="fb-c">☐ ☐</td><td class="fb-c">☐</td><td></td>' + cols.map(() => '<td></td>').join('') + '<td></td></tr>').join('');
+  $('#print-root').innerHTML = '<div class="doc fb">' + enteteDoc() +
+    '<div class="fb-t"><h1>BON DE COMMANDE</h1><h1 class="fb-ar" dir="rtl" lang="ar">وصل الطلب</h1></div>' +
+    '<div class="fb-cl"><div>' + bi('Client', 'الزبون') + '<b>' + esc(nom) + '</b></div><div>' + bi('Téléphone', 'الهاتف') + '<b>' + esc(tel) + '</b></div><div>' + bi('Date', 'التاريخ') + '<b></b></div><div>' + bi('Livraison souhaitée', 'تاريخ التسليم المرغوب') + '<b></b></div></div>' +
+    '<table class="fb-tab"><thead><tr><th>' + bi('N°', 'رقم') + '</th><th>' + bi('Document', 'الوثيقة') + '</th><th>' + bi('Pages', 'الصفحات') + '</th><th>' + bi('Exemplaires', 'النسخ') + '</th><th>' + bi('N&amp;B · Couleur', 'أسود · ملون') + '</th><th>' + bi('Recto verso', 'الوجهين') + '</th><th>' + bi('Finition', 'التشطيب') + '</th>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '<th>' + bi('Observations', 'ملاحظات') + '</th></tr></thead><tbody>' + lignes + '</tbody></table>' +
+    '<div class="fb-p"><p>Cochez la case de gauche pour noir et blanc, celle de droite pour couleur. Rapportez ce bon ou envoyez-en la photo par WhatsApp' + (e.tel ? ' au ' + esc(e.tel) : '') + '.</p><p class="fb-ar" dir="rtl" lang="ar">ضع علامة في المربع الأيسر للأسود والأبيض، وفي المربع الأيمن للملون. أعد هذا الوصل إلينا أو أرسل صورته عبر واتساب.</p></div>' +
+    '<div class="doc-sign"><div>' + bi('Signature du client', 'توقيع الزبون') + '</div><div>' + bi('Reçu par', 'استلمه') + '</div></div></div>';
+  journaliser('commandes', 'Fiche du bon de commande imprimée' + (nom ? ' · ' + nom : ''));
+  setTimeout(() => window.print(), 400);
+}
+
 function cptClient() { return cliDe(S.cpt.clientNom); }
 function cptRendreClient() {
   const el = $('#cpt-cli-info'); if (!el) return;
   const c = cptClient();
   if (!S.cpt.clientNom) { el.innerHTML = '<p class="muet" style="margin:0">Tapez le nom : un client connu est reconnu, sinon il sera créé.</p>'; return; }
-  if (!c) { el.innerHTML = '<p style="margin:0">' + badge('Nouveau client', 'b-bleu') + ' <span class="muet">sera créé à l\'enregistrement</span></p>'; return; }
+  if (!c) { el.innerHTML = '<p style="margin:0">' + badge(cptPart() ? 'Nouveau partenaire' : 'Nouveau client', 'b-bleu') + ' <span class="muet">sera créé à l\'enregistrement' + (cptPart() ? ' ; son accord de prix se règle ensuite dans sa fiche' : '') + '</span></p>'; return; }
+  const A = accordDe(c), accHtml = cptPart() ? '<p class="cpt-acc">Accord : ' + (A.nb || A.coul || A.fin ? (A.nb ? '<span class="tg-p">' + fq(A.nb) + ' F la page N&amp;B</span>' : '') + (A.coul ? '<span class="tg-p">' + fq(A.coul) + ' F la page couleur</span>' : '') + (A.fin ? '<span class="tg-p">Finition ' + fq(A.fin) + ' F</span>' : '') : '<span class="muet">aucun prix enregistré</span>') + (A.note ? ' <span class="muet">· ' + esc(A.note) + '</span>' : '') + ' <button type="button" class="lien" data-act="cpt-accord">' + (c.partenaire ? 'Modifier l\'accord' : 'Enregistrer comme partenaire') + '</button></p>' : '';
   const s = statsClient(c.id);
   el.innerHTML = '<p style="margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">' + badge(TYPES_CLI[c.type] || 'Client', 'b-gris') + (num(c.remisePct) ? badge('Tarif conventionné −' + fq(c.remisePct) + ' %', 'b-bleu') : '') +
-    badge(s.nb + ' commande(s)', 'b-gris') + (s.reste ? badge('Doit ' + fcfa(s.reste), 'b-rouge') : '') + '</p>';
+    badge(s.nb + ' commande(s)', 'b-gris') + (s.reste ? badge('Doit ' + fcfa(s.reste), 'b-rouge') : '') + (c.partenaire ? badge('Partenaire', 'b-violet') : '') + '</p>' + accHtml;
 }
 function cptServices() {
   const q = norm(S.cpt.q), f = S.cpt.fam;
@@ -2687,11 +2780,11 @@ function cptRendrePanier() {
   const k = S.cpt, T = tarif(), TT = cptTotaux(), tot = TT.tot, RS = remisesSpe(), ZL = zonesLiv(), dv = S.cptVise === 'devis';
   const sec = (cle, titre, resume, corps, ouvert) => '<details class="cpt-sec" data-sec="' + cle + '"' + ((k.ouv[cle] != null ? k.ouv[cle] : ouvert) ? ' open' : '') + '><summary><b>' + titre + '</b><span>' + resume + '</span></summary><div class="cpt-sec-c">' + corps + '</div></details>';
   const nbRem = k.lignes.reduce((s, l) => s + num(l.remiseL), 0) + num(k.remise) + TT.remSpe;
-  el.innerHTML = '<h2><span class="pas">3</span>' + (dv ? 'Le devis' : 'La commande') + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + k.lignes.length + ' prestation(s)</span></h2>' +
-    (k.lignes.length ? '<div class="panier">' + k.lignes.map((l, i) => '<div class="pl pl2" data-l="' + i + '"><div class="pl-h"><div class="pl-t"><b>' + esc(l.designation) + '</b><div class="muet">' + esc(libFam(l.famille || familleDe(l))) + (l.sousPlancher ? ' · <span style="color:var(--rouge)">sous le plancher</span>' : '') + '</div></div>' +
+  el.innerHTML = '<h2><span class="pas">4</span>' + (dv ? 'Le devis' : 'La commande') + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + k.lignes.length + ' prestation(s)</span></h2>' +
+    (k.lignes.length ? '<div class="panier">' + (bonResume().n ? '<div class="pl pl-bon"><b>Bon de commande</b><span class="muet">' + bonResume().n + ' ligne(s) · ' + nfr(bonResume().pages) + ' pages</span><b>' + fcfa(bonResume().mt) + '</b></div>' : '') + k.lignes.map((l, i) => l.bon ? '' : '<div class="pl pl2" data-l="' + i + '"><div class="pl-h"><div class="pl-t"><b>' + esc(l.designation) + '</b><div class="muet">' + esc(libFam(l.famille || familleDe(l))) + (l.sousPlancher ? ' · <span style="color:var(--rouge)">sous le plancher</span>' : '') + '</div></div>' +
       '<div class="pl-m"><input aria-label="Montant de la ligne" inputmode="numeric" data-mt="' + i + '" value="' + Math.round(montantLigne(l)) + '"' + (estAdmin() || !l.produitId || l.prixManuel ? '' : ' readonly') + '><button class="btn-icone" data-act="cpt-suppr" data-i="' + i + '" aria-label="Retirer">' + I('x') + '</button></div></div>' +
       '<div class="pl-g"><label><small>Quantité' + (l.unite ? ' (' + esc(l.unite) + ')' : '') + '</small><input inputmode="decimal" data-q="' + i + '" value="' + esc(fq(l.qte)) + '"></label><label class="pl-c"><small>Caractéristiques</small><input data-c="' + i + '" value="' + esc(l.carac || '') + '" placeholder="Format, papier, couleurs…"></label><label><small>Remise (F)</small><input inputmode="numeric" data-r="' + i + '" value="' + (num(l.remiseL) ? num(l.remiseL) : '') + '" placeholder="0"></label></div></div>').join('') + '</div>'
-      : '<p class="muet">Aucune prestation. Cochez les services voulus (même de familles différentes) ou ajoutez une prestation libre.</p>') +
+      : '<p class="muet">Aucune prestation. Remplissez le bon de commande ou cochez les services du catalogue.</p>') +
     sec('rem', 'Remises et frais', nbRem || num(k.frais) ? (nbRem ? '−' + fcfa(nbRem) : '') + (num(k.frais) ? ' +' + fcfa(num(k.frais)) : '') : 'aucune',
       '<div class="ligne-champs">' + (RS.length ? champ('Remise spéciale (accordée par le DG)', '<select id="cpt-rspe"><option value="">Aucune</option>' + RS.map((r, i) => '<option value="' + i + '"' + (String(i) === String(k.remiseSpe) ? ' selected' : '') + '>' + esc(r.nom) + ' · −' + fq(r.pct) + ' %</option>').join('') + '</select>') : '') +
       champ('Remise globale (F)', '<input id="cpt-remise" inputmode="numeric" placeholder="0" value="' + esc(k.remise) + '">') + '</div>' + champ('Frais supplémentaires (F)', '<input id="cpt-frais" inputmode="numeric" placeholder="0" value="' + esc(k.frais) + '">') +
@@ -2737,9 +2830,9 @@ function cptBarre() {
 }
 POST.tableau = () => { majCloche(); lancerDiapo(); lancerMur(); setTimeout(alerteMessages, 400); if (acc().fil) setTimeout(marquerLus, 1500); };
 POST.comptoir = c => {
-  cptRendreClient(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
+  cptRendreTyp(); cptRendreClient(); cptRendreBon(); cptRendreServices(); cptRendreConfig(); cptRendrePanier();
   const nom = $('#cpt-nom', c), tel = $('#cpt-tel', c), q = $('#cpt-q', c);
-  nom.oninput = () => { S.cpt.clientNom = nom.value; const x = cliDe(nom.value); if (x && x.tel && !tel.value) { tel.value = x.tel; S.cpt.clientTel = x.tel; } cptRendreClient(); cptRecalculer(); cptMajPrix(); cptRendrePanier(); };
+  nom.oninput = () => { S.cpt.clientNom = nom.value; const x = cliDe(nom.value); if (x && x.tel && !tel.value) { tel.value = x.tel; S.cpt.clientTel = x.tel; } if (x && x.partenaire && S.cpt.typeCli !== 'part') { S.cpt.typeCli = 'part'; cptRendreTyp(); } if (x && x.partenaire) { S.cpt.lignes.forEach(l => { if (l.bon && !num(l.bon.pu)) { l.bon.pu = bonPrixDefaut(l.bon.type); bonCalc(l); } }); cptRendreBon(); } cptRendreClient(); cptRecalculer(); cptMajPrix(); cptRendrePanier(); };
   tel.oninput = () => { S.cpt.clientTel = tel.value; cptSauver(); };
   if (S.cptRepris) { S.cptRepris = false; toast('Brouillon repris : la saisie en cours a été conservée'); }
   q.oninput = () => { S.cpt.q = q.value; cptRendreServices(); };
@@ -2758,9 +2851,10 @@ async function cptEnregistrer(type) {
   if (!estAdmin() && remL + num(k.remise) > Math.round(brutL * 0.1)) return toast('Remise de plus de 10 % : elle doit être accordée par la direction.', true);
   const b = db.batch(), nom = k.clientNom.trim(), tel = k.clientTel.trim();
   let cli = cliDe(nom), clientId;
-  if (cli) { clientId = cli.id; if (tel && tel !== cli.tel) b.update(db.collection('clients').doc(clientId), { tel, whatsapp: tel }); }
-  else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, { nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }); }
-  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
+  const part = k.typeCli === 'part';
+  if (cli) { clientId = cli.id; const mj = {}; if (tel && tel !== cli.tel) Object.assign(mj, { tel, whatsapp: tel }); if (part && !cli.partenaire) mj.partenaire = true; if (Object.keys(mj).length) b.update(db.collection('clients').doc(clientId), mj); }
+  else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, Object.assign({ nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }, part ? { partenaire: true, accord: {} } : {})); }
+  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), bon: l.bon || null, remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
   const TT = cptTotaux();
   if (TT.z && (TT.liv > 0 || TT.offerte)) lignes.push({ designation: 'Livraison · ' + TT.z.nom + (TT.offerte ? ' (offerte)' : ''), qte: 1, pu: TT.liv, montant: TT.liv, produitId: '', config: null, cout: 0, conso: {}, technique: null });
   if (TT.frais) lignes.push({ designation: 'Frais supplémentaires', qte: 1, pu: TT.frais, montant: TT.frais, produitId: '', config: null, cout: 0, conso: {}, technique: null, famille: 'G' });
@@ -2770,7 +2864,7 @@ async function cptEnregistrer(type) {
   if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
   const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
   const valJ = devis ? (num(k.validite) || num(tarif().validiteDevis) || 15) : 0;
-  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, partenaire: part, bonCols: (k.bon.cols || []).slice(), lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
     validiteJours: valJ, dateValidite: devis ? isoJour(new Date(Date.now() + valJ * 864e5)) : '', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
     historique: [H(devis ? 'devis' : 'commandes', devis ? 'Devis créé' : 'Commande créée', { statut: devis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] })], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
   tracer(devis ? 'devis' : 'commandes', devis ? 'Création du devis' : 'Création de la commande', numero, [{ champ: 'Client', avant: '', apres: nom }, { champ: 'Montant', avant: '', apres: fcfa(total) }].concat(acompte ? [{ champ: 'Acompte', avant: '', apres: fcfa(acompte) + ' ' + k.mode }] : []));
@@ -2913,7 +3007,7 @@ function formLivraison(c) {
 async function emettreFacture(c) {
   if (c.factureId) return S.data.factures.find(f => f.id === c.factureId) || null;
   const numero = await prochainNumero('facture'), ref = db.collection('factures').doc();
-  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)) })),
+  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', partenaire: !!c.partenaire, lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)) })),
     remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, createdAt: now() };
   const b = db.batch(); b.set(ref, f); b.update(db.collection('commandes').doc(c.id), { factureId: ref.id, factureNumero: numero, updatedAt: now() });
   ecrire(b.commit(), 'Facture ' + numero + ' émise');
@@ -2922,7 +3016,7 @@ async function emettreFacture(c) {
 }
 function imprimerFacture(f) {
   const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
-  imprimer('facture', Object.assign({}, f, { createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero }));
+  imprimer('facture', Object.assign({}, f, { createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero, partenaire: f.partenaire != null ? f.partenaire : !!c.partenaire }));
 }
 function formAvoir(f) {
   const deja = S.data.factures.filter(x => x.type === 'avoir' && x.factureId === f.id).reduce((s, x) => s + num(x.montant), 0), max = Math.max(0, num(f.total) - deja);
@@ -6074,12 +6168,12 @@ function imprimer(type, c, p) {
   const ref = type === 'recu' ? 'Reçu n° R-' + String(p.id || '').slice(0, 6).toUpperCase() : 'N° ' + esc(c.numero);
   const date = type === 'recu' ? dhfmt(toDate(p.date)) : dfmt(toDate(c.createdAt) || new Date());
   let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + '</div>' +
-    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + '</div></div>';
+    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT' + (c.partenaire && type !== 'recu' ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (c.partenaire && type !== 'recu' ? '<div style="font-size:9pt;color:#5b3cc4;margin-top:3px">Tarif convenu</div>' : '') + '</div></div>';
   if (type === 'recu') {
     corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
       '<div class="doc-sign"><div>Encaissé par : ' + esc(p.par || '') + '</div><div>Signature et cachet</div></div>';
   } else {
-    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fcfa(l.pu) + '</td><td class="num">' + fcfa(l.montant != null ? l.montant : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
+    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + esc(l.designation) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(l.montant != null ? l.montant : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
       '<div class="tot"><div><span>Sous-total</span><span>' + fcfa((c.lignes || []).reduce((s, l) => s + (l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu)), 0)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
       (type === 'facture' && num(c.avoirs) ? '<div><span>Avoirs</span><span>−' + fcfa(c.avoirs) + '</span></div>' : '') +
       (type === 'facture' ? '<div><span>Déjà payé</span><span>' + fcfa(c.paye) + '</span></div><div><b>Reste à payer</b><b>' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' +
@@ -6405,7 +6499,15 @@ const ACT = {
   'devis-neuf': () => { S.cptVise = 'devis'; location.hash = '#/comptoir'; },
   'devis-onglet': d => { S.f.dvOng = d.k; page(); },
   'devis-brouillon': () => { const b = brouillonCpt(); if (b) S.cptVise = b.vise || 'devis'; location.hash = '#/comptoir'; },
-  'cpt-libre': () => cptLigneLibre(),
+  'cpt-libre': () => { const nl = bonNouvelle('autre'); nl.bon.ex = 1; cptInit().lignes.push(bonCalc(nl)); cptRendreBon(); cptRendrePanier(); const r = $$('#cpt-bon tr[data-bi]').pop(); if (r) { r.scrollIntoView({ block: 'center' }); const x = $('input[data-bf=doc]', r); if (x) x.focus(); } },
+  'cpt-typ': d => { const k = cptInit(); if (k.typeCli === d.k) return; k.typeCli = d.k; k.lignes.forEach(l => { if (l.bon && !num(l.bon.pu)) { l.bon.pu = bonPrixDefaut(l.bon.type); bonCalc(l); } }); cptRendreTyp(); cptRendreClient(); cptRendreBon(); cptRendrePanier(); },
+  'cpt-bon-add': () => { const k = cptInit(), B = k.lignes.filter(l => l.bon), der = B[B.length - 1]; k.lignes.push(bonNouvelle(der ? der.bon.type : 'nb')); cptRendreBon(); cptRendrePanier(); const r = $$('#cpt-bon tr[data-bi]').pop(); if (r) { const x = $('input[data-bf=doc]', r); if (x) x.focus(); } },
+  'cpt-bon-del': d => { cptInit().lignes.splice(+d.i, 1); cptRendreBon(); cptRendrePanier(); },
+  'cpt-bon-col': () => bonColonne(),
+  'cpt-bon-colx': d => { const k = cptInit(), c = k.bon.cols[+d.k]; k.bon.cols.splice(+d.k, 1); k.lignes.forEach(l => { if (l.bon && l.bon.x) { delete l.bon.x[c]; bonCalc(l); } }); cptRendreBon(); cptRendrePanier(); },
+  'cpt-bon-fiche': () => imprimerFicheBon(),
+  'cpt-bon-photo': () => cptJoindre(true),
+  'cpt-accord': () => { const c = cptClient(); if (c) formClient(c); },
   'cpt-devis': () => cptEnregistrer('devis'),
   'cpt-commande': () => cptEnregistrer('commande'),
   'calc-q': d => { S.f.calcQ = +d.k; page(); },

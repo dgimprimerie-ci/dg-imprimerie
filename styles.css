@@ -16,7 +16,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font-family:Archivo,system-ui,sans-serif;background:var(--fond);color:var(--texte);font-size:15px;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{font-family:Archivo,"Naskh DG",system-ui,sans-serif;background:var(--fond);color:var(--texte);font-size:15px;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--orange-texte)}
 h1,h2,h3{margin:0;line-height:1.2}
@@ -2251,3 +2251,56 @@ html[dir=rtl] #rap-zone{right:auto;left:16px}
 .mq-band>svg{width:20px;height:20px;flex:0 0 auto;color:#F5A623}.mq-band span{flex:1}.mq-band small{color:#ccc}
 .mq-band .btn{flex:0 0 auto}
 [data-aff=nuit] .mq-b{background:#2a2418}
+/* v64 : client ordinaire / partenaire, bon de commande, fiche du bon */
+.cpt-typ{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.ct{display:flex;flex-direction:column;align-items:center;gap:2px;border:2px solid var(--bord);background:var(--carte);border-radius:12px;padding:10px 8px;font:inherit;color:inherit;cursor:pointer}
+.ct b{font-size:15px}.ct small{color:var(--muet);font-size:12px}
+.ct.on{border-color:#F5A623;background:#fff7e6}[data-aff=nuit] .ct.on{background:#2a2418}
+.cpt-acc{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.tg-p{background:#efe9ff;color:#5b3cc4;border-radius:99px;padding:3px 9px;font-weight:700;font-size:12px}
+.lien{background:none;border:0;padding:0;font:inherit;font-size:13px;font-weight:700;color:#c47f00;text-decoration:underline;cursor:pointer}
+.bon-w{overflow-x:auto;margin:0 -4px}
+table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+.bon th{background:#111;color:#fff;text-align:left;padding:8px 6px;font-size:12px;font-weight:700;white-space:nowrap}
+.bon th.nm,.bon td.nm{text-align:right}.bon .bn{width:28px;color:var(--muet);font-weight:700}
+.bon td{padding:5px 4px;border-bottom:1px solid var(--bord);vertical-align:middle}
+.bon input,.bon select{width:100%;box-sizing:border-box;font:inherit;font-size:13px;border:1.5px solid var(--bord);border-radius:8px;padding:6px 7px;background:var(--carte);color:inherit;min-width:0;unicode-bidi:plaintext}
+.bon td.nm input{text-align:right;max-width:96px}
+.bon input.bon-pu{background:#fff7e6;border-color:#F5A623}[data-aff=nuit] .bon input.bon-pu{background:#2a2418}
+.bon input:disabled{opacity:.5}
+.bon-h{display:block;font-size:11px;color:#8a7a5a;white-space:nowrap}
+.bon-mt b{white-space:nowrap}
+.bon-cx{background:none;border:0;color:#bbb;cursor:pointer;padding:0 0 0 4px;vertical-align:middle}.bon-cx svg{width:12px;height:12px}
+.bon-o{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bon-r{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:flex-end;align-items:baseline;margin-top:10px;font-size:13px;color:var(--muet)}.bon-r:empty{display:none}.bon-r b{font-size:17px;color:var(--texte)}
+.bon-n{font-size:12px;margin:8px 0 0}
+.pl-bon{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;align-items:baseline;background:#fff7e6;border:1.5px solid #F5A623}[data-aff=nuit] .pl-bon{background:#2a2418}
+.cli-part{border:1.5px dashed #F5A623;border-radius:12px;padding:10px 12px;margin-top:6px}
+.doc td,.doc b{unicode-bidi:plaintext}
+@media (max-width:700px){
+  .bon-w{margin:0;overflow:visible}table.bon{min-width:0}.bon thead{display:none}
+  .bon tr{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:10px;border:1.5px solid var(--bord);border-radius:12px;margin-bottom:10px;position:relative}
+  .bon td{display:flex;flex-direction:column;gap:2px;border:0;padding:0;grid-column:span 2;text-align:left!important}
+  .bon td::before{content:attr(data-l);font-size:11px;font-weight:700;color:var(--muet)}
+  .bon td.bn{position:absolute;top:8px;right:44px;grid-column:auto}.bon td.bn::before{content:none}
+  .bon td[data-l=Document]{grid-column:1/-1;padding-right:70px}
+  .bon td:last-child{position:absolute;top:6px;right:6px}.bon td:last-child::before{content:none}
+  .bon td.nm input{max-width:none;text-align:left}
+  .bon td.bon-mt{justify-content:flex-end}
+}
+/* fiche du bon à imprimer (bilingue) */
+.fb-fr{display:block}.fb-ar{display:block;font-family:"Naskh DG",serif;font-weight:600;direction:rtl}
+.fb-t{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 10px}.fb-t h1{font-size:20pt;margin:0}.fb-t h1.fb-ar{font-size:20pt}
+.fb-cl{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-bottom:10px}
+.fb-cl>div{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:8px;font-size:10pt}
+.fb-cl>div .fb-ar{order:3;font-size:10pt}.fb-cl>div b{border-bottom:1px dotted #666;min-height:16px}
+.fb-tab th{font-size:8.5pt;padding:4px 5px;vertical-align:bottom;line-height:1.25}.fb-tab th .fb-ar{font-size:9pt;font-weight:600;color:#ddd}
+.fb-tab td{height:24px;border:1px solid #aaa;padding:2px 4px}.fb-tab .fb-n{width:22px;text-align:center;color:#777}.fb-tab .fb-c{text-align:center;font-size:12pt;white-space:nowrap}
+.fb-p{margin-top:8px;font-size:9.5pt;display:flex;justify-content:space-between;gap:16px}.fb-p p{margin:0;flex:1}.fb-p .fb-ar{text-align:right}
+.fb .doc-sign .fb-ar{font-size:10pt}
+.bon-h[hidden]{display:none}
+.cpt-haut{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.cpt-haut #cpt-bon{min-width:0}
+@media (min-width:701px){.cpt-haut>section:first-child .ligne-champs{max-width:900px}.cpt-haut .cpt-typ{max-width:900px}}
+.bon th:nth-child(2),.bon td:nth-child(2){min-width:200px}
+.bon select[data-bf=type]{min-width:108px}.bon select[data-bf=rv]{min-width:72px}.bon td.nm input{max-width:84px}@media (max-width:700px){.bon select[data-bf=type],.bon select[data-bf=rv]{min-width:0}}
