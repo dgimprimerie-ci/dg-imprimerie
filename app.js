@@ -1447,11 +1447,11 @@ function detailClient(id) {
       '<h3 style="font-size:15px;margin:0 0 8px">Historique</h3>' + (cs.length ? '<div class="tableau-wrap" style="border:1px solid var(--bord);border-radius:12px"><table class="tab"><tbody>' + cs.map(x => '<tr class="clic" data-cmd="' + x.id + '"><td><b>' + esc(x.numero) + '</b><div class="muet">' + dcourt(toDate(x.createdAt)) + ' · ' + esc(resumeLignes(x)) + '</div></td><td>' + badge(x.type === 'devis' ? 'Devis' : x.statut, x.type === 'devis' ? 'b-violet' : null) + '</td>' + (argent ? '<td class="num fort">' + fcfa(x.total) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucune commande pour ce client.</p>'),
     pied: (c.tel ? '<a class="btn btn-clair btn-petit" href="tel:' + esc(c.tel.replace(/\s/g, '')) + '">' + I('tel') + 'Appeler</a><a class="btn btn-vert btn-petit" target="_blank" rel="noopener" href="https://wa.me/' + telWa(c.tel) + '">' + I('message') + 'WhatsApp</a>' : '') +
       (c.type === 'etablissement' && peut('etablissements') ? '<button class="btn btn-clair btn-petit" data-a="ecole">' + I('ecole') + 'Fiche école</button>' : '') +
-      (!estTerrain() ? '<button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button><button class="btn btn-orange btn-petit" data-a="cmd">' + I('plus') + 'Nouvelle commande</button>' : ''),
+      (!estTerrain() ? '<button class="btn btn-clair btn-petit" data-a="releve">' + I('rapports') + 'Relevé du mois</button><button class="btn btn-clair btn-petit" data-a="mod">' + I('modifier') + 'Modifier</button><button class="btn btn-orange btn-petit" data-a="cmd">' + I('plus') + 'Nouvelle commande</button>' : ''),
     ouvert: (el, fermer) => el.addEventListener('click', e => {
       const r = e.target.closest('[data-cmd]'); if (r) { fermer(); detailCommande(r.dataset.cmd); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
-      fermer(); if (a.dataset.a === 'ecole') ficheEcole(c.id); else if (a.dataset.a === 'mod') formClient(c); else if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = c.nom; S.cpt.clientTel = c.tel || ''; location.hash = '#/comptoir'; } else formCommande(null, 'commande', c);
+      fermer(); if (a.dataset.a === 'ecole') ficheEcole(c.id); else if (a.dataset.a === 'releve') releveClient(c); else if (a.dataset.a === 'mod') formClient(c); else if (peut('comptoir')) { S.cpt = null; cptInit(); S.cpt.clientNom = c.nom; S.cpt.clientTel = c.tel || ''; location.hash = '#/comptoir'; } else formCommande(null, 'commande', c);
     })
   });
 }
@@ -1676,11 +1676,11 @@ function webCarte(x) {
   return '<article class="webc' + (x.statut === 'nouvelle' ? ' neuf' : '') + '"><div class="webc-h"><b class="no-tr">' + esc(webRef(x)) + '</b>' + badge(st[0], st[1]) + '<span>' + esc(dhfmt(toDate(x.cree))) + '</span></div>' +
     '<h3>' + esc(x.produit || '—') + ' <small>× ' + q.toLocaleString('fr-FR') + '</small></h3>' +
     '<p class="webc-c">' + esc(x.nom || '—') + ' · <a href="tel:' + esc(t.replace(/[^\d+]/g, '')) + '">' + esc(t) + '</a></p>' +
-    (x.details ? '<p>' + esc(x.details) + '</p>' : '') +
+    (bonWebLignes(x) ? bonWebHtml(x) : x.details ? '<p>' + esc(x.details) + '</p>' : '') +
     '<p class="webc-m">' + esc(x.mode || 'Retrait sur place') + (x.lieu ? ' · ' + esc(x.lieu) : '') + (x.date ? ' · pour le ' + esc(String(x.date).split('-').reverse().join('/')) : '') + (est ? ' · estimation vue par le client : ' + fcfa(est) : '') + '</p>' +
     (x.fichier ? '<p class="webc-f">' + I('image') + 'Le client envoie son fichier ou ses photos par WhatsApp.</p>' : '') +
     (x.traitePar ? '<p class="webc-m">Suivi par ' + esc(x.traitePar) + '</p>' : '') +
-    '<div class="webc-b">' + (peut('commandes') || peut('comptoir') ? '<button class="btn btn-orange btn-petit" data-act="web-commande" data-id="' + esc(x.id) + '">' + I('plus') + 'Créer la commande</button>' : '') +
+    '<div class="webc-b">' + (bonWebLignes(x) && peut('comptoir') ? '<button class="btn btn-orange btn-petit" data-act="web-bon" data-id="' + esc(x.id) + '">' + I('plus') + 'Ouvrir au comptoir</button>' : peut('commandes') || peut('comptoir') ? '<button class="btn btn-orange btn-petit" data-act="web-commande" data-id="' + esc(x.id) + '">' + I('plus') + 'Créer la commande</button>' : '') +
     (w ? '<a class="btn btn-clair btn-petit" target="_blank" rel="noopener" href="' + esc(w + '?text=' + encodeURIComponent(msg)) + '">' + I('message') + 'WhatsApp</a>' : '') +
     (x.statut !== 'traitee' ? '<button class="btn btn-clair btn-petit" data-act="web-traitee" data-id="' + esc(x.id) + '">' + I('ok') + 'Traitée</button>' : '') +
     (estAdmin() ? '<button class="btn btn-clair btn-petit" data-act="web-suppr" data-id="' + esc(x.id) + '">' + I('supprimer') + 'Supprimer</button>' : '') + '</div></article>';
@@ -2771,6 +2771,108 @@ async function grilleEnregistrer() {
   page();
 }
 
+/* ============ v66 : lien client (bon rempli en ligne), tableur Excel, relevé mensuel des partenaires ============ */
+/* Le bon rempli en ligne arrive dans « Commandes en ligne » : details = "BON1" puis une ligne par document « nom|pages|ex|type|rv », remarque en « #… » */
+const BON_WEB_TYPES = ['nb', 'coul', 'broche', 'spirale', 'thermique', 'dosdur', 'livret', 'agrafe'];
+function bonWebLignes(x) {
+  const t = String((x && x.details) || ''); if (!/^BON1\n/.test(t)) return null;
+  const L = [], rem = [];
+  t.split('\n').slice(1).forEach(r => { if (r[0] === '#') { rem.push(r.slice(1)); return; } const p = r.split('|'); if (!p[0] && !p[2]) return; L.push({ doc: String(p[0] || '').slice(0, 120), pages: Math.max(0, Math.round(num(p[1]))), ex: Math.max(1, Math.round(num(p[2]) || 1)), type: BON_WEB_TYPES.indexOf(p[3]) >= 0 ? p[3] : 'nb', rv: p[4] === '1' ? 'oui' : 'non' }); });
+  return { lignes: L, rem: rem.join(' ') };
+}
+const LIB_TYPE_BON = t => (BON_TYPES.find(x => x[0] === t) || [t, t])[1];
+function bonWebHtml(x) {
+  const B = bonWebLignes(x); if (!B) return '';
+  return '<div class="webc-bon"><table><thead><tr><th>Document</th><th>Pages</th><th>Ex.</th><th>Type</th></tr></thead><tbody>' + B.lignes.map(l => '<tr><td dir="auto">' + esc(l.doc) + '</td><td>' + (l.pages || '—') + '</td><td>' + l.ex + '</td><td>' + esc(LIB_TYPE_BON(l.type)) + (l.rv === 'oui' ? ' · R/V' : '') + '</td></tr>').join('') + '</tbody></table>' + (B.rem ? '<p>' + esc(B.rem) + '</p>' : '') + '</div>';
+}
+/* Ouvre le comptoir avec les lignes du bon : les prix viennent de la grille ou de l'accord du partenaire */
+function bonWebVersComptoir(x) {
+  const B = bonWebLignes(x); if (!B) return;
+  const tel = String(x.tel || '').replace(/\D/g, '').slice(-8), cli = (tel.length === 8 ? S.data.clients.find(c => String(c.tel || '').replace(/\D/g, '').slice(-8) === tel) : null) || cliDe(x.nom);
+  S.cpt = CPT_VIDE(); const k = S.cpt;
+  k.clientNom = cli ? cli.nom : String(x.nom || ''); k.clientTel = String(x.tel || '') || (cli && cli.tel) || ''; k.typeCli = cli && cli.partenaire ? 'part' : 'ord';
+  k.dateLivraison = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? x.date : '';
+  k.notes = ['Bon rempli en ligne ' + webRef(x), B.rem, x.fichier ? 'Fichiers envoyés par WhatsApp' : ''].filter(Boolean).join(' · ');
+  k.lignes = B.lignes.map(l => { const n = bonNouvelle(l.type); Object.assign(n.bon, { doc: l.doc, pages: l.pages ? String(l.pages) : '', ex: String(l.ex), rv: l.rv }); if (estFab(n.bon)) { delete n.bon.fab; fabNouvelle(n.bon); } return bonCalc(n); });
+  if (x.statut === 'nouvelle') ecrire(db.collection('commandesWeb').doc(x.id).update({ statut: 'encours', traitePar: S.profil.nom, traiteLe: new Date().toISOString() }));
+  fermerTout(); S.cptVise = ''; cptSauver(); location.hash = '#/comptoir';
+  setTimeout(() => toast(B.lignes.length + ' ligne(s) reprises du bon en ligne : vérifiez les prix puis validez'), 300);
+}
+const lienBonClient = nom => vitUrl() + '#bon' + (nom ? '?n=' + encodeURIComponent(String(nom).slice(0, 60)) : '');
+function bonLienModal() {
+  const k = cptInit(), nom = String(k.clientNom || '').trim(), tel = String(k.clientTel || '').trim(), u = lienBonClient(nom);
+  const txt = 'Bonjour' + (nom ? ' ' + nom : '') + ', voici le bon de commande de ' + (ent().nom || 'DG Imprimerie') + ' : remplissez une ligne par document (pages, exemplaires, type), puis touchez « Envoyer ». Vous pouvez joindre vos fichiers par WhatsApp. ' + u;
+  modal({ titre: 'Lien du bon de commande à envoyer au client', corps: '<p class="muet" style="margin-top:0">Le client remplit lui-même son bon sur son téléphone, sans compte et sans voir aucun prix. Sa commande arrive aussitôt dans « Commandes en ligne » : vous l\'ouvrez au comptoir en un toucher.</p>' +
+      '<div class="bl-l"><input readonly value="' + esc(u) + '" id="bl-u"><button class="btn btn-clair btn-petit" id="bl-c">' + I('copier') + 'Copier</button></div><div class="bl-q"><canvas id="bl-qr" width="220" height="220"></canvas><span class="muet">Le client peut aussi scanner ce code.</span></div>',
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button>' + (lienWa(tel) ? '<a class="btn btn-vert" target="_blank" rel="noopener" href="' + esc(lienWa(tel) + '?text=' + encodeURIComponent(txt)) + '">' + I('message') + 'Envoyer par WhatsApp</a>' : '<a class="btn btn-vert" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">' + I('message') + 'Partager sur WhatsApp</a>'),
+    ouvert: el => { chargerScript('qrcode.js', 'qrcode').then(() => dessinerQR($('#bl-qr', el), u)).catch(() => {}); $('#bl-c', el).onclick = () => { const i = $('#bl-u', el); i.select(); try { navigator.clipboard.writeText(u).then(() => toast('Lien copié')); } catch (e) { document.execCommand('copy'); toast('Lien copié'); } }; } });
+  journaliser('commandes', 'Lien du bon de commande préparé' + (nom ? ' · ' + nom : ''));
+}
+/* ---------- Tableur Excel : modèle à remettre au client, puis import dans le bon ---------- */
+const XL_ENTETES = ['Document', 'Pages', 'Exemplaires', 'Type', 'Recto verso', 'Remarques'];
+async function bonModeleExcel() {
+  try { await chargerScript('xlsx.js', 'XLSX'); } catch (e) { return toast('Tableur indisponible (connexion ?)', true); }
+  const k = cptInit(), nom = String(k.clientNom || '').trim();
+  const lignes = [['BON DE COMMANDE · ' + (ent().nom || 'DG Imprimerie')], ['Client : ' + (nom || '……………………'), '', 'Téléphone : ' + (k.clientTel || '…………')], ['Une ligne par document. Type : N&B, Couleur, Brochure, Spirale, Thermique, Dos dur, Livret, Agrafé. Recto verso : Oui ou Non.'], [], XL_ENTETES]
+    .concat(Array.from({ length: 30 }, () => ['', '', '', '', '', '']));
+  const ws = XLSX.utils.aoa_to_sheet(lignes); ws['!cols'] = [{ wch: 38 }, { wch: 8 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 30 }]; ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }, { s: { r: 2, c: 0 }, e: { r: 2, c: 5 } }];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Bon de commande');
+  XLSX.writeFile(wb, 'Bon de commande DG Imprimerie' + (nom ? ' - ' + nom.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 40) : '') + '.xlsx');
+  journaliser('commandes', 'Modèle de tableur du bon téléchargé' + (nom ? ' · ' + nom : ''));
+}
+function typeDepuisTexte(t) {
+  t = norm(t);
+  return /broch|coll|dos carr/.test(t) ? 'broche' : /spir/.test(t) ? 'spirale' : /therm/.test(t) ? 'thermique' : /dur|cartonn/.test(t) ? 'dosdur' : /livret|cheval/.test(t) ? 'livret' : /agraf/.test(t) ? 'agrafe' : /coul|color/.test(t) ? 'coul' : 'nb';
+}
+function bonImporterExcel() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    if (f.size > 3e6) return toast('Fichier trop lourd (3 Mo au plus).', true);
+    try {
+      await chargerScript('xlsx.js', 'XLSX');
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]], rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: false });
+      let h = rows.findIndex(r => r.some(c => norm(c) === 'document'));
+      const idx = n => h >= 0 ? rows[h].findIndex(c => norm(c).indexOf(n) === 0) : -1;
+      const iD = h >= 0 ? idx('document') : 0, iP = h >= 0 ? idx('page') : 1, iE = h >= 0 ? idx('exemplaire') : 2, iT = h >= 0 ? idx('type') : 3, iR = h >= 0 ? idx('recto') : 4;
+      const k = cptInit(); let n = 0;
+      rows.slice(h + 1).forEach(r => {
+        const doc = String(r[iD] == null ? '' : r[iD]).trim(), ex = Math.round(num(String(r[iE]).replace(',', '.'))); if (!doc || !(ex > 0) || n >= 80) return;
+        const l = bonNouvelle(iT >= 0 ? typeDepuisTexte(r[iT]) : 'nb');
+        Object.assign(l.bon, { doc: doc.slice(0, 120), pages: iP >= 0 && num(r[iP]) > 0 ? String(Math.round(num(r[iP]))) : '', ex: String(ex), rv: iR >= 0 && /^o|^y|^1|oui/i.test(String(r[iR]).trim()) ? 'oui' : 'non' });
+        if (estFab(l.bon)) { delete l.bon.fab; fabNouvelle(l.bon); }
+        k.lignes.push(bonCalc(l)); n++;
+      });
+      if (!n) return toast('Aucune ligne lue : vérifiez les colonnes Document et Exemplaires.', true);
+      cptRendreBon(); cptRendrePanier(); toast(n + ' ligne(s) importée(s) du tableur : vérifiez les prix');
+      journaliser('commandes', 'Bon importé depuis un tableur (' + n + ' lignes)' + (k.clientNom ? ' · ' + k.clientNom : ''));
+    } catch (e) { toast('Lecture impossible : ' + (e.message || e), true); }
+  };
+  inp.click();
+}
+/* ---------- Relevé mensuel d'un client ou partenaire ---------- */
+function releveClient(c) {
+  const m0 = new Date().toISOString().slice(0, 7);
+  modal({ titre: 'Relevé du mois · ' + c.nom, corps: '<form id="f-rel">' + champ('Mois', '<input type="month" name="mois" value="' + m0 + '" max="' + m0 + '">') + '<p class="muet">Toutes les commandes du mois, avec ce qui est payé et ce qui reste. À imprimer ou à envoyer en PDF.</p></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-rel">' + I('imprimer') + 'Imprimer le relevé</button>',
+    ouvert: (el, fermer) => { $('#b-rel', el).onclick = () => { const m = v($('#f-rel', el), 'mois'); if (!/^\d{4}-\d{2}$/.test(m)) return toast('Choisissez un mois.', true); fermer(); imprimerReleve(c, m); }; } });
+}
+function imprimerReleve(c, mois) {
+  const [a, mm] = mois.split('-').map(Number), deb = new Date(a, mm - 1, 1), fin = new Date(a, mm, 1);
+  const L = S.data.commandes.filter(x => x.type === 'commande' && x.statut !== 'annulée' && (x.clientId === c.id || norm(x.clientNom) === norm(c.nom)) && (toDate(x.createdAt) || new Date(0)) >= deb && (toDate(x.createdAt) || new Date(0)) < fin)
+    .sort((p, q) => (toDate(p.createdAt) || 0) - (toDate(q.createdAt) || 0));
+  const tot = L.reduce((s, x) => s + num(x.total), 0), paye = L.reduce((s, x) => s + num(x.paye), 0), lib = deb.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() +
+    '<div class="doc-titre"><div><h1>RELEVÉ DE COMPTE</h1><div>Mois de ' + esc(lib) + '</div><div>Édité le ' + dfmt(new Date()) + '</div></div><div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT' + (c.partenaire ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.nom) + '</b>' + (c.tel ? '<br>' + esc(c.tel) : '') + '</div></div>' +
+    (L.length ? '<table><thead><tr><th>Date</th><th>N°</th><th>Documents</th><th class="num">Montant</th><th class="num">Payé</th><th class="num">Reste</th></tr></thead><tbody>' +
+      L.map(x => '<tr><td>' + dfmt(toDate(x.createdAt)) + '</td><td>' + esc(x.numero) + (x.factureNumero ? '<br><small>' + esc(x.factureNumero) + '</small>' : '') + '</td><td dir="auto">' + esc((x.lignes || []).map(l => l.designation).slice(0, 6).join(' ; ') + ((x.lignes || []).length > 6 ? ' …' : '')) + '</td><td class="num">' + fcfa(x.total) + '</td><td class="num">' + fcfa(x.paye) + '</td><td class="num">' + fcfa(reste(x)) + '</td></tr>').join('') +
+      '</tbody></table><div class="tot"><div><span>Total du mois (' + L.length + ' commande' + (L.length > 1 ? 's' : '') + ')</span><span>' + fcfa(tot) + '</span></div><div><span>Déjà payé</span><span>' + fcfa(paye) + '</span></div><div class="grand"><b>Reste à payer</b><b>' + fcfa(Math.max(0, tot - paye)) + '</b></div></div>'
+      : '<p style="margin:24px 0">Aucune commande ce mois-ci.</p>') +
+    '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(ent().nom || 'DG Imprimerie') + '</div></div></div>';
+  journaliser('commandes', 'Relevé de ' + lib + ' imprimé · ' + c.nom);
+  setTimeout(() => window.print(), 400);
+}
+
 /* ============ v64 : client ordinaire / partenaire et bon de commande (une ligne par document) ============ */
 const PART_MIN = () => num((S.params || {}).partMin) || 7.5, PART_MAX = () => num((S.params || {}).partMax) || 9.5;
 const BON_TYPES = [['nb', 'Impression N&B'], ['coul', 'Impression couleur']].concat(FAB_TYPES.map(t => [t[0], t[1]])).concat([['fin', 'Finition seule'], ['autre', 'Autre']]);
@@ -2820,7 +2922,7 @@ function cptRendreBon() {
         '<td><button type="button" class="btn-icone" data-act="cpt-bon-del" data-i="' + i + '" aria-label="Retirer la ligne">' + I('x') + '</button></td></tr>' + (fb && !b.ferme ? fabHtml(l, i) : ''); }).join('') +
     '</tbody></table></div>' +
     (B.length ? '' : '<p class="muet" style="margin:6px 0 0">Aucune ligne. Touchez « Ajouter une ligne » pour chaque document du client' + (p ? ' : le prix convenu se remplit tout seul.' : '.') + '</p>') +
-    '<div class="bon-o">' + btn('Ajouter une ligne', 'cpt-bon-add', 'btn-orange btn-petit', 'plus') + btn('Ajouter une colonne', 'cpt-bon-col', 'btn-clair btn-petit', 'plus') + btn('Fiche du bon à imprimer', 'cpt-bon-fiche', 'btn-clair btn-petit', 'imprimer') + btn('Bon rempli : photo', 'cpt-bon-photo', 'btn-clair btn-petit', 'image') + '</div>' +
+    '<div class="bon-o">' + btn('Ajouter une ligne', 'cpt-bon-add', 'btn-orange btn-petit', 'plus') + btn('Ajouter une colonne', 'cpt-bon-col', 'btn-clair btn-petit', 'plus') + btn('Lien au client', 'cpt-bon-lien', 'btn-clair btn-petit', 'message') + btn('Fiche du bon à imprimer', 'cpt-bon-fiche', 'btn-clair btn-petit', 'imprimer') + btn('Bon rempli : photo', 'cpt-bon-photo', 'btn-clair btn-petit', 'image') + btn('Modèle Excel', 'cpt-bon-xl', 'btn-clair btn-petit', 'telecharger') + btn('Importer un tableur', 'cpt-bon-imp', 'btn-clair btn-petit', 'facture') + '</div>' +
     '<div class="bon-r" id="bon-r">' + bonResumeHtml(R) + '</div>' +
     (estPDG() ? '<p class="bon-n"><button type="button" class="lien" data-act="aller" data-r="grille">Grille des prix (PDG)</button></p>' : '') +
     '<p class="muet bon-n">Montant = pages × exemplaires × prix par page (finition et autre : exemplaires × prix ; brochure, reliure, livret : fiche de fabrication). Prix toujours libres' + (p ? ' ; repère partenaires ' + fq(PART_MIN()) + ' à ' + fq(PART_MAX()) + ' F la page, à titre indicatif.' : '.') + ' Les noms en arabe sont acceptés.</p>';
@@ -2844,7 +2946,7 @@ function bonColonne() {
     ouvert: (el, fermer) => { const f = $('#f-bc', el); $$('[data-sug]', el).forEach(b => b.onclick = () => { $('[name=nom]', f).value = b.dataset.sug; });
       $('#b-bc', el).onclick = () => { const n = v(f, 'nom'); if (!n) return toast('Donnez un nom à la colonne.', true); const C = S.cpt.bon.cols; if (C.some(c => norm(c) === norm(n))) return toast('Cette colonne existe déjà.', true); if (C.length >= 4) return toast('4 colonnes en plus au maximum.', true); C.push(n); fermer(); cptRendreBon(); cptSauver(); }; } });
 }
-function imprimerFicheBon() {
+async function imprimerFicheBon() {
   const e = ent(), k = S.cpt || {}, nom = String(k.clientNom || '').trim(), tel = String(k.clientTel || '').trim(), cols = ((k.bon || {}).cols || []);
   const bi = (fr, ar) => '<span class="fb-fr">' + fr + '</span><span class="fb-ar" dir="rtl" lang="ar">' + ar + '</span>';
   const lignes = Array.from({ length: 15 }, (_, i) => '<tr><td class="fb-n">' + (i + 1) + '</td><td></td><td></td><td></td><td class="fb-c">☐ ☐</td><td class="fb-c">☐</td><td></td>' + cols.map(() => '<td></td>').join('') + '<td></td></tr>').join('');
@@ -2852,8 +2954,9 @@ function imprimerFicheBon() {
     '<div class="fb-t"><h1>BON DE COMMANDE</h1><h1 class="fb-ar" dir="rtl" lang="ar">وصل الطلب</h1></div>' +
     '<div class="fb-cl"><div>' + bi('Client', 'الزبون') + '<b>' + esc(nom) + '</b></div><div>' + bi('Téléphone', 'الهاتف') + '<b>' + esc(tel) + '</b></div><div>' + bi('Date', 'التاريخ') + '<b></b></div><div>' + bi('Livraison souhaitée', 'تاريخ التسليم المرغوب') + '<b></b></div></div>' +
     '<table class="fb-tab"><thead><tr><th>' + bi('N°', 'رقم') + '</th><th>' + bi('Document', 'الوثيقة') + '</th><th>' + bi('Pages', 'الصفحات') + '</th><th>' + bi('Exemplaires', 'النسخ') + '</th><th>' + bi('N&amp;B · Couleur', 'أسود · ملون') + '</th><th>' + bi('Recto verso', 'الوجهين') + '</th><th>' + bi('Finition', 'التشطيب') + '</th>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '<th>' + bi('Observations', 'ملاحظات') + '</th></tr></thead><tbody>' + lignes + '</tbody></table>' +
-    '<div class="fb-p"><p>Cochez la case de gauche pour noir et blanc, celle de droite pour couleur. Rapportez ce bon ou envoyez-en la photo par WhatsApp' + (e.tel ? ' au ' + esc(e.tel) : '') + '.</p><p class="fb-ar" dir="rtl" lang="ar">ضع علامة في المربع الأيسر للأسود والأبيض، وفي المربع الأيمن للملون. أعد هذا الوصل إلينا أو أرسل صورته عبر واتساب.</p></div>' +
+    '<div class="fb-p"><img class="fb-qr" id="fb-qr" alt=""><p>Cochez la case de gauche pour noir et blanc, celle de droite pour couleur. Rapportez ce bon ou envoyez-en la photo par WhatsApp' + (e.tel ? ' au ' + esc(e.tel) : '') + '.</p><p class="fb-ar" dir="rtl" lang="ar">ضع علامة في المربع الأيسر للأسود والأبيض، وفي المربع الأيمن للملون. أعد هذا الوصل إلينا أو أرسل صورته عبر واتساب.</p></div>' +
     '<div class="doc-sign"><div>' + bi('Signature du client', 'توقيع الزبون') + '</div><div>' + bi('Reçu par', 'استلمه') + '</div></div></div>';
+  try { const q = $('#fb-qr'); if (q) { q.src = await qrImage(lienBonClient(nom), 300, { marge: 1 }); q.insertAdjacentHTML('afterend', '<small class="fb-ql">Ou remplissez-le en ligne :<br>scannez ce code</small>'); } } catch (e) { const q = $('#fb-qr'); if (q) q.remove(); }
   journaliser('commandes', 'Fiche du bon de commande imprimée' + (nom ? ' · ' + nom : ''));
   setTimeout(() => window.print(), 400);
 }
@@ -6753,6 +6856,10 @@ const ACT = {
   'web-liste': () => { modal({ titre: 'Commandes reçues en ligne', large: true, corps: '<div id="web-liste">' + webListeHtml() + '</div>' }); },
   'web-traitee': async d => { await ecrire(db.collection('commandesWeb').doc(d.id).update({ statut: 'traitee', traitePar: S.profil.nom, traiteLe: new Date().toISOString() }), 'Commande marquée comme traitée'); },
   'web-suppr': async d => { if (!await confirmer('Supprimer cette demande reçue en ligne ? Elle disparaîtra de la liste.', 'Supprimer', true)) return; await ecrire(db.collection('commandesWeb').doc(d.id).delete(), 'Demande supprimée'); },
+  'web-bon': d => { const x = S.data.web.find(y => y.id === d.id); if (x) bonWebVersComptoir(x); },
+  'cpt-bon-lien': () => bonLienModal(),
+  'cpt-bon-xl': () => bonModeleExcel(),
+  'cpt-bon-imp': () => bonImporterExcel(),
   'web-commande': async d => {
     const x = S.data.web.find(y => y.id === d.id); if (!x) return;
     const q = Math.max(1, num(x.quantite)), tel = String(x.tel || '').replace(/\D/g, '').slice(-8), cli = tel.length === 8 ? S.data.clients.find(c => String(c.tel || '').replace(/\D/g, '').slice(-8) === tel) : null;

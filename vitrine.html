@@ -301,6 +301,11 @@ body[data-vue=commande] .barre{display:none}
 .bq-m b{display:block;font-size:13px;line-height:1.2;margin-top:6px;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bq-m strong{display:block;color:var(--orange);font-size:14.5px;margin-top:2px}
 @media (max-width:720px){.bq-r{margin:6px -8px 4px;border-radius:16px}}
+.bl{position:relative;border:1.5px solid #e2ddd5;border-radius:12px;padding:10px 38px 10px 10px;margin-top:10px;background:#fff}
+.bl input,.bl select{width:100%;box-sizing:border-box;margin:0}.bl>input{unicode-bidi:plaintext}
+.bl-g{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:6px;margin-top:6px;align-items:end}.bl-g label{display:flex;flex-direction:column;gap:2px;margin:0;font-weight:600}.bl-g small{font-size:11px;color:#777}
+.bl-rv{grid-column:1/-1;flex-direction:row!important;align-items:center;gap:6px!important}.bl-rv input{width:auto}
+.bl-x{position:absolute;top:8px;right:8px;border:0;background:none;color:#aaa;font-size:16px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -329,6 +334,7 @@ body[data-vue=commande] .barre{display:none}
   var SOURCE = 'https://firestore.googleapis.com/v1/projects/dg-imprimerie/databases/(default)/documents/vitrine/public';
   var D = null, onglet = 'accueil', famille = '', groupe = '';
   var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var fcfa = function (n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + ' F'; };
   var sur = function (u) { return /^https:\/\//i.test(String(u || '')) ? String(u) : ''; };
@@ -372,6 +378,12 @@ body[data-vue=commande] .barre{display:none}
     cmAi: ['J\'ai un fichier ou des photos à vous envoyer', 'I have a file or photos to send you', 'لديّ ملف أو صور أرسلها إليكم'],
     cmMode: ['Comment recevoir votre commande ?', 'How do you want to receive it?', 'كيف تريدون استلام طلبكم؟'], cmRet: ['Retrait sur place', 'Pick-up', 'استلام من المحل'], cmLiv: ['Livraison', 'Delivery', 'توصيل'], cmLieu: ['Lieu de livraison', 'Delivery address', 'مكان التوصيل'],
     cmDate: ['Pour quand ?', 'Needed by', 'متى تحتاجونه؟'], cmNom: ['Votre nom ou votre établissement', 'Your name or organisation', 'اسمكم أو مؤسستكم'], cmTel: ['Votre téléphone (WhatsApp)', 'Your phone (WhatsApp)', 'هاتفكم (واتساب)'],
+    bonTab: ['Mon bon', 'My order form', 'وصل طلبي'], bonT: ['Bon de commande', 'Order form', 'وصل الطلب'],
+    bonP: ['Une ligne par document : nom, nombre de pages, exemplaires et type. Nous vous confirmons le prix et le délai.', 'One line per document: name, number of pages, copies and type. We will confirm price and time.', 'سطر لكل وثيقة: الاسم وعدد الصفحات والنسخ والنوع. سنؤكد لكم السعر والمدة.'],
+    bonDoc: ['Document', 'Document', 'الوثيقة'], bonPg: ['Pages', 'Pages', 'الصفحات'], bonEx: ['Exemplaires', 'Copies', 'النسخ'], bonTy: ['Type', 'Type', 'النوع'], bonRv: ['Recto verso', 'Double-sided', 'على الوجهين'],
+    bonAj: ['Ajouter une ligne', 'Add a line', 'إضافة سطر'], bonRem: ['Remarques (facultatif)', 'Notes (optional)', 'ملاحظات (اختياري)'], bonVide: ['Ajoutez au moins un document avec son nombre d’exemplaires.', 'Add at least one document with its number of copies.', 'أضف وثيقة واحدة على الأقل مع عدد النسخ.'],
+    bonLong: ['Le bon est trop long : raccourcissez les noms ou envoyez un second bon.', 'The form is too long: shorten the names or send a second form.', 'الوصل طويل جدًا: اختصر الأسماء أو أرسل وصلًا ثانيًا.'],
+    bonTypes: ['N&B|Couleur|Brochure collée|Reliure spirale|Reliure thermique|Livre dos dur|Livret agrafé|Agrafé en coin', 'B&W|Colour|Glued booklet|Spiral binding|Thermal binding|Hardcover book|Stapled booklet|Corner staple', 'أبيض وأسود|ملون|كتيب ملصوق|تجليد حلزوني|تجليد حراري|كتاب مقوى|كتيب مدبس|تدبيس في الزاوية'],
     cmEnv: ['Envoyer ma commande', 'Send my order', 'أرسل طلبي'], cmEst: ['Estimation', 'Estimate', 'تقدير'],
     cmOkT: ['Commande bien reçue', 'Order received', 'تم استلام طلبكم'], cmOkP: ['Votre commande est arrivée chez nous. Nous vous appelons pour confirmer le prix et le délai.', 'Your order has reached us. We will call you to confirm the price and the deadline.', 'وصل طلبكم إلينا. سنتصل بكم لتأكيد السعر والأجل.'],
     cmRef: ['Votre référence', 'Your reference', 'مرجعكم'], cmWaF: ['Envoyer mon fichier sur WhatsApp', 'Send my file on WhatsApp', 'أرسل ملفي عبر واتساب'], cmWaP: ['Vous avez un fichier ou des photos ? Envoyez-les sur WhatsApp, avec votre référence.', 'Do you have a file or photos? Send them on WhatsApp with your reference.', 'لديكم ملف أو صور؟ أرسلوها عبر واتساب مع مرجعكم.'],
@@ -424,7 +436,7 @@ body[data-vue=commande] .barre{display:none}
     $('#hb-c').innerHTML = svg('commande') + '<span>' + esc(T('hbCmd')) + '</span>';
     var lien = wa(bonjour() + 'je souhaite passer une commande.');
     if (lien) { ['#barre', '#wa-haut', '#wa-hero'].forEach(function (s) { $(s).href = lien; $(s).hidden = false; }); $('#barre-t').innerHTML = D.tel ? '<span class="num"> · ' + esc(D.tel) + '</span>' : ''; }
-    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['commande', T('commande'), 1], ['boutique', T('boutique'), D.bq ? 1 : 0], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1], ['projet', T('projet'), 1], ['simul', T('simul'), tarifes().length], ['suivi', T('suivi'), D.sv ? 1 : 0]].filter(function (x) { return x[2]; });
+    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['commande', T('commande'), 1], ['boutique', T('boutique'), D.bq ? 1 : 0], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1], ['projet', T('projet'), 1], ['simul', T('simul'), tarifes().length], ['suivi', T('suivi'), D.sv ? 1 : 0], ['bon', T('bonTab'), onglet === 'bon' ? 1 : 0]].filter(function (x) { return x[2]; });
     if (!L.some(function (x) { return x[0] === onglet; })) onglet = L[0][0];
     document.body.setAttribute('data-vue', onglet); diapo(); tuiles(); menuBas(L);
     $('#onglets').innerHTML = L.map(function (x) { return '<button role="tab" data-o="' + x[0] + '" aria-selected="' + (onglet === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('');
@@ -574,6 +586,41 @@ body[data-vue=commande] .barre{display:none}
       '<label for="cm-t">' + esc(T('cmTel')) + '</label><input type="tel" id="cm-t" name="t" maxlength="20" inputmode="tel" autocomplete="tel" required>' +
       '<button class="cmd" type="submit" id="cm-b">' + esc(T('cmEnv')) + '</button></form>';
   }
+  /* ----- Bon de commande rempli par le client (lien envoyé par l'imprimerie) : une ligne par document, sans aucun prix ----- */
+  var BON = { nom: '' }, BON_K = ['nb', 'coul', 'broche', 'spirale', 'thermique', 'dosdur', 'livret', 'agrafe'];
+  function bonLigne() { var ty = T('bonTypes').split('|'); return '<div class="bl"><input type="text" dir="auto" name="bd" maxlength="80" placeholder="' + esc(T('bonDoc')) + '" aria-label="' + esc(T('bonDoc')) + '"><div class="bl-g"><label><small>' + esc(T('bonPg')) + '</small><input type="text" name="bp" inputmode="numeric" maxlength="5"></label><label><small>' + esc(T('bonEx')) + '</small><input type="text" name="be" inputmode="numeric" maxlength="6"></label><label><small>' + esc(T('bonTy')) + '</small><select name="bt">' + BON_K.map(function (k, i) { return '<option value="' + k + '">' + esc(ty[i] || k) + '</option>'; }).join('') + '</select></label><label class="bl-rv"><input type="checkbox" name="br"><small>' + esc(T('bonRv')) + '</small></label></div><button type="button" class="bl-x" data-bl-x aria-label="✕">✕</button></div>'; }
+  function vueBon() {
+    if (CMD.fait) return confirmation();
+    var auj = new Date().toISOString().slice(0, 10);
+    return '<section class="pj"><div><h3>' + esc(T('bonT')) + '</h3><p>' + esc(T('bonP')) + '</p></div></section>' +
+      '<form class="pjf" id="f-bon" novalidate><label for="bn-n" style="margin-top:0">' + esc(T('cmNom')) + '</label><input type="text" id="bn-n" name="n" maxlength="60" autocomplete="name" required value="' + esc(BON.nom) + '">' +
+      '<label for="bn-t">' + esc(T('cmTel')) + '</label><input type="tel" id="bn-t" name="t" maxlength="20" inputmode="tel" autocomplete="tel" required>' +
+      '<div id="bn-l">' + bonLigne() + bonLigne() + bonLigne() + '</div><button type="button" class="sec" data-bl-aj style="width:100%;margin-top:8px">+ ' + esc(T('bonAj')) + '</button>' +
+      '<label for="bn-r">' + esc(T('bonRem')) + '</label><input type="text" id="bn-r" name="r" maxlength="120">' +
+      '<label class="ck"><input type="checkbox" name="f"><span>' + esc(T('cmAi')) + '</span></label>' +
+      '<label for="bn-da">' + esc(T('cmDate')) + '</label><input type="date" id="bn-da" name="da" min="' + auj + '">' +
+      '<button class="cmd" type="submit" id="bn-b">' + esc(T('cmEnv')) + '</button></form>';
+  }
+  function envoyerBon(f) {
+    var tel = champ(f.t.value, 20), chiffres = tel.replace(/\D/g, ''), nom = champ(f.n.value, 60);
+    if (!nom) { f.n.focus(); return; }
+    if (chiffres.length < 8 || chiffres.length > 15) { bulle(T('cmTelKo')); f.t.focus(); return; }
+    var L = [], tot = 0;
+    $$('#bn-l .bl').forEach(function (r) { var d = champ(r.querySelector('[name=bd]').value, 80).replace(/[|]/g, '/'), e = Math.round(Number(String(r.querySelector('[name=be]').value).replace(',', '.')) || 0), pg = Math.round(Number(r.querySelector('[name=bp]').value) || 0), t = r.querySelector('[name=bt]').value; if (!d || e < 1) return; tot += e; L.push([d, Math.max(0, pg), Math.min(e, 1000000), BON_K.indexOf(t) >= 0 ? t : 'nb', r.querySelector('[name=br]').checked ? 1 : 0].join('|')); });
+    if (!L.length) { bulle(T('bonVide')); return; }
+    var rem = champ(f.r.value, 120).replace(/\n/g, ' '), det = 'BON1\n' + L.join('\n') + (rem ? '\n#' + rem : '');
+    if (det.length > 700) { bulle(T('bonLong')); return; }
+    var o = { nom: nom, tel: tel, produit: 'Bon de commande · ' + L.length + ' document' + (L.length > 1 ? 's' : ''), quantite: Math.max(1, Math.min(1000000, tot)), details: det, fichier: !!f.f.checked, mode: 'Retrait sur place', lieu: '', date: /^\d{4}-\d{2}-\d{2}$/.test(f.da.value) ? f.da.value : '', estimation: 0, langue: LG, statut: 'nouvelle' };
+    var texte = function (ref) { return bonjour() + 'je vous envoie mon bon de commande.' + (ref ? '\nRéférence : ' + ref : '') + '\n\nNom : ' + nom + '\nTéléphone : ' + tel + '\n' + L.map(function (x, i) { var p = x.split('|'); return (i + 1) + '. ' + p[0] + (p[1] > 0 ? ' · ' + p[1] + ' p.' : '') + ' · ' + p[2] + ' ex.'; }).join('\n') + (rem ? '\n' + rem : ''); };
+    var b = $('#bn-b'); b.disabled = true; b.style.opacity = '.6';
+    var fini = function (ref) { CMD.fait = { ref: ref, texte: texte(ref), fichier: o.fichier }; vue(); window.scrollTo(0, 0); };
+    deposer(o).then(fini, function () { fini(''); });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('[data-bl-aj],[data-bl-x]') : null; if (!a) return;
+    if (a.hasAttribute('data-bl-aj')) { var z = $('#bn-l'); if (z && z.children.length < 25) { z.insertAdjacentHTML('beforeend', bonLigne()); z.lastElementChild.querySelector('input').focus(); } }
+    else { var r = a.closest('.bl'); if (r && $$('#bn-l .bl').length > 1) r.remove(); }
+  });
   function estimerCommande() {
     var f = $('#f-cm'), z = $('#cm-e'); if (!f || !z) return;
     var p = tarifes().filter(function (x) { return x.n === f.p.value; })[0], q = Math.max(1, Math.min(1000000, Math.round(Number(f.q.value) || 0)));
@@ -708,7 +755,7 @@ body[data-vue=commande] .barre{display:none}
   function vue() {
     if (D.off) { langue(); document.body.setAttribute('data-vue', 'ferme'); $('#onglets').innerHTML = ''; $('#nv').innerHTML = ''; $('#tu').innerHTML = ''; $('#barre').hidden = true; $('#vue').innerHTML = '<div class="vide">La vitrine est momentanément fermée.<br>Merci de revenir bientôt.</div>'; return; }
     cadre();
-    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : onglet === 'projet' ? vueProjet() : onglet === 'simul' ? vueSimul() : onglet === 'suivi' ? vueSuivi() : onglet === 'commande' ? vueCommande() : onglet === 'boutique' ? vueBoutique() : vueAccueil();
+    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : onglet === 'projet' ? vueProjet() : onglet === 'simul' ? vueSimul() : onglet === 'suivi' ? vueSuivi() : onglet === 'commande' ? vueCommande() : onglet === 'bon' ? vueBon() : onglet === 'boutique' ? vueBoutique() : vueAccueil();
   }
   function fermerVis() { $('#vis-racine').innerHTML = ''; document.body.style.overflow = ''; if (/^#t=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
   function ouvrir(id) {
@@ -745,6 +792,7 @@ body[data-vue=commande] .barre{display:none}
     var h = location.hash, m = /^#t=(.+)$/.exec(h);
     if (m) { onglet = 'travaux'; vue(); ouvrir(decodeURIComponent(m[1])); return; }
     if (['#prix', '#livres', '#travaux', '#ecoles', '#projet', '#simul', '#suivi', '#commande', '#boutique', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
+    var mb = /^#bon(?:\?(.*))?$/.exec(h); if (mb) { onglet = 'bon'; try { var qs = new URLSearchParams(mb[1] || ''); BON.nom = String(qs.get('n') || '').slice(0, 60); } catch (x) { /* rien */ } }
     vue();
   }
   document.addEventListener('click', function (e) {
@@ -763,7 +811,7 @@ body[data-vue=commande] .barre{display:none}
     else if (el.hasAttribute('data-x') || (el.classList.contains('vis') && e.target === el)) fermerVis();
     else if (el.dataset.p) { var x = (D.travaux || []).filter(function (y) { return y.id === el.dataset.p; })[0] || {}; partager(ici(el.dataset.p), x.t || ''); }
   });
-  document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'f-pj') { e.preventDefault(); envoyerProjet(e.target); } else if (e.target && e.target.id === 'f-sv') { e.preventDefault(); suivre(e.target); } else if (e.target && e.target.id === 'f-cm') { e.preventDefault(); envoyerCommande(e.target); } });
+  document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'f-pj') { e.preventDefault(); envoyerProjet(e.target); } else if (e.target && e.target.id === 'f-bon') { e.preventDefault(); envoyerBon(e.target); } else if (e.target && e.target.id === 'f-sv') { e.preventDefault(); suivre(e.target); } else if (e.target && e.target.id === 'f-cm') { e.preventDefault(); envoyerCommande(e.target); } });
   document.addEventListener('input', function (e) { if (e.target && e.target.id === 'si-q') { SIM.q = e.target.value; $('#si-r').innerHTML = simResultat(); } else if (e.target && e.target.id === 'cm-q') estimerCommande(); });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'si-p') { SIM.n = e.target.value; vue(); } else if (e.target && e.target.form && e.target.form.id === 'f-cm' && (e.target.name === 'p' || e.target.name === 'm')) { CMD.prod = e.target.form.p.value; estimerCommande(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('.vis')) fermerVis(); });

@@ -2336,3 +2336,8 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .fab-ck{white-space:nowrap}.fab-o>span{white-space:nowrap}
 @media (max-width:700px){.bon .fab select{max-width:100%}.fab-ck{white-space:normal}}
 @media (max-width:700px){.bon tr.fab-tr>td,.bon tr.fab-tr>td:last-child{position:static!important;grid-column:auto!important}.bon tr.fab-tr{grid-template-columns:1fr!important}}
+/* v66 : bon en ligne, lien client, tableur, relevé */
+.webc-bon{overflow-x:auto;margin:6px 0}.webc-bon table{width:100%;border-collapse:collapse;font-size:13px}.webc-bon th{background:#111;color:#fff;text-align:left;padding:5px 6px;font-size:12px}.webc-bon td{border-bottom:1px solid var(--bord);padding:5px 6px;unicode-bidi:plaintext}.webc-bon p{margin:6px 0 0}
+.bl-l{display:flex;gap:8px}.bl-l input{flex:1;min-width:0;font:inherit;font-size:13px;border:1.5px solid var(--bord);border-radius:9px;padding:8px 10px;background:var(--carte);color:inherit}
+.bl-q{display:flex;align-items:center;gap:12px;margin-top:12px}.bl-q canvas{width:140px;height:140px;border-radius:10px;background:#fff;padding:6px}
+.fb-qr{width:24mm;height:24mm;flex:0 0 auto}.fb-ql{flex:0 0 26mm;font-size:8.5pt;color:#555;align-self:center}
