@@ -2775,6 +2775,55 @@ async function grilleEnregistrer() {
   page();
 }
 
+/* ============ v68 : documents clients en PDF ou en image, envoi direct au client ============ */
+/* Le document est déjà composé dans #print-root : on l'affiche, puis on propose Imprimer, PDF, Image, WhatsApp. Tout se fait sur l'appareil, gratuitement. */
+const docNomFichier = t => String(t || 'Document DG Imprimerie').replace(/[^\p{L}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Document';
+function docPret(o) {
+  if (window.__testAutoPrint) { setTimeout(() => window.print(), 150); return; } /* anciens essais automatiques : impression directe */
+  S.docO = o;
+  const w = lienWa(o.tel), apercu = '<div class="dp-ap"><div class="dp-pg">' + $('#print-root').innerHTML + '</div></div>';
+  modal({ titre: o.titre, large: true,
+    corps: '<p class="muet" style="margin-top:0">Imprimez ce document, ou envoyez-le au client en PDF ou en image.' + (o.tel ? '' : ' Aucun numéro de client : le fichier sera téléchargé.') + '</p>' +
+      '<div class="dp-b"><button class="btn btn-clair" data-dp="imp">' + I('imprimer') + 'Imprimer</button><button class="btn btn-clair" data-dp="pdf">' + I('telecharger') + 'PDF</button><button class="btn btn-clair" data-dp="img">' + I('image') + 'Image</button>' +
+      '<button class="btn btn-vert" data-dp="wa">' + I('message') + (w ? 'Envoyer au client' : 'Partager') + '</button></div>' + apercu,
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button>',
+    ouvert: el => { el.addEventListener('click', async e => { const b = e.target.closest('[data-dp]'); if (!b || b.disabled) return; b.disabled = true; const t0 = b.innerHTML; if (b.dataset.dp !== 'imp') b.innerHTML = 'Préparation…';
+      try { await docAction(b.dataset.dp, o); } catch (err) { if (!err || err.name !== 'AbortError') toast('Impossible : ' + ((err && err.message) || err), true); } finally { b.disabled = false; b.innerHTML = t0; } }); } });
+}
+async function docCanvas() {
+  await chargerScript('html2canvas.js', 'html2canvas');
+  const box = document.createElement('div'); box.className = 'dp-rendu'; box.innerHTML = $('#print-root').innerHTML; document.body.appendChild(box);
+  try {
+    try { await document.fonts.ready; } catch (e) { /* rien */ }
+    await Promise.all($$('img', box).map(i => i.complete ? 0 : new Promise(ok => { i.onload = i.onerror = ok; setTimeout(ok, 4000); })));
+    return await html2canvas(box, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 900 });
+  } finally { box.remove(); }
+}
+async function docPDF() {
+  const cv = await docCanvas(); await chargerScript('jspdf.js', 'jspdf');
+  const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), M = 12, W = 186, H = 273, k = cv.width / W, pageH = Math.floor(H * k);
+  for (let y = 0, i = 0; y < cv.height; y += pageH, i++) {
+    const h = Math.min(pageH, cv.height - y), c = document.createElement('canvas'); c.width = cv.width; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+    if (i) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', M, M, W, h / k);
+  }
+  return pdf.output('blob');
+}
+async function docImage() { const cv = await docCanvas(); return new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92)); }
+function docTelecharger(blob, nom) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+async function docAction(a, o) {
+  const nom = docNomFichier(o.fichier || o.titre);
+  if (a === 'imp') { window.print(); return; }
+  if (a === 'pdf') { docTelecharger(await docPDF(), nom + '.pdf'); toast('PDF enregistré : ' + nom + '.pdf'); journaliser('document', 'PDF exporté · ' + o.titre); return; }
+  if (a === 'img') { docTelecharger(await docImage(), nom + '.jpg'); toast('Image enregistrée : ' + nom + '.jpg'); journaliser('document', 'Image exportée · ' + o.titre); return; }
+  if (a === 'wa') {
+    const blob = await docPDF(), f = new File([blob], nom + '.pdf', { type: 'application/pdf' }), texte = o.texte || ('Bonjour' + (o.client ? ' ' + o.client : '') + ', voici votre document « ' + o.titre + ' » de ' + (ent().nom || 'DG Imprimerie') + '. Merci pour votre confiance.');
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: o.titre, text: texte }); }
+    else { docTelecharger(blob, nom + '.pdf'); const u = lienWa(o.tel); window.open((u || 'https://wa.me/') + '?text=' + encodeURIComponent(texte + ' (PDF joint)'), '_blank'); toast('PDF téléchargé : joignez-le dans la discussion WhatsApp qui vient de s\'ouvrir.'); }
+    journaliser('document', 'Document envoyé au client · ' + o.titre + (o.client ? ' · ' + o.client : ''));
+  }
+}
+
 /* ============ v66 : lien client (bon rempli en ligne), tableur Excel, relevé mensuel des partenaires ============ */
 /* Le bon rempli en ligne arrive dans « Commandes en ligne » : details = "BON1" puis une ligne par document « nom|pages|ex|type|rv », remarque en « #… » */
 const BON_WEB_TYPES = ['nb', 'coul', 'broche', 'spirale', 'thermique', 'dosdur', 'livret', 'agrafe'];
@@ -2874,7 +2923,7 @@ function imprimerReleve(c, mois) {
       : '<p style="margin:24px 0">Aucune commande ce mois-ci.</p>') +
     '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(ent().nom || 'DG Imprimerie') + '</div></div></div>';
   journaliser('commandes', 'Relevé de ' + lib + ' imprimé · ' + c.nom);
-  setTimeout(() => window.print(), 400);
+  docPret({ titre: 'Relevé de ' + lib + ' · ' + c.nom, fichier: 'Releve ' + lib + ' ' + c.nom, tel: c.tel, client: c.nom });
 }
 
 /* ============ v64 : client ordinaire / partenaire et bon de commande (une ligne par document) ============ */
@@ -2962,7 +3011,7 @@ async function imprimerFicheBon() {
     '<div class="doc-sign"><div>' + bi('Signature du client', 'توقيع الزبون') + '</div><div>' + bi('Reçu par', 'استلمه') + '</div></div></div>';
   try { const q = $('#fb-qr'); if (q) { q.src = await qrImage(lienBonClient(nom), 300, { marge: 1 }); q.insertAdjacentHTML('afterend', '<small class="fb-ql">Ou remplissez-le en ligne :<br>scannez ce code</small>'); } } catch (e) { const q = $('#fb-qr'); if (q) q.remove(); }
   journaliser('commandes', 'Fiche du bon de commande imprimée' + (nom ? ' · ' + nom : ''));
-  setTimeout(() => window.print(), 400);
+  docPret({ titre: 'Fiche du bon de commande' + (nom ? ' · ' + nom : ''), fichier: 'Bon de commande DG Imprimerie' + (nom ? ' ' + nom : ''), tel: tel, client: nom, texte: 'Bonjour' + (nom ? ' ' + nom : '') + ', voici notre bon de commande : remplissez une ligne par document, puis renvoyez-le-nous (photo ou papier).' });
 }
 
 function cptClient() { return cliDe(S.cpt.clientNom); }
@@ -4498,7 +4547,7 @@ function lettreRelance(c, s) {
     '<p style="line-height:1.6;margin-top:18px">Si le règlement a été effectué entre-temps, nous vous prions de ne pas tenir compte de cette lettre. Nous vous remercions de votre confiance et vous prions d\'agréer, Madame, Monsieur, l\'expression de nos salutations distinguées.</p>' +
     '<div class="doc-sign"><div></div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '<br><br>Signature et cachet</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
   journaliser('demande', 'Lettre de relance ' + c.nom + ' · ' + fcfa(s.resteAb + s.resteImp));
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Lettre de relance · ' + c.nom, fichier: 'Relance ' + c.nom, tel: c.tel || c.contactTel, client: c.nom });
 }
 
 /* ============ LOT 4 · DG Éditions et auteurs ============ */
@@ -4860,7 +4909,7 @@ function bonDepot(t, lieuNom, q, pct) {
     '<table><thead><tr><th>Titre</th><th>ISBN</th><th class="num">Prix public</th><th class="num">Quantité</th></tr></thead><tbody><tr><td>' + esc(t.titre) + '<div style="font-size:9pt;color:#666">' + esc(t.auteurNom || '') + '</div></td><td>' + esc(t.isbn || '—') + '</td><td class="num">' + fcfa(t.prixPublic) + '</td><td class="num"><b>' + q + '</b></td></tr></tbody></table>' +
     '<p style="line-height:1.6">Les exemplaires restent la propriété de ' + esc(ent().nom) + ' jusqu\'à leur vente. Le dépositaire retient une commission de <b>' + fq(pct) + ' %</b> du prix public sur chaque exemplaire vendu, déclare ses ventes et règle le solde chaque mois. Les invendus sont restitués sur demande.</p>' +
     '<div class="doc-sign"><div>Le dépositaire<br><br>Signature et cachet</div><div>Pour ' + esc(ent().nom) + '<br>' + esc(S.profil.nom) + '</div></div></div>';
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Bon de dépôt · ' + lieuNom, fichier: 'Bon de depot ' + lieuNom });
 }
 function formPromo(e) {
   const nouveau = !e; e = e || { type: 'Dédicace', titres: [] };
@@ -4887,7 +4936,7 @@ function releveDroits(x, p) {
     (num(x.ct.avance) ? '<div><span>Avance restant à récupérer après ce relevé</span><span>' + fcfa(Math.max(0, x.avanceRest - x.imputee)) + '</span></div>' : '') + '</div>' +
     (x.deja ? '<p style="margin-top:14px">Réglé le ' + dfmt(toDate(x.deja.createdAt)) + ' (' + esc(x.deja.mode || '') + ').</p>' : '') +
     '<div class="doc-sign"><div>L\'auteur<br><br>Bon pour accord</div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Relevé de droits d\'auteur', fichier: 'Releve de droits' });
 }
 function formPayerDroits(x, p) {
   modal({ titre: 'Régler les droits · ' + x.t.auteurNom,
@@ -5099,7 +5148,7 @@ function attestationStage(s) {
     '<p class="att-corps">En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit.</p>' +
     '<p style="text-align:right;margin-top:24px">Fait à Abidjan, le ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</p>' +
     '<div class="doc-sign"><div></div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '<br><br><br>Signature et cachet</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Attestation de stage', fichier: 'Attestation de stage', tel: s && s.tel, client: s && s.nom });
 }
 
 /* ----- Formations ----- */
@@ -5152,7 +5201,7 @@ function certificats(f, ps) {
   $('#print-root').innerHTML = ps.map(p => '<div class="doc certificat">' + '<div class="cert-logo">' + logoSVG(false) + '</div><h1>CERTIFICAT DE FORMATION</h1><p class="cert-txt">Le présent certificat est décerné à</p><p class="cert-nom">' + esc(p.nom) + '</p>' + (p.structure ? '<p class="cert-txt">' + esc(p.structure) + '</p>' : '') +
     '<p class="cert-txt">pour avoir suivi avec assiduité la formation</p><p class="cert-intitule">« ' + esc(f.intitule) + ' »</p><p class="cert-txt">' + (f.debut ? 'du ' + dfmt(new Date(f.debut + 'T00:00')) : '') + (f.fin && f.fin !== f.debut ? ' au ' + dfmt(new Date(f.fin + 'T00:00')) : '') + (f.heures ? ' · ' + num(f.heures) + ' heures' : '') + (f.lieu ? ' · ' + esc(f.lieu) : '') + '</p>' +
     '<div class="doc-sign"><div>Le formateur<br>' + esc(f.formateur || '') + '</div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '</div></div></div>').join('');
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Certificats de formation', fichier: 'Certificats' });
 }
 
 /* ----- Missions de conseil et sponsoring ----- */
@@ -6447,7 +6496,8 @@ function imprimer(type, c, p) {
   const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
   const wave = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
   $('#print-root').innerHTML = '<div class="doc">' + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
-  setTimeout(() => window.print(), 150);
+  const nomDoc = (type === 'devis' ? 'Devis ' + (c.numero || '') : type === 'recu' ? 'Reçu ' + ref.replace(/^Reçu n° /, '') : 'Facture ' + (c.numero || '')).trim();
+  docPret({ titre: nomDoc + ' · ' + (c.clientNom || ''), fichier: nomDoc + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom, texte: 'Bonjour ' + (c.clientNom || '') + ', voici ' + (type === 'devis' ? 'notre devis ' : type === 'recu' ? 'votre reçu de paiement ' : 'votre facture ') + nomDoc.replace(/^\S+ /, '') + ' de ' + (e.nom || 'DG Imprimerie') + (type === 'facture' && reste(c) > 0 ? '. Reste à payer : ' + fcfa(reste(c)) : '') + '. Merci pour votre confiance.' });
 }
 function imprimerLivraison(c, ev) {
   const lv = ev || (c.livraisons && c.livraisons.length ? c.livraisons[c.livraisons.length - 1] : null) || c.livraison || {};
@@ -6458,14 +6508,14 @@ function imprimerLivraison(c, ev) {
     '<table><thead><tr><th>Désignation</th><th class="num">Commandé</th><th class="num">Remis ce jour</th>' + (partiel ? '<th class="num">Reste à remettre</th>' : '') + '</tr></thead><tbody>' + lignes.map(x => '<tr><td>' + esc(x.designation) + '</td><td class="num">' + fq(x.commande) + '</td><td class="num"><b>' + fq(x.qte) + '</b></td>' + (partiel ? '<td class="num">' + fq(x.reste) + '</td>' : '') + '</tr>').join('') + '</tbody></table>' +
     (lv.commentaire ? '<p>' + esc(lv.commentaire) + '</p>' : '') +
     '<p>Reste à payer à la remise : <b>' + fcfa(reste(c)) + '</b></p><div class="doc-sign"><div>Reçu par : ' + esc(lv.recuPar || '') + (lv.qualite && lv.qualite !== 'Le client' ? ' (' + esc(lv.qualite) + ')' : '') + '<br>' + (lv.signature ? '<img src="' + lv.signature + '" alt="Signature" style="height:60px">' : '<br>Signature') + '</div><div>Remis par : ' + esc(lv.par || S.profil.nom) + '</div></div></div>';
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Bon de livraison · ' + (c.clientNom || ''), fichier: 'Bon de livraison ' + (c.numero || '') + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom });
 }
 function imprimerAvoir(x) {
   $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>AVOIR</h1><div>N° ' + esc(x.numero) + '</div><div>Date : ' + dfmt(toDate(x.date || x.createdAt) || new Date()) + '</div><div>Sur la facture ' + esc(x.factureNumero) + ' · commande ' + esc(x.commandeNumero || '') + '</div></div>' +
     '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(x.clientNom) + '</b></div></div>' +
     '<table><thead><tr><th>Motif</th><th class="num">Montant</th></tr></thead><tbody><tr><td>' + esc(x.motif) + '</td><td class="num"><b>−' + fcfa(x.montant) + '</b></td></tr></tbody></table>' +
     '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(ent().nom) + '</div></div><div class="doc-pied">' + esc(ent().pied) + '</div></div>';
-  setTimeout(() => window.print(), 150);
+  docPret({ titre: 'Avoir ' + (x.numero || '') + ' · ' + (x.clientNom || ''), fichier: 'Avoir ' + (x.numero || '') + ' ' + (x.clientNom || ''), tel: x.clientTel, client: x.clientNom });
 }
 function texteTech(c) { const t = c.technique || {}; return [t.format, t.papier, t.impression, t.finitions].filter(Boolean).join(' · '); }
 const enteteDoc = () => { const e = ent(); return '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>RCCM ' + esc(e.rccm) : '') + (e.ncc ? ' · NCC ' + esc(e.ncc) : '') + '</div></div>'; };
