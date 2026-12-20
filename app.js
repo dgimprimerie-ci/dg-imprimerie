@@ -1639,7 +1639,7 @@ function instVisible() {
 function majInstall(c) {
   if (S.route !== 'tableau' || !instVisible() || $('.inst', c)) return;
   const d = document.createElement('section'); d.className = 'inst';
-  d.innerHTML = '<img src="icon-192.png" alt="" width="56" height="56"><div class="inst-t"><b>Installez l\'application</b><span>' +
+  d.innerHTML = '<img src="dg-icone-192.png" alt="" width="56" height="56"><div class="inst-t"><b>Installez l\'application</b><span>' +
     (S.installPrompt ? 'Elle s\'ouvrira comme une vraie application, avec son icône sur l\'écran d\'accueil.' : 'Sur iPhone : dans Safari, touchez le bouton Partager, puis « Sur l\'écran d\'accueil ».') + '</span></div><div class="inst-b">' +
     (S.installPrompt ? '<button class="btn btn-orange" data-act="installer">Installer</button>' : '') + '<button class="btn btn-clair" data-act="inst-tard">' + (S.installPrompt ? 'Plus tard' : 'Compris') + '</button></div>';
   c.insertBefore(d, c.firstChild);
