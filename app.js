@@ -420,7 +420,8 @@ function ecranConnexion(mode) {
         champ('Confirmer le mot de passe', input('mdp2', '', 'type="password" required minlength="8" autocomplete="new-password"'))
       : '<h1>Connexion</h1><p class="sous">Bienvenue chez DG Imprimerie.</p>' +
         champ('Identifiant ou e-mail', input('email', '', 'type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. : moussa.traore"')) +
-        champ('Mot de passe', input('mdp', '', 'type="password" required autocomplete="current-password"'))) +
+        champ('Mot de passe', input('mdp', '', 'type="password" required autocomplete="current-password"')) +
+        ((S.secu || {}).resterOk === false ? '' : '<label class="check login-reste"><input type="checkbox" name="reste"' + (resterCo() || localStorage.getItem('dg-rester') == null ? ' checked' : '') + '> Rester connecté sur cet appareil</label><p class="muet login-reste-n">Décochez sur un appareil partagé.</p>')) +
     '<div id="login-err"></div><button class="btn btn-orange btn-bloc" type="submit">' + (setup ? 'Créer le compte administrateur' : 'Se connecter') + '</button>' +
     (setup ? '' : '<p style="text-align:center;margin:16px 0 0"><a href="#" id="oubli">Mot de passe oublié ?</a></p>') +
     '</form></div></div>';
@@ -441,6 +442,9 @@ function ecranConnexion(mode) {
         S.enSetup = false;
         demarrer(cred.user);
       } else {
+        const reste = !!(f.reste && f.reste.checked);
+        try { localStorage.setItem('dg-rester', reste ? '1' : '0'); } catch (e2) { /* rien */ }
+        try { if (auth.setPersistence && firebase.auth.Auth && firebase.auth.Auth.Persistence) await auth.setPersistence(reste ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); } catch (e2) { /* persistance par défaut */ }
         await auth.signInWithEmailAndPassword(emailDe(v(f, 'email')), v(f, 'mdp'));
       }
     } catch (err) {
@@ -3888,6 +3892,8 @@ async function hacherPin(pin, sel) {
 const VERROUS = [1, 3, 5, 10, 15, 30], SESSIONS = [0, 15, 30, 60, 120];
 const pdgDelaiMin = () => { const m = num((S.secret || {}).verrouMin); return VERROUS.indexOf(m) >= 0 ? m : 10; };
 const sessionMin = () => { const m = num((S.secu || {}).sessionMin); return SESSIONS.indexOf(m) >= 0 ? m : 0; };
+/* « Rester connecté » : cet appareil n'est pas déconnecté pour inactivité (la direction peut l'interdire) ; la fermeture à distance reste possible */
+const resterCo = () => { try { return localStorage.getItem('dg-rester') === '1' && (S.secu || {}).resterOk !== false; } catch (e) { return false; } };
 const pdgOuvert = () => S.pdgOk && Date.now() - (S.pdgActif || 0) < pdgDelaiMin() * 60000;
 const pdgReste = () => { const r = Math.max(0, pdgDelaiMin() * 60000 - (Date.now() - (S.pdgActif || 0))); return 'Verrouillage automatique dans ' + Math.floor(r / 60000) + ' min ' + String(Math.floor(r % 60000 / 1000)).padStart(2, '0'); };
 function pdgVerrouiller(msg) {
@@ -3912,7 +3918,7 @@ setInterval(() => {
   /* Session générale : fermeture après le délai d'inactivité choisi par la direction (0 = jamais) */
   if (!S.profil || !S.user) return;
   if (!S.actif) { let t = 0; try { t = +localStorage.getItem('dg-actif') || 0; } catch (e) {} const cnx = Date.parse((S.user.metadata || {}).lastSignInTime || '') || 0; S.actif = Math.max(t, cnx) || Date.now(); }
-  const m = sessionMin();
+  const m = resterCo() ? 0 : sessionMin();
   if (m && Date.now() - S.actif > m * 60000) { S.actif = 0; fermerTout(); toast('Session fermée après ' + (m >= 60 ? (m / 60) + ' h' : m + ' min') + ' sans activité'); auth.signOut(); return; }
   if (Date.now() - (S.actifNote || 0) > 30000) { S.actifNote = Date.now(); try { localStorage.setItem('dg-actif', String(S.actif)); } catch (e) {} }
 }, 1000);
@@ -4127,7 +4133,8 @@ function pdgSecurite() {
     '<div class="actions" style="margin-top:12px"><a class="btn btn-clair btn-petit" href="https://myaccount.google.com/signinoptions/twosv" target="_blank" rel="noopener">Activer sur Google</a>' + (s.gmail2 ? '' : btn('J\'ai activé la validation Google', 'pdg-gmail2', 'btn-clair btn-petit')) + '</div></div>' +
     '<div class="carte carte-pad"><h2>Verrouillage automatique</h2><p class="lbl">Espace PDG : verrouillage après inactivité</p><div class="puces sec-p">' + VERROUS.map(m => '<button class="puce' + (pdgDelaiMin() === m ? ' actif' : '') + '" data-act="pdg-verrou" data-k="' + m + '">' + m + ' min</button>').join('') + '</div>' +
     '<p class="lbl" style="margin-top:14px">Session générale : fermeture après inactivité (tous les comptes)</p><div class="puces sec-p">' + SESSIONS.map(m => '<button class="puce' + (sessionMin() === m ? ' actif' : '') + '" data-act="pdg-session" data-k="' + m + '">' + (m ? (m >= 60 ? (m / 60) + ' h' : m + ' min') : 'Jamais') + '</button>').join('') + '</div>' +
-    '<p class="muet" style="margin:12px 0 0">Les deux délais sont indépendants : l\'espace PDG se verrouille sans fermer les autres modules. Raccourci de verrouillage immédiat : Ctrl + Maj + L.</p></div>' +
+    '<p class="lbl" style="margin-top:14px">« Rester connecté » à la connexion</p><div class="puces sec-p"><button class="puce' + ((S.secu || {}).resterOk !== false ? ' actif' : '') + '" data-act="pdg-rester" data-k="1">Autorisé</button><button class="puce' + ((S.secu || {}).resterOk === false ? ' actif' : '') + '" data-act="pdg-rester" data-k="0">Interdit</button></div>' +
+    '<p class="muet" style="margin:12px 0 0">Un appareil où « Rester connecté » est coché n\'est pas fermé pour inactivité ; vous pouvez toujours le fermer à distance ci-dessous. Les deux délais sont indépendants : l\'espace PDG se verrouille sans fermer les autres modules. Raccourci de verrouillage immédiat : Ctrl + Maj + L.</p></div>' +
     '<div class="carte carte-pad"><h2>Mes appareils et sessions</h2>' + (ap.length ? ap.map(a => '<div class="ligne-liste" style="cursor:default"><div><b>' + esc(a.nom) + '</b>' + (a.id === appareilId() ? ' <span class="muet">(cet appareil)</span>' : '') + '<div class="muet">Première fois ' + dhfmt(new Date(a.premier)) + ' · dernière ' + dhfmt(new Date(a.dernier)) + '</div><button class="lien-btn sec-t" data-act="pdg-app-type" data-id="' + a.id + '">' + (a.perso ? 'Appareil personnel' : 'Appareil partagé') + ' · changer</button></div><div class="sec-a">' + (a.nouveau ? '<button class="btn btn-clair btn-petit" data-act="pdg-app-ok" data-id="' + a.id + '">C\'est moi</button>' : badge('Connu', 'b-gris')) + (a.id === appareilId() ? '' : '<button class="btn btn-clair btn-petit" data-act="pdg-app-retirer" data-id="' + a.id + '">Retirer</button>') + '</div></div>').join('') : '<p class="muet">Aucun appareil enregistré.</p>') +
     '<p class="muet" style="margin:12px 0 0">Tout appareil est considéré comme partagé tant que vous ne l\'avez pas déclaré personnel : le mot de passe de l\'espace y est toujours demandé.</p>' +
     '<p class="muet" style="margin:12px 0 8px">Un appareil inconnu ? Déconnectez tous les appareils, puis changez votre mot de passe.</p>' + btn('Déconnecter tous mes appareils', 'pdg-revoquer', 'btn-danger', 'sortie') + '</div>' +
@@ -6601,6 +6608,7 @@ const ACT = {
   'pdg-fermer': () => { pdgVerrouiller(); location.hash = '#/tableau'; toast('Espace privé fermé · votre session reste ouverte'); },
   'pdg-alerte-ok': async () => { S.pdgAlerte = null; await db.collection('secrets').doc(S.user.uid).set({ echecs: 0 }, { merge: true }).catch(() => {}); page(); },
   'pdg-verrou': async d => { const m = num(d.k); if (VERROUS.indexOf(m) < 0) return; S.secret = Object.assign({}, S.secret, { verrouMin: m }); S.pdgActif = Date.now(); await ecrire(db.collection('secrets').doc(S.user.uid).set({ verrouMin: m }, { merge: true }), 'Verrouillage de l\'espace après ' + m + ' min'); journaliser('securite', 'Délai de verrouillage de l\'Espace PDG : ' + m + ' min'); page(); },
+  'pdg-rester': async d => { const ok = d.k === '1'; S.secu = Object.assign({}, S.secu, { resterOk: ok }); await ecrire(db.collection('parametres').doc('securite').set({ resterOk: ok, updatedAt: now() }, { merge: true }), ok ? '« Rester connecté » autorisé' : '« Rester connecté » interdit : les appareils suivront le délai d\'inactivité'); journaliser('securite', ok ? 'Rester connecté autorisé' : 'Rester connecté interdit'); page(); },
   'pdg-session': async d => { const m = num(d.k); if (SESSIONS.indexOf(m) < 0) return; S.secu = Object.assign({}, S.secu, { sessionMin: m }); await ecrire(db.collection('parametres').doc('securite').set({ sessionMin: m, updatedAt: now() }, { merge: true }), m ? 'Session générale fermée après ' + (m >= 60 ? (m / 60) + ' h' : m + ' min') + ' sans activité' : 'Session générale : pas de fermeture automatique'); journaliser('securite', 'Délai de la session générale : ' + (m ? m + ' min' : 'jamais')); page(); },
   'pdg-app-type': async d => { const ap = ((S.secret || {}).appareils || []).map(a => a.id === d.id ? Object.assign({}, a, { perso: !a.perso }) : a); await ecrire(db.collection('secrets').doc(S.user.uid).set({ appareils: ap }, { merge: true })); },
   'pdg-app-retirer': async d => { if (!await confirmer('Retirer cet appareil de la liste ? S\'il se reconnecte, il réapparaîtra comme nouvel appareil.', 'Retirer')) return; const ap = ((S.secret || {}).appareils || []).filter(a => a.id !== d.id); await ecrire(db.collection('secrets').doc(S.user.uid).set({ appareils: ap }, { merge: true }), 'Appareil retiré'); },
