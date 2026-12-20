@@ -1686,6 +1686,62 @@ function majWeb(c) {
   d.innerHTML = '<span class="webb-i">' + I('vitrine') + '</span><div class="inst-t"><b>' + n + (n > 1 ? ' nouvelles commandes en ligne' : ' nouvelle commande en ligne') + '</b><span>Reçue' + (n > 1 ? 's' : '') + ' depuis l\'espace visiteur. À rappeler pour confirmer le prix et le délai.</span></div><div class="inst-b"><button class="btn btn-orange" data-act="web-liste">Voir</button></div>';
   c.insertBefore(d, c.firstChild);
 }
+/* ============ v60 : Guide de l'application (avant-propos, formation en images, à propos, affiches QR) ============ */
+/* Les leçons et leurs captures sont produites par le script de captures : vrais écrans de l'application, données de démonstration */
+const GUIDE_LECONS = [{"k":"commande","m":"Comptoir","t":"Prendre une commande au comptoir","d":3,"r":["admin","caissier"],"e":[{"t":"Ouvrez le comptoir","x":"Sur l'accueil, touchez « Nouvelle commande ».","i":"g-commande-1.webp","z":[51.0,43.2,47.9,7.2]},{"t":"Notez le client","x":"Écrivez son nom et son numéro. S'il est déjà venu, l'application le reconnaît.","i":"g-commande-2.webp","z":[9.0,47.1,82.1,5.9]},{"t":"Choisissez le service","x":"Tapez quelques lettres dans la recherche, puis touchez le service voulu.","i":"g-commande-3.webp","z":[9.5,41.7,39.5,16.5]},{"t":"Indiquez la quantité","x":"Le prix se calcule tout seul. Touchez ensuite « Ajouter ».","i":"g-commande-4.webp","z":[13.6,47.2,72.8,5.6]},{"t":"Notez l'acompte, la date, et validez","x":"Écrivez la somme versée par le client et la date de livraison, puis touchez « Valider la commande ».","i":"g-commande-5.webp","z":[9.0,72.5,82.1,5.6]}]},{"k":"devis","m":"Comptoir","t":"Faire un devis","d":2,"r":["admin","caissier"],"e":[{"t":"Préparez comme une commande","x":"Client, service, quantité, puis « Ajouter » : le travail arrive dans le panier.","i":"g-devis-1.webp","z":[13.6,47.2,72.8,5.6]},{"t":"Touchez « Enregistrer le devis »","x":"Au lieu de « Valider la commande ». Rien n'est encaissé : le client reçoit un prix écrit.","i":"g-devis-2.webp","z":[9.0,65.5,82.1,5.6]}]},{"k":"encaisser","m":"Comptoir","t":"Encaisser le reste d'une commande","d":2,"r":["admin","caissier"],"e":[{"t":"Ouvrez la commande","x":"Dans « Commandes », touchez la commande du client.","i":"g-encaisser-1.webp","z":[3.6,53.9,92.8,12.8]},{"t":"Touchez « Encaisser »","x":"La fiche montre ce qui reste à payer.","i":"g-encaisser-2.webp","z":[51.3,87.7,43.6,4.6]},{"t":"Notez la somme reçue","x":"Touchez « Solde », choisissez le mode de paiement, puis « Valider et faire le reçu ».","i":"g-encaisser-3.webp","z":null}]},{"k":"enligne","m":"Comptoir","t":"Traiter une commande reçue en ligne","d":2,"r":["admin","caissier"],"e":[{"t":"Un bandeau vous prévient","x":"Quand un client commande depuis l'espace visiteur, ce bandeau apparaît. Touchez « Voir ».","i":"g-enligne-1.webp","z":[7.7,20.1,84.6,5.6]},{"t":"Appelez le client, puis créez la commande","x":"« WhatsApp » lui écrit. « Créer la commande » ouvre le formulaire déjà rempli.","i":"g-enligne-2.webp","z":[9.0,85.5,46.4,4.6]}]},{"k":"atelier","m":"Atelier","t":"Faire avancer un travail","d":2,"r":["admin","operateur","pao"],"e":[{"t":"Ouvrez l'atelier","x":"Chaque travail est une fiche, rangée par étape : reçue, maquette, impression, finition, prête.","i":"g-atelier-1.webp","z":null},{"t":"Passez à l'étape suivante","x":"Quand votre part est finie, touchez le bouton qui porte le nom de l'étape suivante.","i":"g-atelier-2.webp","z":[62.7,52.4,28.8,4.6]}]},{"k":"livraison","m":"Livraison","t":"Remettre une commande au client","d":2,"r":["admin","caissier","livreur"],"e":[{"t":"Trouvez la commande prête","x":"« Livraisons » montre les travaux terminés. Touchez « Remettre ».","i":"g-livraison-1.webp","z":[38.3,37.4,29.2,4.6]},{"t":"Confirmez la remise","x":"Notez qui reçoit le travail. S'il reste de l'argent à payer, encaissez d'abord.","i":"g-livraison-2.webp","z":[5.1,92.6,89.7,5.6]}]},{"k":"actualiser","m":"Pour tous","t":"Prendre la dernière version","d":1,"r":[],"e":[{"t":"Touchez « Actualiser »","x":"La flèche ronde en haut recharge l'application et prend la dernière version.","i":"g-actualiser-1.webp","z":[56.4,0.6,9.9,5.1]}]},{"k":"visiteur","m":"Direction","t":"Montrer l'espace visiteur à un client","d":2,"r":["admin"],"e":[{"t":"Ouvrez ou envoyez","x":"« Espace visiteur » montre ce que voient vos clients. « Envoyer » partage le lien par WhatsApp.","i":"g-visiteur-1.webp","z":[1.0,46.3,97.9,7.4]},{"t":"Réglez la boutique","x":"En bas de la page « Espace visiteur », choisissez les produits montrés et ceux mis en avant.","i":"g-visiteur-2.webp","z":[9.2,28.9,81.5,8.7]}]}];
+const GUIDE_ONGLETS = [['avant', 'Avant-propos'], ['formation', 'Formation'], ['apropos', 'À propos'], ['affiches', 'Affiches QR']];
+const GUIDE_CONCEPTEUR = 'M. KONÉ Yethonrya Georges Haroun';
+const guideVersion = () => { const x = document.querySelector('script[src*="app.js"]'), m = x && /[?&]v=(\d+)/.exec(x.src); return m ? m[1] : ''; };
+const guideLecons = () => { const r = role(), tout = r === 'pdg' || r === 'admin'; return GUIDE_LECONS.filter(l => tout || !l.r.length || l.r.indexOf(r) >= 0); };
+const guideAdresseClients = () => location.hostname === 'dgimprimerie-ci.github.io' ? 'https://dgimprimerie-ci.github.io' : vitUrl();
+PAGES.guide = function () {
+  const t = GUIDE_ONGLETS.some(x => x[0] === S.f.guideT) ? S.f.guideT : 'avant', E = ent(), wa = (acc().reseaux || {}).whatsapp || E.tel;
+  let corps = '';
+  if (t === 'avant') corps = '<div class="carte carte-pad gd-av"><img src="dg-icone-192.png" alt="" width="64" height="64"><h2>Avant-propos</h2>' +
+    '<p>Une imprimerie se gagne ou se perd dans les détails : une commande notée sur un bout de papier, un acompte oublié, un travail livré sans être payé.</p>' +
+    '<p>J\'ai conçu cette application pour que rien ne se perde. Chaque commande, chaque franc encaissé, chaque feuille de papier y trouve sa place.</p>' +
+    '<p>Elle est faite pour vous, qui l\'utilisez chaque jour au comptoir, à l\'atelier et en livraison. Prenez le temps de suivre la formation : quelques minutes suffisent pour chaque geste.</p>' +
+    '<p class="gd-sg"><b class="no-tr">' + GUIDE_CONCEPTEUR + '</b><br>PDG de DG Imprimerie · Concepteur de l\'application</p></div>' +
+    '<div class="carte carte-pad"><h2>Dans ce guide</h2><div class="gd-som">' +
+    [['formation', 'La formation pas à pas', 'Des leçons courtes, avec une capture d\'écran à chaque étape'], ['apropos', 'À propos de l\'application', 'Son objectif, son rôle, son bien-fondé'], ['affiches', 'Les affiches QR à imprimer', 'Pour vos clients et pour le personnel']].map((x, i) => '<button data-act="guide-t" data-k="' + x[0] + '"><i>' + (i + 1) + '</i><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span>' + I('chevron') + '</button>').join('') + '</div></div>';
+  else if (t === 'formation') {
+    const L = guideLecons(), M = L.map(l => l.m).filter((m, i, a) => a.indexOf(m) === i), m = M.indexOf(S.f.guideM) >= 0 ? S.f.guideM : M[0];
+    corps = '<div class="gd-m" role="tablist">' + M.map(x => '<button role="tab" data-act="guide-m" data-k="' + esc(x) + '" aria-selected="' + (x === m) + '">' + esc(x) + '</button>').join('') + '</div>' +
+      L.filter(l => l.m === m).map((l, n) => { const ouvert = S.f.guideL === l.k;
+        return '<section class="carte gd-l' + (ouvert ? ' ouvert' : '') + '" id="gd-' + l.k + '"><button class="gd-lh" data-act="guide-l" data-k="' + l.k + '" aria-expanded="' + ouvert + '"><i>' + (n + 1) + '</i><span><b>' + esc(l.t) + '</b><small>' + l.e.length + ' étape' + (l.e.length > 1 ? 's' : '') + ' · ' + l.d + ' min</small></span>' + I('chevron') + '</button>' +
+          (ouvert ? '<div class="gd-e">' + l.e.map((e, j) => '<div class="gd-et"><div class="gd-ett"><i>' + (j + 1) + '</i><div><b>' + esc(e.t) + '</b><p>' + esc(e.x) + '</p></div></div>' +
+            '<div class="gd-cap"><img loading="lazy" decoding="async" width="520" height="1040" alt="Capture d\'écran : ' + esc(e.t) + '" src="' + e.i + '">' + (e.z ? '<span class="gd-z" style="left:' + e.z[0] + '%;top:' + e.z[1] + '%;width:' + e.z[2] + '%;height:' + e.z[3] + '%"></span>' : '') + '</div></div>').join('') +
+            '<p class="muet gd-n">Les captures montrent un exemple : les noms et les montants sont inventés.</p></div>' : '') + '</section>'; }).join('');
+  } else if (t === 'apropos') corps = '<div class="carte carte-pad"><h2>À propos</h2><div class="gd-ap">' +
+    [['Application', 'DG Imprimerie · Gestion'], ['Version', guideVersion() || '—'], ['Concepteur', GUIDE_CONCEPTEUR], ['Entreprise', E.nom + (E.adresse ? ', ' + E.adresse : '')], ['Contact', wa ? 'WhatsApp ' + wa : (E.email || '—')]].map(x => '<div><small>' + x[0] + '</small><b' + (x[0] === 'Concepteur' ? ' class="no-tr"' : '') + '>' + esc(x[1]) + '</b></div>').join('') + '</div></div>' +
+    '<div class="carte carte-pad gd-pq"><h3>Son objectif</h3><p>Suivre chaque travail de la commande à la livraison, et chaque franc de l\'encaissement à la caisse.</p>' +
+    '<h3>Son rôle</h3><p>Remplacer les cahiers et les papiers volants par un seul outil, sur téléphone et sur ordinateur : commandes, devis, atelier, livraisons, caisse, stock, personnel.</p>' +
+    '<h3>Son bien-fondé</h3><p>Moins d\'oublis, des prix justes, des comptes clairs, et des clients mieux servis. Chacun voit ce qu\'il a à faire, et la direction voit où en est l\'imprimerie.</p>' +
+    '<h3>Ce qu\'elle offre aussi aux clients</h3><p>Un espace visiteur pour voir les prix, commander en ligne, suivre sa commande et acheter les documents de la boutique.</p></div>';
+  else corps = '<div class="grille g2">' +
+    [['clients', 'Affiche pour vos clients', 'Elle mène à l\'espace visiteur : prix, commande en ligne, boutique. À coller sur la vitre, au comptoir, à glisser avec les livraisons.', guideAdresseClients()],
+     ['personnel', 'Affiche pour le personnel', 'Elle sert à installer l\'application sur le téléphone d\'un employé. À afficher à l\'atelier. Le mot de passe se remet de vive voix.', lienAppli()]].map(x =>
+      '<div class="carte carte-pad gd-af"><div class="gd-afv"><canvas class="gd-qr" data-u="' + esc(x[3]) + '" width="220" height="220" aria-label="Code QR"></canvas></div><h2>' + x[1] + '</h2><p class="muet">' + x[2] + '</p><p class="gd-u">' + esc(x[3].replace(/^https:\/\//, '')) + '</p>' +
+      '<div class="actions">' + btn('Imprimer en A4', 'guide-affiche', 'btn-orange', 'imprimer', ' data-k="' + x[0] + '"') + '</div></div>').join('') + '</div>' +
+    '<p class="muet" style="margin-top:12px">Imprimez en couleur, sur une page A4, en cochant « Graphiques d\'arrière-plan » dans la fenêtre d\'impression pour garder les couleurs.</p>';
+  return entete('Guide de l\'application', 'Avant-propos, formation en images, à propos et affiches QR') +
+    '<div class="gd-o" role="tablist">' + GUIDE_ONGLETS.map(x => '<button role="tab" data-act="guide-t" data-k="' + x[0] + '" aria-selected="' + (x[0] === t) + '">' + x[1] + '</button>').join('') + '</div>' + corps;
+};
+POST.guide = c => { $$('.gd-qr', c).forEach(async cv => { try { await chargerScript('qrcode.js', 'qrcode'); dessinerQR(cv, cv.dataset.u, { marge: 1 }); } catch (e) { /* le code QR reste vide hors ligne au premier passage */ } }); };
+async function imprimerAffiche(k) {
+  const pers = k === 'personnel', u = pers ? lienAppli() : guideAdresseClients(), E = ent(), wa = (acc().reseaux || {}).whatsapp || E.tel, hor = vit().horaires;
+  let q; try { q = await qrImage(u, 900, { marge: 1 }); } catch (e) { return toast('Le code QR n\'a pas pu être préparé. Vérifiez la connexion puis réessayez.', true); }
+  const etapes = pers ? [['Ouvrez l\'appareil photo', 'de votre téléphone'], ['Visez le code QR', 'puis touchez le lien'], ['Installez l\'application', '« Ajouter à l\'écran d\'accueil »'], ['Connectez-vous', 'avec vos identifiants']]
+    : [['Ouvrez l\'appareil photo', 'de votre téléphone'], ['Visez le code QR', 'sans appuyer'], ['Touchez le lien', 'qui s\'affiche'], ['Choisissez et commandez', 'en quelques touches']];
+  $('#print-root').innerHTML = '<div class="aff"><div class="aff-h"><img src="dg-icone-192.png" alt=""><div><b><i>DG</i> IMPRIMERIE</b><span>' + esc(E.adresse || 'Abidjan') + '</span></div></div>' +
+    '<div class="aff-b"><h1>' + (pers ? 'L\'application de l\'équipe' : 'Commandez sans vous déplacer') + '</h1><p class="aff-s">' + (pers ? 'Commandes, atelier, livraisons, caisse : tout le travail de l\'imprimerie sur votre téléphone' : 'Nos prix, nos réalisations et la boutique DG Academy sur votre téléphone') + '</p>' +
+    '<div class="aff-q"><img src="' + q + '" alt="Code QR"></div><p class="aff-u">' + esc(u.replace(/^https:\/\//, '').replace(/\/$/, '')) + '</p>' +
+    '<div class="aff-e">' + etapes.map((x, i) => '<div><i>' + (i + 1) + '</i><b>' + x[0] + '</b><span>' + x[1] + '</span></div>').join('') + '</div>' +
+    (pers ? '<p class="aff-n">Vos identifiants vous sont remis par la direction. Ne les partagez pas.</p>' : '') + '</div>' +
+    '<div class="aff-f">' + (wa ? '<b>WhatsApp ' + esc(wa) + '</b>' : '') + (hor && !pers ? '<span>' + esc(hor) + '</span>' : pers ? '<span>Un doute ? Ouvrez « Guide de l\'application » dans le menu « Plus ».</span>' : '') + '</div><div class="aff-c"></div></div>';
+  journaliser('guide', 'Affiche QR imprimée : ' + (pers ? 'personnel' : 'clients'));
+  setTimeout(() => window.print(), 500);
+}
 /* v58 : raccourci « Espace visiteur » sur l'accueil, pour tout le personnel (la page est publique) */
 function majVisiteur(c) {
   if (S.route !== 'tableau' || !vitActive() || $('.acc-vis', c)) return;
@@ -1862,6 +1918,7 @@ function outilsPlus() {
     (fb ? l('message', '#1877F2', 'Page Facebook de l\'imprimerie', '', 'href="' + esc(fb) + '" target="_blank" rel="noopener"') : '') +
     '<button class="ou-l" data-act="guide"><i style="--c:#4F46E5">' + I('livre') + '</i><span><b>Aide et guide d\'utilisation</b><small>Toutes les fiches d\'aide, page par page</small></span>' + I('chevron') + '</button>' +
     l('reglages', '#475569', 'Paramètres', 'Imprimerie, compte, sécurité', 'href="#/parametres"') +
+    l('livre', '#B26A00', 'Guide de l\'application', 'Avant-propos, formation en images, affiches QR', 'href="#/guide"') +
     '<button class="ou-l" data-act="actualiser"><i style="--c:#0F6B3C">' + I('actualiser') + '</i><span><b>Actualiser l\'application</b><small>Recharger et prendre la dernière version</small></span>' + I('chevron') + '</button>' +
     '<button class="ou-l" data-act="changer-util"><i style="--c:#0E7490">' + I('equipe') + '</i><span><b>Changer d\'utilisateur</b><small>Fermer ma session pour un autre collaborateur</small></span>' + I('chevron') + '</button>' +
     '<button class="ou-l ou-s" data-act="deconnexion"><i style="--c:#B42318">' + I('sortie') + '</i><span><b>Se déconnecter</b></span></button></div>';
@@ -6049,6 +6106,10 @@ const ACT = {
     await Promise.race([maj, new Promise(r => setTimeout(r, 3000))]);
     setTimeout(() => location.reload(), 500);
   },
+  'guide-t': d => { S.f.guideT = d.k; page(); window.scrollTo(0, 0); },
+  'guide-m': d => { S.f.guideM = d.k; S.f.guideL = ''; page(); },
+  'guide-l': d => { S.f.guideL = S.f.guideL === d.k ? '' : d.k; page(); const e = document.getElementById('gd-' + d.k); if (e && S.f.guideL) e.scrollIntoView({ block: 'start' }); },
+  'guide-affiche': d => imprimerAffiche(d.k),
   'bout-on': async () => { const on = !bout().on; await sauverBoutique({ on }, on ? 'Boutique montrée dans l\'espace visiteur' : 'Boutique retirée de l\'espace visiteur'); await publierVitrine(false); toast(on ? 'Boutique montrée dans l\'espace visiteur' : 'Boutique cachée de l\'espace visiteur'); page(); },
   'bout-voir': async d => { const P = bout().produits.map(x => Object.assign({}, x)), x = P[+d.k]; if (!x) return; x.on = x.on === false; if (!x.on) x.av = false; await sauverBoutique({ produits: P }); await publierVitrine(false); page(); },
   'bout-av': async d => { const P = bout().produits.map(x => Object.assign({}, x)), x = P[+d.k]; if (!x) return; x.av = !x.av; if (x.av) x.on = true; await sauverBoutique({ produits: P }); await publierVitrine(false); page(); },
