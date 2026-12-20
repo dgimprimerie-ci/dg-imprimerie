@@ -127,6 +127,26 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sco{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
 .sco div{background:#fff;border:1px solid var(--bord);border-radius:14px;padding:12px;font-weight:800;font-size:14.5px}
 .sco div span{display:block;font-weight:400;color:var(--gris);font-size:13px;margin-top:3px}
+/* Votre projet : envoyer un fichier, des notes ou une idée */
+.pj{background:linear-gradient(120deg,#3a2e12,#111);color:#fff;border-radius:18px;padding:20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pj div{flex:1;min-width:200px}.pj h3{margin:0 0 6px;font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:21px;color:var(--orange)}.pj p{margin:0;font-size:15px;line-height:1.45;color:#eee9e0}
+.pj .cmd{flex:none}
+.pjf{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:18px;margin-top:14px}
+.pjf label,.pjf legend{display:block;font-weight:800;font-size:14px;margin:14px 0 6px;padding:0}
+.pjf fieldset{border:0;padding:0;margin:0}
+.pjf input[type=text],.pjf select,.pjf textarea{width:100%;font:inherit;border:1.5px solid var(--bord);border-radius:11px;padding:11px 12px;background:#fff;color:var(--texte);min-height:46px}
+.pjf textarea{min-height:110px;resize:vertical}
+.pjc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pjc label{margin:0;border:1.5px solid var(--bord);border-radius:12px;padding:11px 12px;font-weight:600;font-size:14px;display:flex;gap:8px;align-items:flex-start;cursor:pointer;line-height:1.25}
+.pjc input{margin:2px 0 0;flex:none;accent-color:#B26A00}
+.pjc label:has(input:checked){border-color:var(--orange);background:#FFF6E0}
+.pjf .l2{display:grid;grid-template-columns:1fr;gap:0 10px}
+.pjf .cmd{width:100%;margin-top:18px;min-height:52px;font-size:16px}
+.pje{counter-reset:e;list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.pje li{counter-increment:e;background:#fff;border:1px solid var(--bord);border-radius:12px;padding:11px 12px 11px 50px;position:relative;font-size:14.5px;line-height:1.35}
+.pje li:before{content:counter(e);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:#111;color:var(--orange);display:flex;align-items:center;justify-content:center;font-weight:800}
+html[dir=rtl] .pje li{padding:11px 50px 11px 12px}html[dir=rtl] .pje li:before{left:auto;right:12px}
+@media (min-width:720px){.pjf .l2{grid-template-columns:1fr 1fr}.pjc{grid-template-columns:repeat(4,1fr)}.pje{grid-template-columns:repeat(4,1fr)}.pje li{padding:46px 12px 12px}.pje li:before{top:12px;transform:none}html[dir=rtl] .pje li{padding:46px 12px 12px}}
 /* États */
 .vide,.attente{text-align:center;color:var(--gris);padding:44px 16px;background:#fff;border:1px dashed var(--bord);border-radius:16px}
 .sq{background:linear-gradient(90deg,#ECE8E0 25%,#F6F3EC 37%,#ECE8E0 63%);background-size:400% 100%;animation:brille 1.3s ease infinite;border-radius:16px;aspect-ratio:4/5}
@@ -228,6 +248,20 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
     dvT: ['Votre demande de devis', 'Your quote request', 'طلب عرض سعر'], dvNom: ['Votre nom ou votre établissement', 'Your name or organisation', 'اسمكم أو مؤسستكم'], dvProd: ['Produit souhaité', 'Product', 'المنتج المطلوب'],
     dvQte: ['Quantité', 'Quantity', 'الكمية'], dvDate: ['Pour quand ?', 'Needed by', 'متى تحتاجونه؟'], dvDet: ['Précisions (format, couleurs, pages…)', 'Details (size, colours, pages…)', 'تفاصيل (المقاس، الألوان، الصفحات…)'],
     dvEnv: ['Envoyer sur WhatsApp', 'Send on WhatsApp', 'إرسال عبر واتساب'], dvNote: ['Votre demande part sur notre WhatsApp : vous pourrez y joindre votre fichier. Réponse rapide.', 'Your request is sent to our WhatsApp, where you can attach your file. Quick answer.', 'يُرسل طلبكم إلى واتساب، وهناك يمكنكم إرفاق ملفكم. الرد سريع.'],
+    projet: ['Votre projet', 'Your project', 'مشروعكم'],
+    pjT: ['Un fichier, des notes, une idée ? Envoyez-les-nous.', 'A file, notes, an idea? Send them to us.', 'ملف أو ملاحظات أو فكرة؟ أرسلوها إلينا.'],
+    pjP: ['PDF, document Word, pages écrites à la main, texte en français ou en arabe : nous en faisons un livre, un carnet ou un document prêt à imprimer.', 'PDF, Word document, handwritten pages, text in French or Arabic: we turn it into a book, a notebook or a print-ready document.', 'ملف PDF أو Word أو صفحات مكتوبة باليد، بالفرنسية أو بالعربية: نحوّلها إلى كتاب أو دفتر أو وثيقة جاهزة للطباعة.'],
+    pjB: ['Envoyer mon projet', 'Send my project', 'أرسل مشروعي'],
+    pjQ: ['Qu\'avez-vous déjà ?', 'What do you already have?', 'ماذا لديكم؟'],
+    pj1: ['Un fichier (PDF, Word…)', 'A file (PDF, Word…)', 'ملف (PDF أو Word…)'], pj2: ['Des pages écrites à la main', 'Handwritten pages', 'صفحات مكتوبة باليد'],
+    pj3: ['Un document imprimé à refaire', 'A printed document to redo', 'وثيقة مطبوعة لإعادة إنجازها'], pj4: ['Seulement une idée', 'Just an idea', 'فكرة فقط'],
+    pjNom: ['Votre nom ou votre établissement', 'Your name or organisation', 'اسمكم أو مؤسستكم'], pjFaire: ['Ce que vous voulez obtenir', 'What you want to obtain', 'ما تريدون الحصول عليه'],
+    pjLangue: ['Langue du document', 'Language of the document', 'لغة الوثيقة'], pjQte: ['Quantité souhaitée', 'Quantity', 'الكمية'],
+    pjDesc: ['Décrivez votre projet', 'Describe your project', 'صفوا مشروعكم'], pjDescP: ['Sujet, nombre de pages, format, couleurs, date souhaitée…', 'Subject, number of pages, size, colours, deadline…', 'الموضوع، عدد الصفحات، المقاس، الألوان، الموعد…'],
+    pjEnv: ['Continuer sur WhatsApp', 'Continue on WhatsApp', 'المتابعة عبر واتساب'],
+    pjE1: ['Vous remplissez ce formulaire', 'You fill in this form', 'تملؤون هذا النموذج'], pjE2: ['WhatsApp s\'ouvre avec votre demande déjà rédigée', 'WhatsApp opens with your request already written', 'يُفتح واتساب وطلبكم مكتوب'],
+    pjE3: ['Vous joignez votre fichier ou vos photos avec le trombone', 'You attach your file or photos with the paperclip', 'ترفقون ملفكم أو صوركم'], pjE4: ['Nous vous répondons avec un devis', 'We answer with a quote', 'نجيبكم بعرض سعر'],
+    pjFr: ['Français', 'French', 'الفرنسية'], pjAr: ['Arabe', 'Arabic', 'العربية'], pjFa: ['Français et arabe', 'French and Arabic', 'الفرنسية والعربية'], pjAu: ['Autre', 'Other', 'أخرى'],
     dvAutre: ['Autre (à préciser)', 'Other (please specify)', 'آخر (يُحدَّد)'], copie: ['Lien copié', 'Link copied', 'تم نسخ الرابط']
   };
   var T = function (k) { var v = TX[k]; return v ? v[LG === 'en' ? 1 : LG === 'ar' ? 2 : 0] : k; };
@@ -250,7 +284,7 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
     if ((D.offres || []).length) { $('#offres-t').innerHTML = D.offres.map(function (o) { return '<span>' + esc(o) + '</span>'; }).join(''); $('#offres').hidden = false; }
     var lien = wa(bonjour() + 'je souhaite passer une commande.');
     if (lien) { ['#barre', '#wa-haut', '#wa-hero'].forEach(function (s) { $(s).href = lien; $(s).hidden = false; }); $('#barre-t').innerHTML = 'WhatsApp' + (D.tel ? '<span class="num"> · ' + esc(D.tel) + '</span>' : ''); }
-    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1]].filter(function (x) { return x[2]; });
+    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1], ['projet', T('projet'), 1]].filter(function (x) { return x[2]; });
     if (!L.some(function (x) { return x[0] === onglet; })) onglet = L[0][0];
     $('#onglets').innerHTML = L.map(function (x) { return '<button role="tab" data-o="' + x[0] + '" aria-selected="' + (onglet === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('');
     $('#pied').innerHTML = '<p><b>' + esc(D.nom || 'DG Imprimerie') + '</b></p>' + (D.adresse ? '<p>' + esc(D.adresse) + '</p>' : '') + (D.tel ? '<p>WhatsApp : ' + esc(D.tel) + '</p>' : '') + (D.horaires ? '<p>' + esc(D.horaires) + '</p>' : '') + reseaux();
@@ -276,12 +310,32 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   }
   function rub(titre, o) { return '<div class="rub"><h2>' + esc(titre) + '</h2>' + (o ? '<button data-o="' + o + '">' + esc(T('toutVoir')) + '</button>' : '') + '</div>'; }
   function banniereEcoles() { return '<section class="eco"><div><h3>' + esc(T('ecoT')) + '</h3><p>' + esc(T('ecoP')) + '</p></div><button class="cmd" data-o="ecoles">' + esc(T('ecoles')) + '</button></section>'; }
+  function banniereProjet() { return '<section class="pj"><div><h3>' + esc(T('pjT')) + '</h3><p>' + esc(T('pjP')) + '</p></div><button class="cmd" data-o="projet">' + esc(T('pjB')) + '</button></section>'; }
+  var OBJETS = ['Un livre ou un manuel', 'Un carnet ou un cahier', 'Des bulletins ou des documents scolaires', 'Un document administratif', 'Un mémoire ou un rapport', 'Une affiche, un dépliant ou une carte', 'Autre chose'];
+  function vueProjet() {
+    return '<section class="pj"><div><h3>' + esc(T('pjT')) + '</h3><p>' + esc(T('pjP')) + '</p></div></section>' +
+      '<form class="pjf" id="f-pj"><fieldset><legend>' + esc(T('pjQ')) + '</legend><div class="pjc">' + [1, 2, 3, 4].map(function (n) { return '<label><input type="checkbox" name="a" value="' + esc(TX['pj' + n][0]) + '"><span>' + esc(T('pj' + n)) + '</span></label>'; }).join('') + '</div></fieldset>' +
+      '<label for="pj-n">' + esc(T('pjNom')) + '</label><input type="text" id="pj-n" name="n" maxlength="60" autocomplete="name" required>' +
+      '<div class="l2"><div><label for="pj-o">' + esc(T('pjFaire')) + '</label><select id="pj-o" name="o">' + OBJETS.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select></div>' +
+      '<div><label for="pj-l">' + esc(T('pjLangue')) + '</label><select id="pj-l" name="l">' + [['Français', 'pjFr'], ['Arabe', 'pjAr'], ['Français et arabe', 'pjFa'], ['Autre', 'pjAu']].map(function (x) { return '<option value="' + x[0] + '">' + esc(T(x[1])) + '</option>'; }).join('') + '</select></div></div>' +
+      '<label for="pj-q">' + esc(T('pjQte')) + '</label><input type="text" id="pj-q" name="q" inputmode="numeric" maxlength="12">' +
+      '<label for="pj-d">' + esc(T('pjDesc')) + '</label><textarea id="pj-d" name="d" maxlength="900" placeholder="' + esc(T('pjDescP')) + '"></textarea>' +
+      '<button class="cmd" type="submit">' + esc(T('pjEnv')) + '</button></form>' +
+      '<ol class="pje">' + [1, 2, 3, 4].map(function (n) { return '<li>' + esc(T('pjE' + n)) + '</li>'; }).join('') + '</ol>';
+  }
+  function envoyerProjet(f) {
+    var v = function (k) { return String(f[k].value || '').trim(); }, a = [].slice.call(f.querySelectorAll('[name=a]:checked')).map(function (x) { return x.value; });
+    var t = bonjour() + 'je souhaite vous confier un projet.\n\nNom : ' + v('n') + '\nJe veux obtenir : ' + v('o') + '\nLangue du document : ' + v('l') + (a.length ? '\nJ\'ai déjà : ' + a.join(' ; ') : '') + (v('q') ? '\nQuantité : ' + v('q') : '') + (v('d') ? '\nDescription : ' + v('d') : '') +
+      '\n\nJe vous envoie mon fichier ou mes photos juste après ce message.\n(Projet envoyé depuis l\'espace visiteur)';
+    var l = wa(t); if (!l) return bulle('WhatsApp indisponible');
+    window.open(l, '_blank', 'noopener'); bulle(T('pjE3'));
+  }
   function vueAccueil() {
     var P = (D.prix || []).slice().sort(function (a, b) { return (b.i ? 1 : 0) - (a.i ? 1 : 0); }).slice(0, window.innerWidth >= 1000 ? 8 : 6), Tv = (D.travaux || []).slice(0, 6), L = (D.livres || []).slice(0, window.innerWidth >= 720 ? 8 : 6);
     return (P.length ? rub(T('vitrines'), 'prix') + '<div class="grille">' + P.map(carteProduit).join('') + '</div>' : '') +
       (L.length ? rub(T('biblioT'), 'livres') + rayons(L) : '') +
       (Tv.length ? rub(T('travaux'), 'travaux') + '<div class="ap-g">' + Tv.map(function (x) { return '<button class="ap" data-t="' + esc(x.id) + '" aria-label="' + esc(x.t) + '"><span class="t-img"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(img(x, 400)) + '"></span><span>' + esc(x.t) + '</span></button>'; }).join('') + '</div>' : '') +
-      rub(T('ecoles')) + banniereEcoles() + rub(T('marche')) + etapes() + rub(T('joindre')) + contact();
+      rub(T('projet')) + banniereProjet() + rub(T('ecoles')) + banniereEcoles() + rub(T('marche')) + etapes() + rub(T('joindre')) + contact();
   }
   function vueTravaux() {
     var Tv = D.travaux || [];
@@ -322,7 +376,7 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   function vue() {
     if (D.off) { langue(); $('#onglets').innerHTML = ''; $('#bas').hidden = true; $('#dv-hero').hidden = true; $('#vue').innerHTML = '<div class="vide">La vitrine est momentanément fermée.<br>Merci de revenir bientôt.</div>'; return; }
     cadre();
-    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : vueAccueil();
+    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : onglet === 'projet' ? vueProjet() : vueAccueil();
   }
   function fermerVis() { $('#vis-racine').innerHTML = ''; document.body.style.overflow = ''; if (/^#t=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
   function ouvrir(id) {
@@ -358,7 +412,7 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   function selonAdresse() {
     var h = location.hash, m = /^#t=(.+)$/.exec(h);
     if (m) { onglet = 'travaux'; vue(); ouvrir(decodeURIComponent(m[1])); return; }
-    if (['#prix', '#livres', '#travaux', '#ecoles', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
+    if (['#prix', '#livres', '#travaux', '#ecoles', '#projet', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
     vue();
   }
   document.addEventListener('click', function (e) {
@@ -373,6 +427,7 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
     else if (el.hasAttribute('data-x') || (el.classList.contains('vis') && e.target === el)) fermerVis();
     else if (el.dataset.p) { var x = (D.travaux || []).filter(function (y) { return y.id === el.dataset.p; })[0] || {}; partager(ici(el.dataset.p), x.t || ''); }
   });
+  document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'f-pj') { e.preventDefault(); envoyerProjet(e.target); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('.vis')) fermerVis(); });
   document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.parentNode && (i.parentNode.classList.contains('t-img') || i.parentNode.classList.contains('pc-img'))) i.parentNode.classList.add('ko'); }, true);
   window.addEventListener('hashchange', function () { if (D) selonAdresse(); });
