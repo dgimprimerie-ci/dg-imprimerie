@@ -147,6 +147,22 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pje li:before{content:counter(e);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:#111;color:var(--orange);display:flex;align-items:center;justify-content:center;font-weight:800}
 html[dir=rtl] .pje li{padding:11px 50px 11px 12px}html[dir=rtl] .pje li:before{left:auto;right:12px}
 @media (min-width:720px){.pjf .l2{grid-template-columns:1fr 1fr}.pjc{grid-template-columns:repeat(4,1fr)}.pje{grid-template-columns:repeat(4,1fr)}.pje li{padding:46px 12px 12px}.pje li:before{top:12px;transform:none}html[dir=rtl] .pje li{padding:46px 12px 12px}}
+/* Simulateur de prix et suivi de commande */
+.sim{background:#fff;border:1px solid var(--bord);border-radius:18px;padding:18px}
+.sim label{display:block;font-weight:800;font-size:14px;margin:14px 0 6px}.sim label:first-child{margin-top:0}
+.sim input,.sim select{width:100%;font:inherit;border:1.5px solid var(--bord);border-radius:11px;padding:11px 12px;background:#fff;color:var(--texte);min-height:46px}
+.sim .seg{display:flex;gap:8px}.sim .seg button{flex:1;border:1.5px solid var(--bord);background:#fff;border-radius:11px;min-height:46px;font-weight:800}.sim .seg button[aria-pressed=true]{background:#111;border-color:#111;color:var(--orange)}
+.sim-r{margin-top:16px;background:#111;color:#fff;border-radius:14px;padding:16px;text-align:center}
+.sim-r b{display:block;font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:32px;color:var(--orange);line-height:1.1}
+.sim-r span{display:block;color:#d9d4cb;font-size:14px;margin-top:4px}
+.sim .cmd{width:100%;margin-top:14px;min-height:50px;font-size:16px}
+.sim small{display:block;color:var(--gris);font-size:13px;margin-top:10px;line-height:1.4}
+.sv-e{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:6px}
+.sv-e li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;background:#F1EEE7;color:#8a857c;font-weight:600;font-size:14.5px}
+.sv-e li i{width:24px;height:24px;border-radius:50%;background:#d9d4cb;flex:none;display:flex;align-items:center;justify-content:center;font-style:normal;color:#fff;font-size:13px;font-weight:800}
+.sv-e li.fait{background:var(--vert-p);color:var(--vert)}.sv-e li.fait i{background:var(--vert)}
+.sv-e li.ici{background:#111;color:#fff}.sv-e li.ici i{background:var(--orange);color:#111}
+.sv-m{margin-top:14px;padding:12px;border-radius:11px;background:#FDECEA;color:#8a1c12;font-weight:600;font-size:14.5px}
 /* États */
 .vide,.attente{text-align:center;color:var(--gris);padding:44px 16px;background:#fff;border:1px dashed var(--bord);border-radius:16px}
 .sq{background:linear-gradient(90deg,#ECE8E0 25%,#F6F3EC 37%,#ECE8E0 63%);background-size:400% 100%;animation:brille 1.3s ease infinite;border-radius:16px;aspect-ratio:4/5}
@@ -248,6 +264,16 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
     dvT: ['Votre demande de devis', 'Your quote request', 'طلب عرض سعر'], dvNom: ['Votre nom ou votre établissement', 'Your name or organisation', 'اسمكم أو مؤسستكم'], dvProd: ['Produit souhaité', 'Product', 'المنتج المطلوب'],
     dvQte: ['Quantité', 'Quantity', 'الكمية'], dvDate: ['Pour quand ?', 'Needed by', 'متى تحتاجونه؟'], dvDet: ['Précisions (format, couleurs, pages…)', 'Details (size, colours, pages…)', 'تفاصيل (المقاس، الألوان، الصفحات…)'],
     dvEnv: ['Envoyer sur WhatsApp', 'Send on WhatsApp', 'إرسال عبر واتساب'], dvNote: ['Votre demande part sur notre WhatsApp : vous pourrez y joindre votre fichier. Réponse rapide.', 'Your request is sent to our WhatsApp, where you can attach your file. Quick answer.', 'يُرسل طلبكم إلى واتساب، وهناك يمكنكم إرفاق ملفكم. الرد سريع.'],
+    simul: ['Estimer un prix', 'Estimate a price', 'تقدير السعر'], suivi: ['Suivre ma commande', 'Track my order', 'تتبع طلبي'],
+    siProd: ['Produit', 'Product', 'المنتج'], siQte: ['Quantité', 'Quantity', 'الكمية'], siImp: ['Impression', 'Printing', 'الطباعة'], siNb: ['Noir et blanc', 'Black and white', 'أبيض وأسود'], siCo: ['Couleur', 'Colour', 'ألوان'],
+    siEst: ['Estimation', 'Estimate', 'تقدير'], siSoit: ['soit', 'i.e.', 'أي'], siPar: ['par', 'per', 'لكل'],
+    siNote: ['Estimation indicative, calculée sur nos prix publics. Le prix exact dépend de votre fichier, du papier et des finitions : il vous est confirmé dans le devis.', 'Indicative estimate based on our public prices. The exact price depends on your file, paper and finishing: it is confirmed in the quote.', 'تقدير تقريبي حسب أسعارنا المعلنة. السعر الدقيق يتوقف على ملفكم والورق والتشطيب، ويُؤكَّد في عرض السعر.'],
+    siDevis: ['Recevoir le devis exact', 'Get the exact quote', 'احصل على عرض السعر الدقيق'],
+    svNum: ['Numéro de commande', 'Order number', 'رقم الطلب'], svTel: ['4 derniers chiffres de votre téléphone', 'Last 4 digits of your phone', 'آخر 4 أرقام من هاتفكم'], svVoir: ['Voir où en est ma commande', 'See my order status', 'عرض حالة طلبي'],
+    svNon: ['Commande introuvable. Vérifiez le numéro inscrit sur votre reçu et les 4 derniers chiffres du téléphone donné à la commande.', 'Order not found. Check the number on your receipt and the last 4 digits of the phone given with the order.', 'الطلب غير موجود. تحققوا من الرقم المكتوب في الوصل ومن آخر 4 أرقام من الهاتف.'],
+    svNote: ['Le numéro figure sur votre reçu. Seule l\'étape de fabrication est affichée.', 'The number is on your receipt. Only the production stage is shown.', 'الرقم موجود في الوصل. تُعرض مرحلة الإنجاز فقط.'],
+    sv0: ['Commande reçue', 'Order received', 'تم استلام الطلب'], sv1: ['Maquette en préparation', 'Proof in preparation', 'النموذج قيد الإعداد'], sv2: ['Maquette validée', 'Proof approved', 'تمت الموافقة على النموذج'], sv3: ['En impression', 'Printing', 'قيد الطباعة'],
+    sv4: ['En finition', 'Finishing', 'قيد التشطيب'], sv5: ['Prête à retirer', 'Ready for pick-up', 'جاهزة للاستلام'], sv6: ['Livrée', 'Delivered', 'تم التسليم'],
     projet: ['Votre projet', 'Your project', 'مشروعكم'],
     pjT: ['Un fichier, des notes, une idée ? Envoyez-les-nous.', 'A file, notes, an idea? Send them to us.', 'ملف أو ملاحظات أو فكرة؟ أرسلوها إلينا.'],
     pjP: ['PDF, document Word, pages écrites à la main, texte en français ou en arabe : nous en faisons un livre, un carnet ou un document prêt à imprimer.', 'PDF, Word document, handwritten pages, text in French or Arabic: we turn it into a book, a notebook or a print-ready document.', 'ملف PDF أو Word أو صفحات مكتوبة باليد، بالفرنسية أو بالعربية: نحوّلها إلى كتاب أو دفتر أو وثيقة جاهزة للطباعة.'],
@@ -284,7 +310,7 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
     if ((D.offres || []).length) { $('#offres-t').innerHTML = D.offres.map(function (o) { return '<span>' + esc(o) + '</span>'; }).join(''); $('#offres').hidden = false; }
     var lien = wa(bonjour() + 'je souhaite passer une commande.');
     if (lien) { ['#barre', '#wa-haut', '#wa-hero'].forEach(function (s) { $(s).href = lien; $(s).hidden = false; }); $('#barre-t').innerHTML = 'WhatsApp' + (D.tel ? '<span class="num"> · ' + esc(D.tel) + '</span>' : ''); }
-    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1], ['projet', T('projet'), 1]].filter(function (x) { return x[2]; });
+    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1], ['projet', T('projet'), 1], ['simul', T('simul'), tarifes().length], ['suivi', T('suivi'), D.sv ? 1 : 0]].filter(function (x) { return x[2]; });
     if (!L.some(function (x) { return x[0] === onglet; })) onglet = L[0][0];
     $('#onglets').innerHTML = L.map(function (x) { return '<button role="tab" data-o="' + x[0] + '" aria-selected="' + (onglet === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('');
     $('#pied').innerHTML = '<p><b>' + esc(D.nom || 'DG Imprimerie') + '</b></p>' + (D.adresse ? '<p>' + esc(D.adresse) + '</p>' : '') + (D.tel ? '<p>WhatsApp : ' + esc(D.tel) + '</p>' : '') + (D.horaires ? '<p>' + esc(D.horaires) + '</p>' : '') + reseaux();
@@ -310,6 +336,48 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   }
   function rub(titre, o) { return '<div class="rub"><h2>' + esc(titre) + '</h2>' + (o ? '<button data-o="' + o + '">' + esc(T('toutVoir')) + '</button>' : '') + '</div>'; }
   function banniereEcoles() { return '<section class="eco"><div><h3>' + esc(T('ecoT')) + '</h3><p>' + esc(T('ecoP')) + '</p></div><button class="cmd" data-o="ecoles">' + esc(T('ecoles')) + '</button></section>'; }
+  /* ----- Simulateur : uniquement les produits dont l'imprimerie a publié le prix ----- */
+  function tarifes() { return (D.prix || []).filter(function (p) { return p.t && (p.t.p > 0 || (p.t.pl || []).length); }); }
+  var SIM = { n: '', q: 100, c: false };
+  function prixUnit(t, q, coul) {
+    var base = coul && (t.c > 0 || (t.cl || []).length) ? t.c : t.p, L = (coul && (t.c > 0 || (t.cl || []).length) ? t.cl : t.pl) || [], pu = base;
+    L.forEach(function (x) { if (q >= x[0]) pu = x[1]; });
+    if (!(pu > 0) && L.length) pu = L[0][1];
+    return pu > 0 ? pu : 0;
+  }
+  function simResultat() {
+    var p = tarifes().filter(function (x) { return x.n === SIM.n; })[0]; if (!p) return '';
+    var q = Math.max(1, Math.min(1000000, Math.round(Number(SIM.q) || 0))), pu = prixUnit(p.t, q, SIM.c), tot = pu * q;
+    var c = wa(bonjour() + 'je souhaite un devis exact.\n\nProduit : ' + p.n + '\nQuantité : ' + q + (p.t.c > 0 || (p.t.cl || []).length ? '\nImpression : ' + (SIM.c ? 'couleur' : 'noir et blanc') : '') + '\nEstimation vue sur votre espace visiteur : ' + fcfa(tot) + '\n\n(Demande envoyée depuis le simulateur)');
+    return '<div class="sim-r"><span>' + esc(T('siEst')) + '</span><b>' + fcfa(tot) + ' CFA</b><span>' + esc(T('siSoit')) + ' ' + fcfa(pu) + ' ' + esc(T('siPar')) + ' ' + esc(p.u || 'unité') + '</span></div>' +
+      (c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">' + esc(T('siDevis')) + '</a>' : '<button class="cmd" data-devis="' + esc(p.n) + '">' + esc(T('siDevis')) + '</button>') + '<small>' + esc(T('siNote')) + '</small>';
+  }
+  function vueSimul() {
+    var P = tarifes(); if (!P.some(function (x) { return x.n === SIM.n; })) SIM.n = P[0] ? P[0].n : '';
+    var p = P.filter(function (x) { return x.n === SIM.n; })[0], coul = p && (p.t.c > 0 || (p.t.cl || []).length);
+    if (!coul) SIM.c = false;
+    return '<div class="rub"><h2>' + esc(T('simul')) + '</h2></div><div class="sim" id="sim"><label for="si-p">' + esc(T('siProd')) + '</label><select id="si-p">' + P.map(function (x) { return '<option' + (x.n === SIM.n ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join('') + '</select>' +
+      '<label for="si-q">' + esc(T('siQte')) + (p && p.u ? ' (' + esc(p.u) + ')' : '') + '</label><input id="si-q" inputmode="numeric" maxlength="7" value="' + esc(SIM.q) + '">' +
+      (coul ? '<label>' + esc(T('siImp')) + '</label><div class="seg"><button type="button" data-si-c="0" aria-pressed="' + !SIM.c + '">' + esc(T('siNb')) + '</button><button type="button" data-si-c="1" aria-pressed="' + SIM.c + '">' + esc(T('siCo')) + '</button></div>' : '') +
+      '<div id="si-r">' + simResultat() + '</div></div>';
+  }
+  /* ----- Suivi : même calcul de clé que dans l'application ; seule l'étape est connue de cette page ----- */
+  function cleSuivi(numero, fin4) {
+    var t = String(numero || '').toUpperCase().replace(/[^A-Z0-9]/g, '') + '|' + String(fin4 || '') + '|dg', h1 = 0xdeadbeef ^ 53, h2 = 0x41c6ce57 ^ 53;
+    for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function vueSuivi() {
+    return '<div class="rub"><h2>' + esc(T('suivi')) + '</h2></div><form class="sim" id="f-sv"><label for="sv-n">' + esc(T('svNum')) + '</label><input id="sv-n" name="n" maxlength="24" autocapitalize="characters" autocomplete="off" required>' +
+      '<label for="sv-t">' + esc(T('svTel')) + '</label><input id="sv-t" name="t" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required>' +
+      '<button class="cmd" type="submit">' + esc(T('svVoir')) + '</button><div id="sv-r" role="status"></div><small>' + esc(T('svNote')) + '</small></form>';
+  }
+  function suivre(f) {
+    var e = (D.sv || {})[cleSuivi(f.n.value, String(f.t.value || '').replace(/\D/g, ''))], z = $('#sv-r');
+    if (typeof e !== 'number' || e < 0 || e > 6) { z.innerHTML = '<div class="sv-m">' + esc(T('svNon')) + '</div>'; return; }
+    z.innerHTML = '<ol class="sv-e">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<li class="' + (i < e ? 'fait' : i === e ? 'ici' : '') + '"><i>' + (i < e ? '✓' : i + 1) + '</i>' + esc(T('sv' + i)) + '</li>'; }).join('') + '</ol>';
+  }
   function banniereProjet() { return '<section class="pj"><div><h3>' + esc(T('pjT')) + '</h3><p>' + esc(T('pjP')) + '</p></div><button class="cmd" data-o="projet">' + esc(T('pjB')) + '</button></section>'; }
   var OBJETS = ['Un livre ou un manuel', 'Un carnet ou un cahier', 'Des bulletins ou des documents scolaires', 'Un document administratif', 'Un mémoire ou un rapport', 'Une affiche, un dépliant ou une carte', 'Autre chose'];
   function vueProjet() {
@@ -376,7 +444,7 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   function vue() {
     if (D.off) { langue(); $('#onglets').innerHTML = ''; $('#bas').hidden = true; $('#dv-hero').hidden = true; $('#vue').innerHTML = '<div class="vide">La vitrine est momentanément fermée.<br>Merci de revenir bientôt.</div>'; return; }
     cadre();
-    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : onglet === 'projet' ? vueProjet() : vueAccueil();
+    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : onglet === 'projet' ? vueProjet() : onglet === 'simul' ? vueSimul() : onglet === 'suivi' ? vueSuivi() : vueAccueil();
   }
   function fermerVis() { $('#vis-racine').innerHTML = ''; document.body.style.overflow = ''; if (/^#t=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
   function ouvrir(id) {
@@ -412,11 +480,12 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
   function selonAdresse() {
     var h = location.hash, m = /^#t=(.+)$/.exec(h);
     if (m) { onglet = 'travaux'; vue(); ouvrir(decodeURIComponent(m[1])); return; }
-    if (['#prix', '#livres', '#travaux', '#ecoles', '#projet', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
+    if (['#prix', '#livres', '#travaux', '#ecoles', '#projet', '#simul', '#suivi', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
     vue();
   }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-o],[data-f],[data-g],[data-t],[data-x],[data-p],[data-devis],[data-lg],[data-partage-page],.vis') : null; if (!el) return;
+    var el = e.target.closest ? e.target.closest('[data-o],[data-f],[data-g],[data-t],[data-x],[data-p],[data-devis],[data-lg],[data-partage-page],[data-si-c],.vis') : null; if (!el) return;
+    if (el.hasAttribute('data-si-c')) { SIM.c = el.getAttribute('data-si-c') === '1'; vue(); return; }
     if (el.dataset.lg) { LG = el.dataset.lg; try { localStorage.setItem('dg-vit-lg', LG); } catch (x) { /* rien */ } if (D) vue(); else langue(); }
     else if (el.hasAttribute('data-devis')) devis(el.getAttribute('data-devis') || '');
     else if (el.hasAttribute('data-partage-page')) { e.preventDefault(); partager(location.origin + location.pathname, ''); }
@@ -427,7 +496,9 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
     else if (el.hasAttribute('data-x') || (el.classList.contains('vis') && e.target === el)) fermerVis();
     else if (el.dataset.p) { var x = (D.travaux || []).filter(function (y) { return y.id === el.dataset.p; })[0] || {}; partager(ici(el.dataset.p), x.t || ''); }
   });
-  document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'f-pj') { e.preventDefault(); envoyerProjet(e.target); } });
+  document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'f-pj') { e.preventDefault(); envoyerProjet(e.target); } else if (e.target && e.target.id === 'f-sv') { e.preventDefault(); suivre(e.target); } });
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'si-q') { SIM.q = e.target.value; $('#si-r').innerHTML = simResultat(); } });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'si-p') { SIM.n = e.target.value; vue(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('.vis')) fermerVis(); });
   document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.parentNode && (i.parentNode.classList.contains('t-img') || i.parentNode.classList.contains('pc-img'))) i.parentNode.classList.add('ko'); }, true);
   window.addEventListener('hashchange', function () { if (D) selonAdresse(); });
@@ -443,6 +514,11 @@ html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
       if (x.ig) d.ig = x.ig; if (x.yt) d.yt = x.yt;
       (d.prix || []).forEach(function (p) { var k = x.i && x.i[p.n]; if (typeof k === 'string') p.i = k; });
       (d.travaux || []).forEach(function (w) { var k = x.ds && x.ds[w.id]; if (typeof k === 'string') w.ds = k; });
+    }
+    var y = null; try { y = JSON.parse(((doc.fields || {}).y || {}).stringValue || 'null'); } catch (e3) { y = null; }
+    if (y && y.v === 1 && !d.off) {
+      (d.prix || []).forEach(function (p) { var k = y.t && y.t[p.n]; if (k && typeof k === 'object' && p.p) p.t = { p: Number(k.p) || 0, pl: Array.isArray(k.pl) ? k.pl : [], c: Number(k.c) || 0, cl: Array.isArray(k.cl) ? k.cl : [] }; });
+      if (y.s && typeof y.s === 'object') d.sv = y.s;
     }
     var avant = JSON.stringify(D); D = d; try { localStorage.setItem('dg-vitrine', JSON.stringify(d)); } catch (e) { /* rien */ }
     if (JSON.stringify(D) !== avant && !$('.vis')) selonAdresse(); else if (JSON.stringify(D) !== avant) cadre();

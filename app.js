@@ -535,7 +535,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
-  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (!estAssocie()) {
@@ -5136,13 +5136,35 @@ function vitrineExtras() {
   reals().slice(0, 200).forEach(x => { if (x.desc) ds[String(x.id)] = court(x.desc, 220); });
   return JSON.stringify({ v: 1, ig: lienSur(R.instagram), yt: lienSur(R.youtube), i, ds });
 }
-const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras();
+/* v56 : simulateur de prix et suivi de commande, dans un troisième champ « y ». Les champs « j » et « x » restent figés, pour la même raison que plus haut.
+   Suivi : on ne publie que l'étape de la commande, sous une clé calculée à partir du numéro et des 4 derniers chiffres du téléphone du client. Ni nom, ni montant. */
+function cleSuivi(numero, fin4) {
+  const t = String(numero || '').toUpperCase().replace(/[^A-Z0-9]/g, '') + '|' + String(fin4 || '') + '|dg';
+  let h1 = 0xdeadbeef ^ 53, h2 = 0x41c6ce57 ^ 53;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+function vitrineY() {
+  if (vit().on === false) return '';
+  const court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n), t = {}, sv = {};
+  const pal = L => (L || []).filter(x => num(x.min) > 0 && num(x.prix) > 0).sort((a, b) => num(a.min) - num(b.min)).map(x => [num(x.min), num(x.prix)]);
+  S.data.produits.filter(p => p.actif !== false && vitChoix(p) === 'prix').sort((a, b) => String(a.nom).localeCompare(String(b.nom))).forEach(p => {
+    const o = { p: num(p.prix), pl: pal(p.paliers) }; if (num(p.prixCouleur) > 0 || pal(p.paliersCouleur).length) { o.c = num(p.prixCouleur); o.cl = pal(p.paliersCouleur); }
+    if (o.p > 0 || o.pl.length) t[court(p.nom, 70)] = o;
+  });
+  (S.data.commandes || []).filter(c => c.type === 'commande' && c.numero && c.statut !== 'annulée' && ETAPES.indexOf(c.statut) >= 0).slice().sort((a, b) => String(b.numero).localeCompare(String(a.numero))).slice(0, 300)
+    .sort((a, b) => String(a.numero).localeCompare(String(b.numero))).forEach(c => { const tel = String(c.clientTel || '').replace(/\D/g, ''); if (tel.length >= 4) sv[cleSuivi(c.numero, tel.slice(-4))] = ETAPES.indexOf(c.statut); });
+  return JSON.stringify({ v: 1, t, s: sv });
+}
+const vitAJour = () => !!S.vitPub && S.vitPub.ok === true && S.vitPub.j === JSON.stringify(vitrineContenu()) && (S.vitPub.x || '') === vitrineExtras() && (S.vitPub.y || '') === vitrineY();
 /* Publie la vitrine si elle a changé. manuel = true : on prévient l'utilisateur du résultat. */
 async function publierVitrine(manuel) {
   if (!estAdmin() || !S.vitPub) return false;
-  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras();
-  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
-  try { await db.collection('vitrine').doc('public').set({ j, x, maj: new Date().toISOString() }); S.vitPub = { ok: true, j, x }; if (manuel) toast('Vitrine mise à jour'); return true; }
+  const j = JSON.stringify(vitrineContenu()), x = vitrineExtras(), y = vitrineY();
+  if (S.vitPub.ok === true && S.vitPub.j === j && (S.vitPub.x || '') === x && (S.vitPub.y || '') === y) { if (manuel) toast('La vitrine est déjà à jour'); return true; }
+  /* merge : on ne touche qu'aux champs connus de cette version ; un champ ajouté par une version plus récente est conservé */
+  try { await db.collection('vitrine').doc('public').set({ j, x, y, maj: new Date().toISOString() }, { merge: true }); S.vitPub = { ok: true, j, x, y }; if (manuel) toast('Vitrine mise à jour'); return true; }
   catch (e) { S.vitPub = { ok: false, j: '' }; if (manuel) toast('La vitrine n\'est pas encore ouverte au public (autorisation à activer).', true); return false; }
 }
 let vitMinuterie = 0;
