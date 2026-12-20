@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DG Imprimerie · Espace visiteur</title>
+<meta name="description" content="DG Imprimerie, Abidjan : impression, édition scolaire, reliure, bulletins, cartes, livres. Découvrez nos vitrines, nos réalisations et demandez un devis sur WhatsApp.">
+<meta name="theme-color" content="#111111">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DG Imprimerie · Espace visiteur">
+<meta property="og:description" content="Nos vitrines, nos réalisations, notre bibliothèque. Demandez votre devis sur WhatsApp.">
+<meta property="og:image" content="https://dgimprimerie-ci.github.io/dg-imprimerie/dg-icone-512.png">
+<link rel="icon" href="dg-icone-192.png">
+<link rel="apple-touch-icon" href="dg-icone-180.png">
+<style>
+@font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(archivo-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(archivo-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:800;font-display:swap;src:url(archivo-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo Black";font-weight:400;font-display:swap;src:url(archivo-black-latin-400-normal.woff2) format("woff2")}
+:root{--noir:#111;--orange:#F5A623;--orange-f:#E0821A;--fond:#FAF8F3;--carte:#fff;--bord:#E6E1D8;--texte:#1A1A1A;--gris:#5F5B55;--vert:#0F6B3C;--vert-p:#E5F3EA;--wa:#25D366;--wa-t:#0B3D1F}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+.cadre{max-width:1120px;margin:0 auto;padding:0 16px}
+/* En-tête */
+.tete{background:var(--noir);color:#fff;position:sticky;top:0;z-index:20}
+.tete .cadre{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:64px}
+.marque{display:flex;align-items:center;gap:10px;text-decoration:none;min-width:0}
+.marque img{width:40px;height:40px;border-radius:10px;display:block;flex:none}
+.marque b{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:19px;letter-spacing:.04em;color:#fff;white-space:nowrap}
+.marque b i{font-style:normal;color:var(--orange)}
+.marque span{display:block;font-size:12.5px;color:#cfcac2;font-weight:600;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tete-d{display:flex;align-items:center;gap:8px;flex:none}
+.lg{display:flex;border:1px solid #5a4a1e;border-radius:999px;overflow:hidden}
+.lg button{background:none;border:0;color:#cfcac2;font-weight:800;font-size:12.5px;padding:7px 9px;min-height:34px}
+.lg button[aria-pressed=true]{background:var(--orange);color:#111}
+.tete-wa{display:none;background:var(--wa);color:var(--wa-t);font-weight:800;text-decoration:none;padding:10px 16px;border-radius:999px;white-space:nowrap}
+/* Bandeau d'accueil */
+.hero{background:radial-gradient(circle at 85% 0%,#3a2e12,#0b0b0b 70%);color:#fff;border-radius:22px;padding:26px 22px 24px;margin:16px 0 0;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,#1EA0E6 0 25%,#E5007E 25% 50%,#FFD400 50% 75%,#fff 75%)}
+.hero h1{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;color:var(--orange);font-size:clamp(26px,5.4vw,46px);line-height:1.08;margin:0 0 10px;position:relative;max-width:22em}
+.hero p{margin:0;font-size:clamp(16px,2.4vw,20px);color:#eee9e0;max-width:34em;position:relative}
+.hero .hor{display:inline-block;margin-top:14px;font-size:14px;font-weight:600;background:#ffffff1a;border-radius:999px;padding:6px 12px;position:relative}
+.hero-b{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;position:relative}
+.hero-b .cmd,.hero-b .wab{flex:1;min-width:140px;max-width:260px;white-space:nowrap;font-size:15px;padding-left:10px;padding-right:10px}
+.wab{background:var(--wa);color:var(--wa-t);font-weight:800;text-decoration:none;border-radius:11px;padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.offres{margin:10px 0 14px;background:var(--orange);border-radius:14px;overflow:hidden;display:flex;align-items:stretch}
+.offres b{background:#111;color:var(--orange);font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;padding:10px 12px;display:flex;align-items:center;flex:none}
+.offres div{overflow:hidden;flex:1;display:flex;align-items:center}
+.offres p{margin:0;white-space:nowrap;padding-left:100%;animation:defile 26s linear infinite;font-weight:800;color:#111}
+.offres p span{margin-right:48px}
+@keyframes defile{to{transform:translateX(-100%)}}
+/* Onglets */
+.onglets{display:flex;gap:8px;overflow-x:auto;padding:12px 0;scrollbar-width:none;position:sticky;top:64px;background:var(--fond);z-index:10}
+.onglets::-webkit-scrollbar{display:none}
+.onglets button{border:1.5px solid var(--bord);background:#fff;border-radius:999px;padding:9px 16px;font-weight:800;font-size:15px;color:var(--gris);white-space:nowrap;min-height:44px;transition:background .18s,color .18s,transform .12s}
+.onglets button[aria-selected=true]{background:var(--noir);border-color:var(--noir);color:var(--orange)}
+.onglets button:active{transform:scale(.96)}
+.puces{display:flex;gap:6px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
+.puces::-webkit-scrollbar{display:none}
+.puces button{border:1px solid var(--bord);background:#fff;border-radius:999px;padding:7px 13px;font-weight:600;font-size:14px;color:var(--gris);white-space:nowrap;min-height:38px}
+.puces button[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#111}
+/* Titres de rubrique */
+.rub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 0 10px}
+.rub h2{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:clamp(19px,3vw,25px);margin:0;line-height:1.15}
+.rub button{background:none;border:0;color:#8a4f00;font-weight:800;font-size:14px;padding:6px 0;white-space:nowrap;text-decoration:underline}
+/* Travaux */
+.grille{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.t,.pc{background:var(--carte);border:1px solid var(--bord);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;animation:monte .45s both}
+@keyframes monte{from{opacity:0;transform:translateY(10px)}}
+.t-img{aspect-ratio:4/3;background:#ECE8E0;border:0;padding:0;display:block;width:100%;position:relative;overflow:hidden}
+.t-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}
+.t:hover .t-img img,.pc:hover .pc-img img{transform:scale(1.04)}
+.t-img.ko:after{content:"Image indisponible";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--gris);font-size:13px;font-weight:600}
+.t-img.ko img{display:none}
+.t-txt{background:var(--vert-p);padding:9px 12px 10px;flex:1}
+.t-txt b{display:block;color:var(--vert);font-weight:800;font-size:16.5px;line-height:1.2}
+.t-txt span{display:block;color:#3c5446;font-size:13.5px;margin-top:2px}
+.t-bas{padding:10px 12px;display:flex;justify-content:flex-end}
+.cmd{background:var(--orange);color:#111;font-weight:800;text-decoration:none;border:0;border-radius:11px;padding:10px 16px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s,background .18s}
+.cmd:hover{background:#ffb53d}.cmd:active{transform:scale(.96)}
+.t-bas .cmd{width:100%}
+/* Vitrines : produits en cartes */
+.pc-img{aspect-ratio:1/1;background:#fff;display:block;overflow:hidden;position:relative;border-bottom:1px solid var(--bord)}
+.pc-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}
+.pc-img.vide{background:linear-gradient(150deg,#1b1b1b,#3a2e12);display:flex;align-items:center;justify-content:center}
+.pc-img.vide i{font-style:normal;font-family:"Archivo Black",Archivo,sans-serif;font-size:44px;color:var(--orange)}
+.pc-img.ko img{display:none}.pc-img.ko{background:linear-gradient(150deg,#1b1b1b,#3a2e12)}
+.pc-t{padding:10px 12px 4px;flex:1}
+.pc-t b{display:block;font-weight:800;font-size:15.5px;line-height:1.2}
+.pc-t em{font-style:normal;display:block;font-size:14px;color:var(--gris);margin-top:3px}
+.pc-t em strong{color:#8a4f00;font-weight:800;font-size:15.5px}
+.pc .t-bas{padding-top:8px}
+.note{color:var(--gris);font-size:14px;margin:0 0 14px}
+/* Bibliothèque : rayonnages */
+.bib{background:linear-gradient(#2a1d10,#170f07);border-radius:18px;padding:18px 12px 4px}
+.ray{display:flex;gap:12px;justify-content:center;align-items:flex-end;flex-wrap:wrap;border-bottom:10px solid #6b4a22;box-shadow:0 6px 0 #3f2b12;padding:0 4px;margin-bottom:22px}
+.bk{width:86px;border:0;background:none;padding:0;text-align:center;color:#e9dcc6}
+.bk i{display:flex;align-items:center;justify-content:center;width:86px;height:116px;border-radius:3px 7px 7px 3px;padding:8px 7px 8px 12px;font-style:normal;font-weight:800;font-size:10.5px;line-height:1.15;color:#fff;box-shadow:4px 0 8px rgba(0,0,0,.5),inset 6px 0 0 rgba(0,0,0,.22);overflow:hidden;overflow-wrap:break-word;hyphens:auto;transition:transform .2s}
+.bk:hover i{transform:translateY(-6px)}
+.bk span{display:block;font-size:11px;line-height:1.2;padding:5px 0 7px;font-weight:600}
+.livre .t-img{aspect-ratio:3/4;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;color:#fff;text-align:center;cursor:default}
+.livre .t-img i{width:46px;height:46px;border-radius:50%;background:var(--orange);margin-bottom:12px;flex:none}
+.livre .t-img strong{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:15px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.livre .t-bas{flex-direction:column;align-items:stretch;gap:6px}
+.livre .t-bas .cmd{width:100%}
+.livre .pl{font-weight:800;color:#8a4f00}
+/* Aperçu des réalisations */
+.ap-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ap{border:0;padding:0;background:#fff;border-radius:12px;overflow:hidden;text-align:left;border:1px solid var(--bord)}
+.ap .t-img{aspect-ratio:1/1}
+.ap span{display:block;padding:6px 8px 8px;font-size:12.5px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Espace écoles, étapes, contact */
+.eco{border-radius:18px;background:linear-gradient(120deg,#0E4D92,#1E8E4E);color:#fff;padding:20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.eco div{flex:1;min-width:200px}.eco h3{margin:0 0 6px;font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;font-size:21px}.eco p{margin:0;font-size:15px;line-height:1.45}
+.eco .cmd{flex:none}
+.etp{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.etp div{background:#fff;border:1px solid var(--bord);border-radius:14px;padding:14px 12px}
+.etp u{display:flex;text-decoration:none;width:30px;height:30px;border-radius:50%;background:#111;color:var(--orange);align-items:center;justify-content:center;font-weight:800;margin-bottom:8px}
+.etp b{display:block;font-size:15px;line-height:1.2}.etp span{display:block;color:var(--gris);font-size:13.5px;margin-top:3px}
+.ct{background:#111;color:#fff;border-radius:18px;padding:20px}
+.ct h3{margin:0 0 8px;font-size:19px}.ct p{margin:0 0 5px;color:#d9d4cb;font-size:15px}
+.res{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.res a{color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:9px 15px;min-height:40px;display:inline-flex;align-items:center;font-size:14px}
+.sco{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.sco div{background:#fff;border:1px solid var(--bord);border-radius:14px;padding:12px;font-weight:800;font-size:14.5px}
+.sco div span{display:block;font-weight:400;color:var(--gris);font-size:13px;margin-top:3px}
+/* États */
+.vide,.attente{text-align:center;color:var(--gris);padding:44px 16px;background:#fff;border:1px dashed var(--bord);border-radius:16px}
+.sq{background:linear-gradient(90deg,#ECE8E0 25%,#F6F3EC 37%,#ECE8E0 63%);background-size:400% 100%;animation:brille 1.3s ease infinite;border-radius:16px;aspect-ratio:4/5}
+@keyframes brille{0%{background-position:100% 0}100%{background-position:0 0}}
+/* Pied */
+.pied{margin-top:28px;background:var(--noir);color:#d9d4cb;padding:24px 0 26px;font-size:15px}
+.pied b{color:#fff}
+.pied p{margin:0 0 6px}
+.pied .res a{background:#ffffff1a}
+/* Barre du bas : devis et WhatsApp */
+.bas{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--bord);display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0002}
+.bas .cmd,.barre{flex:1;min-height:50px;font-size:15px;white-space:nowrap;padding-left:8px;padding-right:8px}
+.barre{background:var(--wa);color:var(--wa-t);text-decoration:none;font-weight:800;text-align:center;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px}
+.barre svg{width:22px;height:22px;flex:none}
+.barre .num{white-space:nowrap}
+@media (max-width:720px){.barre .num{display:none}}
+/* Visionneuse et fenêtre de devis */
+.vis{position:fixed;inset:0;z-index:50;background:#000d;display:flex;align-items:center;justify-content:center;padding:14px;animation:fondu .2s}
+@keyframes fondu{from{opacity:0}}
+.vis-c{background:#fff;border-radius:18px;max-width:760px;width:100%;max-height:calc(100dvh - 28px);overflow:auto;position:relative}
+.vis-c img{width:100%;max-height:62dvh;object-fit:contain;background:#111;display:block;border-radius:18px 18px 0 0}
+.vis-t{padding:14px 16px 16px}
+.vis-t h2{margin:0;font-size:21px;font-weight:800;color:var(--vert)}
+.vis-t p{margin:2px 0 14px;color:var(--gris)}
+.vis-a{display:flex;gap:8px;flex-wrap:wrap}
+.vis-a .cmd{flex:1;min-width:180px}
+.sec{background:#fff;border:1.5px solid var(--bord);border-radius:11px;padding:10px 16px;min-height:44px;font-weight:800}
+.vis-x{position:absolute;right:10px;top:10px;width:44px;height:44px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:24px;line-height:1;z-index:2}
+.dv{max-width:520px}.dv .vis-t{padding:20px 18px 18px}.dv h2{color:#111;padding-right:44px}
+.dv label{display:block;font-weight:800;font-size:14px;margin:12px 0 5px}
+.dv input,.dv select,.dv textarea{width:100%;font:inherit;border:1.5px solid var(--bord);border-radius:11px;padding:11px 12px;background:#fff;color:var(--texte);min-height:46px}
+.dv textarea{min-height:84px;resize:vertical}
+.dv .l2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dv .cmd{width:100%;margin-top:16px;min-height:50px;font-size:16px}
+.dv small{display:block;color:var(--gris);margin-top:8px;font-size:13px}
+.bulle{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;font-weight:600;z-index:60;animation:fondu .2s}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #1F6FD1;outline-offset:2px}
+html[dir=rtl] .rub,html[dir=rtl] .hero-b{direction:rtl}
+@media (min-width:720px){.grille{grid-template-columns:repeat(3,1fr);gap:16px}.tete-wa{display:inline-flex}.hero{padding:44px 40px 40px}.ap-g{grid-template-columns:repeat(6,1fr)}.etp{grid-template-columns:repeat(4,1fr)}.sco{grid-template-columns:repeat(4,1fr)}.bk,.bk i{width:104px}.bk i{height:140px;font-size:13px}.bas{left:50%;right:auto;transform:translateX(-50%);width:min(560px,100%);border:1px solid var(--bord);border-radius:16px 16px 0 0}}
+@media (min-width:1000px){.grille{grid-template-columns:repeat(4,1fr)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.offres p{padding-left:12px;white-space:normal}}
+</style>
+</head>
+<body>
+<header class="tete"><div class="cadre">
+  <a class="marque" href="#accueil" aria-label="DG Imprimerie, accueil de l'espace visiteur"><img src="dg-icone-192.png" alt="" width="40" height="40"><div><b><i>DG</i> IMPRIMERIE</b><span id="lieu">Abidjan</span></div></a>
+  <div class="tete-d"><div class="lg" id="lg" role="group" aria-label="Langue"></div><a class="tete-wa" id="wa-haut" target="_blank" rel="noopener" hidden>WhatsApp</a></div>
+</div></header>
+<main class="cadre">
+  <section class="hero"><h1 id="accroche">La qualité, au prix le plus bas.</h1><p id="sous">Choisissez, commandez sur WhatsApp, on s'occupe du reste.</p><span class="hor" id="hor" hidden></span>
+    <div class="hero-b"><button class="cmd" data-devis id="dv-hero">Demander un devis</button><a class="wab" id="wa-hero" target="_blank" rel="noopener" hidden>WhatsApp</a></div></section>
+  <div class="offres" id="offres" hidden><b id="offres-l">Infos</b><div><p id="offres-t"></p></div></div>
+  <div class="onglets" role="tablist" id="onglets"></div>
+  <div id="vue"><div class="grille" aria-hidden="true"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div></div>
+</main>
+<footer class="pied"><div class="cadre" id="pied"><p><b>DG Imprimerie</b></p></div></footer>
+<div class="bas" id="bas"><button class="cmd" data-devis id="dv-bas">Demander un devis</button><a class="barre" id="barre" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.700 13.600L3 21l4.600-1.200A9 9 0 1 0 12 3z"/><path d="M8.500 11.500h7M8.500 14.500h4.500"/></svg><span id="barre-t">WhatsApp</span></a></div>
+<div id="vis-racine"></div>
+<script>
+(function () {
+  'use strict';
+  var SOURCE = 'https://firestore.googleapis.com/v1/projects/dg-imprimerie/databases/(default)/documents/vitrine/public';
+  var D = null, onglet = 'accueil', famille = '', groupe = '';
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fcfa = function (n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f') + ' F'; };
+  var sur = function (u) { return /^https:\/\//i.test(String(u || '')) ? String(u) : ''; };
+  var drive = function (id, w) { return /^[-\w]{20,}$/.test(String(id || '')) ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w : ''; };
+  var img = function (x, w) { return x.d ? drive(x.d, w) : sur(x.u); };
+  var ici = function (id) { return location.origin + location.pathname + (id ? '#t=' + encodeURIComponent(id) : ''); };
+  var wa = function (texte) { return D && /^\d{8,15}$/.test(D.wa || '') ? 'https://wa.me/' + D.wa + '?text=' + encodeURIComponent(texte) : ''; };
+  var bonjour = function () { return 'Bonjour ' + ((D && D.nom) || 'DG Imprimerie') + ', '; };
+  function bulle(t) { var b = document.createElement('div'); b.className = 'bulle'; b.setAttribute('role', 'status'); b.textContent = t; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 2200); }
+
+  /* ----- Trois langues pour les textes fixes ; le contenu publié par l'imprimerie reste tel quel ----- */
+  var LG = 'fr'; try { LG = localStorage.getItem('dg-vit-lg') || 'fr'; } catch (e) { LG = 'fr'; }
+  if (['fr', 'en', 'ar'].indexOf(LG) < 0) LG = 'fr';
+  var TX = {
+    accueil: ['Accueil', 'Home', 'الرئيسية'], vitrines: ['Nos vitrines', 'Our showcases', 'واجهاتنا'], travaux: ['Nos réalisations', 'Our work', 'أعمالنا'],
+    biblio: ['Bibliothèque', 'Library', 'المكتبة'], ecoles: ['Espace écoles', 'Schools', 'فضاء المدارس'],
+    devis: ['Demander un devis', 'Request a quote', 'اطلب عرض سعر'], toutVoir: ['Tout voir', 'See all', 'عرض الكل'], infos: ['Infos', 'News', 'أخبار'],
+    commander: ['Commander', 'Order', 'اطلب'], devisCourt: ['Devis', 'Quote', 'عرض سعر'], partir: ['à partir de', 'from', 'ابتداءً من'], surDevis: ['Sur devis', 'On quotation', 'حسب عرض السعر'],
+    notePrix: ['Les prix « à partir de » sont nos prix les plus bas ; ils dépendent de la quantité. Pour un prix exact, demandez un devis : la réponse est rapide.', 'Prices "from" are our lowest prices; they depend on quantity. For an exact price, request a quote: we answer quickly.', 'الأسعار «ابتداءً من» هي أدنى أسعارنا وتتغير حسب الكمية. للحصول على سعر دقيق اطلبوا عرض سعر، والرد سريع.'],
+    tout: ['Tout', 'All', 'الكل'], biblioT: ['Bibliothèque DG Éditions', 'DG Éditions library', 'مكتبة دي جي للنشر'],
+    ecoT: ['Tout pour votre établissement', 'Everything for your school', 'كل ما تحتاجه مؤسستكم'],
+    ecoP: ['Bulletins, cahiers, cartes scolaires, diplômes et manuels : une offre complète pour la rentrée et toute l\'année.', 'Report cards, exercise books, student cards, diplomas and textbooks: a complete offer for the whole school year.', 'كشوف النقط، الدفاتر، البطاقات المدرسية، الشهادات والكتب: عرض كامل للدخول المدرسي وطوال السنة.'],
+    ecoB: ['Devis pour mon établissement', 'Quote for my school', 'عرض سعر لمؤسستي'],
+    eco1: ['Bulletins et livrets', 'Report cards', 'كشوف النقط'], eco1d: ['Aux couleurs de l\'école', 'In your school colours', 'بألوان المدرسة'],
+    eco2: ['Cahiers et carnets', 'Exercise books', 'الدفاتر'], eco2d: ['Couverture personnalisée', 'Custom cover', 'غلاف خاص'],
+    eco3: ['Cartes et badges', 'Cards and badges', 'البطاقات'], eco3d: ['Élèves et personnel', 'Students and staff', 'للتلاميذ والموظفين'],
+    eco4: ['Manuels et livres', 'Textbooks', 'الكتب المدرسية'], eco4d: ['Par DG Éditions', 'By DG Éditions', 'من دي جي للنشر'],
+    marche: ['Comment ça marche', 'How it works', 'كيف نعمل'],
+    e1: ['Vous envoyez votre demande', 'You send your request', 'ترسلون طلبكم'], e1d: ['Fichier, modèle ou simple idée', 'A file, a model or just an idea', 'ملف أو نموذج أو فكرة'],
+    e2: ['Vous validez la maquette', 'You approve the proof', 'توافقون على النموذج'], e2d: ['Rien n\'est imprimé sans votre accord', 'Nothing is printed without your approval', 'لا نطبع شيئًا دون موافقتكم'],
+    e3: ['Nous imprimons', 'We print', 'نطبع'], e3d: ['Avec soin, dans les délais', 'With care, on time', 'بعناية وفي الآجال'],
+    e4: ['Nous livrons', 'We deliver', 'نسلّم'], e4d: ['Retrait sur place ou livraison', 'Pick-up or delivery', 'استلام أو توصيل'],
+    joindre: ['Nous joindre', 'Contact us', 'اتصلوا بنا'], plan: ['Voir sur la carte', 'See on the map', 'عرض على الخريطة'], partager: ['Partager cette page', 'Share this page', 'شارك هذه الصفحة'],
+    dvT: ['Votre demande de devis', 'Your quote request', 'طلب عرض سعر'], dvNom: ['Votre nom ou votre établissement', 'Your name or organisation', 'اسمكم أو مؤسستكم'], dvProd: ['Produit souhaité', 'Product', 'المنتج المطلوب'],
+    dvQte: ['Quantité', 'Quantity', 'الكمية'], dvDate: ['Pour quand ?', 'Needed by', 'متى تحتاجونه؟'], dvDet: ['Précisions (format, couleurs, pages…)', 'Details (size, colours, pages…)', 'تفاصيل (المقاس، الألوان، الصفحات…)'],
+    dvEnv: ['Envoyer sur WhatsApp', 'Send on WhatsApp', 'إرسال عبر واتساب'], dvNote: ['Votre demande part sur notre WhatsApp : vous pourrez y joindre votre fichier. Réponse rapide.', 'Your request is sent to our WhatsApp, where you can attach your file. Quick answer.', 'يُرسل طلبكم إلى واتساب، وهناك يمكنكم إرفاق ملفكم. الرد سريع.'],
+    dvAutre: ['Autre (à préciser)', 'Other (please specify)', 'آخر (يُحدَّد)'], copie: ['Lien copié', 'Link copied', 'تم نسخ الرابط']
+  };
+  var T = function (k) { var v = TX[k]; return v ? v[LG === 'en' ? 1 : LG === 'ar' ? 2 : 0] : k; };
+  function langue() {
+    document.documentElement.lang = LG; document.documentElement.dir = LG === 'ar' ? 'rtl' : 'ltr';
+    $('#lg').innerHTML = [['fr', 'FR'], ['en', 'EN'], ['ar', 'ع']].map(function (x) { return '<button data-lg="' + x[0] + '" aria-pressed="' + (LG === x[0]) + '">' + x[1] + '</button>'; }).join('');
+    $('#dv-hero').textContent = T('devis'); $('#dv-bas').textContent = T('devis'); $('#offres-l').textContent = T('infos');
+  }
+
+  var COUL = ['#0E4D92', '#B42318', '#0F6B3C', '#7A3E9D', '#B26A00', '#0E7490', '#9D174D', '#3F3F46'];
+  var couleur = function (s) { var h = 0, t = String(s || ''); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 997; return COUL[h % COUL.length]; };
+
+  function cadre() {
+    document.title = (D.nom || 'DG Imprimerie') + ' · Espace visiteur';
+    langue();
+    $('#accroche').textContent = D.accroche || 'La qualité, au prix le plus bas.';
+    $('#sous').textContent = D.sous || '';
+    $('#lieu').textContent = (D.adresse || 'Abidjan').split(',')[0].slice(0, 34);
+    if (D.horaires) { $('#hor').textContent = D.horaires; $('#hor').hidden = false; }
+    if ((D.offres || []).length) { $('#offres-t').innerHTML = D.offres.map(function (o) { return '<span>' + esc(o) + '</span>'; }).join(''); $('#offres').hidden = false; }
+    var lien = wa(bonjour() + 'je souhaite passer une commande.');
+    if (lien) { ['#barre', '#wa-haut', '#wa-hero'].forEach(function (s) { $(s).href = lien; $(s).hidden = false; }); $('#barre-t').innerHTML = 'WhatsApp' + (D.tel ? '<span class="num"> · ' + esc(D.tel) + '</span>' : ''); }
+    var L = [['accueil', T('accueil'), 1], ['prix', T('vitrines'), (D.prix || []).length], ['travaux', T('travaux'), (D.travaux || []).length], ['livres', T('biblio'), (D.livres || []).length], ['ecoles', T('ecoles'), 1]].filter(function (x) { return x[2]; });
+    if (!L.some(function (x) { return x[0] === onglet; })) onglet = L[0][0];
+    $('#onglets').innerHTML = L.map(function (x) { return '<button role="tab" data-o="' + x[0] + '" aria-selected="' + (onglet === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('');
+    $('#pied').innerHTML = '<p><b>' + esc(D.nom || 'DG Imprimerie') + '</b></p>' + (D.adresse ? '<p>' + esc(D.adresse) + '</p>' : '') + (D.tel ? '<p>WhatsApp : ' + esc(D.tel) + '</p>' : '') + (D.horaires ? '<p>' + esc(D.horaires) + '</p>' : '') + reseaux();
+  }
+  function reseaux() {
+    var R = [['fb', 'Facebook', '#1877F2'], ['tt', 'TikTok', '#000'], ['ig', 'Instagram', '#C13584'], ['yt', 'YouTube', '#D90000']].filter(function (x) { return sur(D[x[0]]); });
+    return R.length ? '<div class="res">' + R.map(function (x) { return '<a href="' + esc(sur(D[x[0]])) + '" target="_blank" rel="noopener" style="background:' + x[2] + (x[0] === 'tt' ? ';border:1px solid #555' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>' : '';
+  }
+  function carteProduit(p, i) {
+    var c = wa(bonjour() + (p.p ? 'je souhaite commander : ' : 'je souhaite un devis pour : ') + p.n + '.'), u = drive(p.i, 500);
+    return '<article class="pc" style="animation-delay:' + Math.min(i, 8) * 40 + 'ms">' +
+      (u ? '<span class="pc-img"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="' + esc(p.n) + '" src="' + esc(u) + '"></span>' : '<span class="pc-img vide"><i>' + esc(String(p.n || '?').trim().charAt(0).toUpperCase()) + '</i></span>') +
+      '<div class="pc-t"><b>' + esc(p.n) + '</b><em>' + (p.p ? esc(T('partir')) + ' <strong>' + fcfa(p.p) + '</strong>' + (p.u ? ' / ' + esc(p.u) : '') : esc(T('surDevis'))) + '</em></div>' +
+      '<div class="t-bas">' + (c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">' + esc(p.p ? T('commander') : T('devisCourt')) + '</a>' : '<button class="cmd" data-devis="' + esc(p.n) + '">' + esc(T('devisCourt')) + '</button>') + '</div></article>';
+  }
+  function livreDos(l) { return '<button class="bk" data-o="livres" aria-label="' + esc(l.t) + '"><i style="background:linear-gradient(160deg,' + couleur(l.t) + ',#111)">' + esc(String(l.t).slice(0, 46)) + '</i><span>' + esc(l.p ? fcfa(l.p) : (l.a || 'DG Éditions').slice(0, 22)) + '</span></button>'; }
+  function rayons(L) { var o = '', n = window.innerWidth >= 720 ? 8 : 3; for (var i = 0; i < L.length; i += n) o += '<div class="ray">' + L.slice(i, i + n).map(livreDos).join('') + '</div>'; return '<div class="bib">' + o + '</div>'; }
+  function etapes() { return '<div class="etp">' + [1, 2, 3, 4].map(function (n) { return '<div><u>' + n + '</u><b>' + esc(T('e' + n)) + '</b><span>' + esc(T('e' + n + 'd')) + '</span></div>'; }).join('') + '</div>'; }
+  function contact() {
+    var m = D.adresse ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((D.nom || 'DG Imprimerie') + ' ' + D.adresse) : '';
+    return '<section class="ct"><h3>' + esc(D.nom || 'DG Imprimerie') + '</h3>' + (D.adresse ? '<p>' + esc(D.adresse) + '</p>' : '') + (D.horaires ? '<p>' + esc(D.horaires) + '</p>' : '') + (D.tel ? '<p>WhatsApp : ' + esc(D.tel) + '</p>' : '') +
+      '<div class="res">' + (m ? '<a href="' + esc(m) + '" target="_blank" rel="noopener" style="background:#ffffff1f">' + esc(T('plan')) + '</a>' : '') + '<a href="#" data-partage-page style="background:#ffffff1f">' + esc(T('partager')) + '</a></div>' + reseaux() + '</section>';
+  }
+  function rub(titre, o) { return '<div class="rub"><h2>' + esc(titre) + '</h2>' + (o ? '<button data-o="' + o + '">' + esc(T('toutVoir')) + '</button>' : '') + '</div>'; }
+  function banniereEcoles() { return '<section class="eco"><div><h3>' + esc(T('ecoT')) + '</h3><p>' + esc(T('ecoP')) + '</p></div><button class="cmd" data-o="ecoles">' + esc(T('ecoles')) + '</button></section>'; }
+  function vueAccueil() {
+    var P = (D.prix || []).slice().sort(function (a, b) { return (b.i ? 1 : 0) - (a.i ? 1 : 0); }).slice(0, window.innerWidth >= 1000 ? 8 : 6), Tv = (D.travaux || []).slice(0, 6), L = (D.livres || []).slice(0, window.innerWidth >= 720 ? 8 : 6);
+    return (P.length ? rub(T('vitrines'), 'prix') + '<div class="grille">' + P.map(carteProduit).join('') + '</div>' : '') +
+      (L.length ? rub(T('biblioT'), 'livres') + rayons(L) : '') +
+      (Tv.length ? rub(T('travaux'), 'travaux') + '<div class="ap-g">' + Tv.map(function (x) { return '<button class="ap" data-t="' + esc(x.id) + '" aria-label="' + esc(x.t) + '"><span class="t-img"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(img(x, 400)) + '"></span><span>' + esc(x.t) + '</span></button>'; }).join('') + '</div>' : '') +
+      rub(T('ecoles')) + banniereEcoles() + rub(T('marche')) + etapes() + rub(T('joindre')) + contact();
+  }
+  function vueTravaux() {
+    var Tv = D.travaux || [];
+    if (!Tv.length) return '<div class="vide">Nos travaux arrivent bientôt ici.<br>En attendant, écrivez-nous sur WhatsApp.</div>';
+    var fams = []; Tv.forEach(function (x) { if (x.f && fams.indexOf(x.f) < 0) fams.push(x.f); });
+    if (famille && fams.indexOf(famille) < 0) famille = '';
+    var V = Tv.filter(function (x) { return !famille || x.f === famille; });
+    return (fams.length > 1 ? '<div class="puces">' + [''].concat(fams).map(function (f) { return '<button data-f="' + esc(f) + '" aria-pressed="' + (famille === f) + '">' + esc(f || T('tout')) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="grille">' + V.map(function (x, i) {
+        var c = wa(bonjour() + 'je souhaite commander : ' + x.t + '.\n' + ici(x.id));
+        return '<article class="t" style="animation-delay:' + Math.min(i, 8) * 40 + 'ms"><button class="t-img" data-t="' + esc(x.id) + '" aria-label="Agrandir : ' + esc(x.t) + '"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="' + esc(x.t) + '" src="' + esc(img(x, 600)) + '"></button>' +
+          '<div class="t-txt"><b>' + esc(x.t) + '</b><span>' + esc(x.c || x.f || '') + '</span></div><div class="t-bas">' + (c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">' + esc(T('commander')) + '</a>' : '') + '</div></article>';
+      }).join('') + '</div>';
+  }
+  function vuePrix() {
+    var ordre = []; (D.prix || []).forEach(function (p) { var g = p.g || 'Autres services'; if (ordre.indexOf(g) < 0) ordre.push(g); });
+    if (groupe && ordre.indexOf(groupe) < 0) groupe = '';
+    var V = (D.prix || []).filter(function (p) { return !groupe || (p.g || 'Autres services') === groupe; });
+    return '<p class="note">' + esc(T('notePrix')) + '</p>' +
+      (ordre.length > 1 ? '<div class="puces">' + [''].concat(ordre).map(function (g) { return '<button data-g="' + esc(g) + '" aria-pressed="' + (groupe === g) + '">' + esc(g || T('tout')) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="grille">' + V.map(carteProduit).join('') + '</div>';
+  }
+  function vueLivres() {
+    var L = D.livres || [];
+    return rayons(L.slice(0, 16)) + '<div class="rub"><h2>' + esc(T('biblioT')) + '</h2></div><div class="grille">' + L.map(function (l, i) {
+      var c = wa(bonjour() + 'je souhaite commander le livre : ' + l.t + '.');
+      return '<article class="t livre" style="animation-delay:' + Math.min(i, 8) * 40 + 'ms"><div class="t-img" style="background:linear-gradient(160deg,' + couleur(l.t) + ',#111)"><i></i><strong>' + esc(l.t) + '</strong></div><div class="t-txt"><b>' + esc(l.t) + '</b><span>' + esc(l.a || 'DG Éditions') + '</span></div>' +
+        '<div class="t-bas"><span class="pl">' + (l.p ? fcfa(l.p) : '') + '</span>' + (c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">' + esc(T('commander')) + '</a>' : '') + '</div></article>';
+    }).join('') + '</div>';
+  }
+  function vueEcoles() {
+    var S = (D.prix || []).filter(function (p) { return /bulletin|livret|cahier|carnet|scolaire|dipl[oô]me|badge|carte|manuel|attestation/i.test(p.n + ' ' + (p.g || '')); }).slice(0, 12);
+    return '<section class="eco"><div><h3>' + esc(T('ecoT')) + '</h3><p>' + esc(T('ecoP')) + '</p></div><button class="cmd" data-devis="Établissement scolaire">' + esc(T('ecoB')) + '</button></section>' +
+      '<div class="sco">' + [1, 2, 3, 4].map(function (n) { return '<div>' + esc(T('eco' + n)) + '<span>' + esc(T('eco' + n + 'd')) + '</span></div>'; }).join('') + '</div>' +
+      (S.length ? rub(T('vitrines')) + '<div class="grille">' + S.map(carteProduit).join('') + '</div>' : '') +
+      ((D.livres || []).length ? rub(T('biblioT'), 'livres') + rayons(D.livres.slice(0, window.innerWidth >= 720 ? 8 : 6)) : '') + rub(T('marche')) + etapes();
+  }
+  function vue() {
+    if (D.off) { langue(); $('#onglets').innerHTML = ''; $('#bas').hidden = true; $('#dv-hero').hidden = true; $('#vue').innerHTML = '<div class="vide">La vitrine est momentanément fermée.<br>Merci de revenir bientôt.</div>'; return; }
+    cadre();
+    $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : vueAccueil();
+  }
+  function fermerVis() { $('#vis-racine').innerHTML = ''; document.body.style.overflow = ''; if (/^#t=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+  function ouvrir(id) {
+    var x = (D.travaux || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    var c = wa(bonjour() + 'je souhaite commander : ' + x.t + '.\n' + ici(x.id));
+    $('#vis-racine').innerHTML = '<div class="vis" role="dialog" aria-modal="true" aria-label="' + esc(x.t) + '"><div class="vis-c"><button class="vis-x" data-x aria-label="Fermer">×</button><img alt="' + esc(x.t) + '" referrerpolicy="no-referrer" src="' + esc(img(x, 1200)) + '">' +
+      '<div class="vis-t"><h2>' + esc(x.t) + '</h2><p>' + esc([x.f, x.c].filter(Boolean).join(' · ')) + (x.ds ? '<br>' + esc(x.ds) : '') + '</p><div class="vis-a">' + (c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">Commander ce travail</a>' : '') + '<button class="sec" data-p="' + esc(x.id) + '">Partager</button></div></div></div></div>';
+    document.body.style.overflow = 'hidden'; history.replaceState(null, '', '#t=' + encodeURIComponent(id)); $('.vis-x').focus();
+  }
+  /* Demande de devis : rien n'est enregistré ici, la demande part en message WhatsApp déjà rédigé */
+  function devis(prod) {
+    if (!D || D.off) return;
+    var noms = (D.prix || []).map(function (p) { return p.n; });
+    $('#vis-racine').innerHTML = '<div class="vis" role="dialog" aria-modal="true" aria-label="' + esc(T('dvT')) + '"><div class="vis-c dv"><button class="vis-x" data-x aria-label="Fermer">×</button><form class="vis-t" id="f-dv"><h2>' + esc(T('dvT')) + '</h2>' +
+      '<label for="dv-n">' + esc(T('dvNom')) + '</label><input id="dv-n" name="n" maxlength="60" autocomplete="name" required>' +
+      '<label for="dv-p">' + esc(T('dvProd')) + '</label><select id="dv-p" name="p">' + (prod && noms.indexOf(prod) < 0 ? '<option selected>' + esc(prod) + '</option>' : '') + noms.map(function (n) { return '<option' + (n === prod ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '<option value="Autre">' + esc(T('dvAutre')) + '</option></select>' +
+      '<div class="l2"><div><label for="dv-q">' + esc(T('dvQte')) + '</label><input id="dv-q" name="q" inputmode="numeric" maxlength="12"></div><div><label for="dv-d">' + esc(T('dvDate')) + '</label><input id="dv-d" name="d" type="date"></div></div>' +
+      '<label for="dv-t">' + esc(T('dvDet')) + '</label><textarea id="dv-t" name="t" maxlength="600"></textarea>' +
+      '<button class="cmd" type="submit">' + esc(T('dvEnv')) + '</button><small>' + esc(T('dvNote')) + '</small></form></div></div>';
+    document.body.style.overflow = 'hidden'; $('#dv-n').focus();
+    $('#f-dv').onsubmit = function (e) {
+      e.preventDefault(); var f = e.target, v = function (k) { return String(f[k].value || '').trim(); };
+      var t = bonjour() + 'je souhaite un devis.\n\nNom : ' + v('n') + '\nProduit : ' + v('p') + (v('q') ? '\nQuantité : ' + v('q') : '') + (v('d') ? '\nPour le : ' + v('d').split('-').reverse().join('/') : '') + (v('t') ? '\nPrécisions : ' + v('t') : '') + '\n\n(Demande envoyée depuis l\'espace visiteur)';
+      var l = wa(t); if (!l) return bulle('WhatsApp indisponible');
+      window.open(l, '_blank', 'noopener'); fermerVis();
+    };
+  }
+  function partager(u, titre) {
+    if (navigator.share) navigator.share({ title: titre || 'DG Imprimerie', text: (titre ? titre + ' · ' : '') + ((D && D.nom) || 'DG Imprimerie'), url: u }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { bulle(T('copie')); }, function () { bulle(u); });
+    else bulle(u);
+  }
+  function selonAdresse() {
+    var h = location.hash, m = /^#t=(.+)$/.exec(h);
+    if (m) { onglet = 'travaux'; vue(); ouvrir(decodeURIComponent(m[1])); return; }
+    if (['#prix', '#livres', '#travaux', '#ecoles', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
+    vue();
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-o],[data-f],[data-g],[data-t],[data-x],[data-p],[data-devis],[data-lg],[data-partage-page],.vis') : null; if (!el) return;
+    if (el.dataset.lg) { LG = el.dataset.lg; try { localStorage.setItem('dg-vit-lg', LG); } catch (x) { /* rien */ } if (D) vue(); else langue(); }
+    else if (el.hasAttribute('data-devis')) devis(el.getAttribute('data-devis') || '');
+    else if (el.hasAttribute('data-partage-page')) { e.preventDefault(); partager(location.origin + location.pathname, ''); }
+    else if (el.dataset.o) { onglet = el.dataset.o; famille = ''; groupe = ''; history.replaceState(null, '', '#' + onglet); vue(); var o = $('#onglets'); if (o && o.getBoundingClientRect().top < 0) window.scrollTo(0, window.scrollY + o.getBoundingClientRect().top - 64); }
+    else if (el.hasAttribute('data-f')) { famille = el.dataset.f; vue(); }
+    else if (el.hasAttribute('data-g')) { groupe = el.dataset.g; vue(); }
+    else if (el.dataset.t) ouvrir(el.dataset.t);
+    else if (el.hasAttribute('data-x') || (el.classList.contains('vis') && e.target === el)) fermerVis();
+    else if (el.dataset.p) { var x = (D.travaux || []).filter(function (y) { return y.id === el.dataset.p; })[0] || {}; partager(ici(el.dataset.p), x.t || ''); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('.vis')) fermerVis(); });
+  document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.parentNode && (i.parentNode.classList.contains('t-img') || i.parentNode.classList.contains('pc-img'))) i.parentNode.classList.add('ko'); }, true);
+  window.addEventListener('hashchange', function () { if (D) selonAdresse(); });
+
+  langue();
+  var enCache = null; try { enCache = JSON.parse(localStorage.getItem('dg-vitrine') || 'null'); } catch (e) { enCache = null; }
+  if (enCache && enCache.v === 1) { D = enCache; selonAdresse(); }
+  fetch(SOURCE, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (doc) {
+    var d = JSON.parse(((doc.fields || {}).j || {}).stringValue || 'null'); if (!d || d.v !== 1) throw new Error('vide');
+    /* Compléments publiés à part (photos des services, descriptifs, Instagram, YouTube) */
+    var x = null; try { x = JSON.parse(((doc.fields || {}).x || {}).stringValue || 'null'); } catch (e2) { x = null; }
+    if (x && x.v === 1 && !d.off) {
+      if (x.ig) d.ig = x.ig; if (x.yt) d.yt = x.yt;
+      (d.prix || []).forEach(function (p) { var k = x.i && x.i[p.n]; if (typeof k === 'string') p.i = k; });
+      (d.travaux || []).forEach(function (w) { var k = x.ds && x.ds[w.id]; if (typeof k === 'string') w.ds = k; });
+    }
+    var avant = JSON.stringify(D); D = d; try { localStorage.setItem('dg-vitrine', JSON.stringify(d)); } catch (e) { /* rien */ }
+    if (JSON.stringify(D) !== avant && !$('.vis')) selonAdresse(); else if (JSON.stringify(D) !== avant) cadre();
+  }).catch(function () {
+    if (!D) { $('#onglets').innerHTML = ''; $('#vue').innerHTML = '<div class="attente">La vitrine ne peut pas s\'afficher pour le moment.<br>Vérifiez votre connexion puis <a href="">réessayez</a>.</div>'; }
+  });
+})();
+</script>
+</body>
+</html>

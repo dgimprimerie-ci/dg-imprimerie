@@ -5105,7 +5105,7 @@ PAGES.realisations = function () {
 /* ============ Vitrine en ligne : page publique (vitrine.html) alimentée par le document vitrine/public ============ */
 const VIT_PRIX_RE = /photocopie|impression|reliure|plastification/i;
 const vit = () => Object.assign({ on: true, livres: true, accroche: 'La qualité, au prix le plus bas.', sous: 'Choisissez, commandez sur WhatsApp, on s\'occupe du reste.', horaires: '', choix: {} }, S.vitrine || {});
-const vitUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'vitrine.html';
+const vitUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'v'; /* adresse courte : v.html est la copie de vitrine.html */
 const vitActive = () => vit().on !== false && !!S.vitPub && S.vitPub.ok === true;
 /* Le prix le plus bas d'un service (prix de base ou meilleur palier) : c'est le « à partir de » affiché au public */
 const prixMini = p => { const L = [num(p.prix)].concat((p.paliers || []).map(x => num(x.prix))).filter(x => x > 0); return L.length ? Math.min.apply(null, L) : 0; };
