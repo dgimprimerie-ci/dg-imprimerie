@@ -1132,7 +1132,7 @@ function detailCommande(id) {
   const pied = [];
   if (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée' && !c.factureId)) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
   if (!devis && c.statut !== 'annulée') pied.push('<button class="btn btn-clair btn-petit" data-a="atelier">' + I('commandes') + 'Fiche atelier</button>');
-  if (argent) pied.push('<button class="btn btn-clair btn-petit" data-a="imprimer">' + I('imprimer') + (devis ? 'Imprimer le devis' : c.factureId ? 'Facture ' + esc(c.factureNumero || '') : 'Émettre la facture') + '</button>');
+  if (argent) pied.push('<button class="btn ' + (c.factureId || devis ? 'btn-noir' : 'btn-clair') + ' btn-petit" data-a="imprimer">' + I(c.factureId || devis ? 'telecharger' : 'imprimer') + (devis ? 'Devis · PDF, image, imprimer' : c.factureId ? 'Facture ' + esc(c.factureNumero || '') + ' · PDF, image, imprimer' : 'Émettre la facture') + '</button>');
   if (!devis && argent && c.factureId) pied.push('<button class="btn btn-clair btn-petit" data-a="avoir">Avoir</button>');
   if (!devis && (argent || role() === 'livreur') && enCours(c) && lignesLiv(c).some(x => resteLivrer(x.l) > 0)) pied.push('<button class="btn ' + (c.statut === 'prête' || estPartielle(c) ? 'btn-orange' : 'btn-clair') + ' btn-petit" data-a="livrer">' + I('livraison') + (c.statut === 'prête' || estPartielle(c) ? 'Remettre au client' : 'Remise partielle') + '</button>');
   if (c.clientTel) pied.push('<button class="btn btn-vert btn-petit" data-a="wa">' + I('message') + 'WhatsApp</button>');
