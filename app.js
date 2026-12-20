@@ -537,7 +537,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('graphique').onSnapshot(d => { S.graphique = d.exists ? d.data() : { items: [] }; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('rappels').onSnapshot(d => { S.rappelsP = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   if (!estAssocie()) S.unsub.push(db.collection('lectures').doc(S.user.uid).onSnapshot(d => { S.mesRappels = d.exists ? (d.data().rappels || []) : []; rafraichir(); }, () => {}));
-  S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; chargerBandeau(); rafraichir(); }, () => {}));
   S.pointageCharge = false;
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
@@ -774,10 +774,45 @@ const SCENES_ACC = [
     '<path d="M22 22 C22 36 4 44 4 60 A18 18 0 0 0 40 60 C40 44 22 36 22 22z" fill="#1EA0E6"/><path d="M52 62 C52 71 41 76 41 86 A11 11 0 0 0 63 86 C63 76 52 71 52 62z" fill="#E5007E"/><path d="M12 84 C12 91 4 95 4 103 A8 8 0 0 0 20 103 C20 95 12 91 12 84z" fill="#FFD400"/></g>'
 ];
 const sceneSvg = i => '<svg viewBox="0 0 420 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">' + RUBAN_FOND + SCENES_ACC[i % SCENES_ACC.length] + RUBAN + '</svg>';
+/* Images du bandeau : celles ajoutées par le PDG dans l'application (parametres/bimg-…), puis celles de Google Drive */
+const BIMG_MAX = 12;
+function imagesBandeau() {
+  const I1 = (acc().images || []).map(id => S.bimg && S.bimg[id]).filter(Boolean);
+  const I2 = (acc().bandeau || []).filter(x => /^[-\w]{20,}$/.test(String(x))).map(id => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1400');
+  return I1.concat(I2).slice(0, BIMG_MAX);
+}
+function chargerBandeau() {
+  if (!S.bimg) S.bimg = {}; const L = (acc().images || []).filter(id => /^bimg-[\w-]{4,40}$/.test(id) && !S.bimg[id] && !(S.bimgCh || {})[id]);
+  if (!L.length) return; S.bimgCh = S.bimgCh || {};
+  L.forEach(id => { S.bimgCh[id] = 1; db.collection('parametres').doc(id).get().then(d => { const u = d.exists ? String(d.data().img || '') : ''; if (/^data:image\/(jpeg|webp|png);base64,/.test(u)) { S.bimg[id] = u; if (S.route === 'tableau' && !enSaisie()) { page(); lancerDiapo(); } } }).catch(() => {}).finally(() => { delete S.bimgCh[id]; }); });
+}
+function reduireImage(f) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onerror = () => ko(new Error('lecture')); r.onload = () => { const im = new Image(); im.onerror = () => ko(new Error('image')); im.onload = () => {
+    const k = Math.min(1, 1600 / im.width, 900 / im.height), w = Math.round(im.width * k), h = Math.round(im.height * k), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+    let q = .8, u = c.toDataURL('image/jpeg', q); while (u.length > 700000 && q > .35) { q -= .1; u = c.toDataURL('image/jpeg', q); } ok(u); }; im.src = r.result; }; r.readAsDataURL(f); });
+}
+function bandeauModal() {
+  const ids = (acc().images || []).slice(), vign = () => ids.length ? ids.map((id, i) => '<div class="bim-v">' + (S.bimg && S.bimg[id] ? '<img alt="" src="' + S.bimg[id] + '">' : '<span>…</span>') + '<div class="bim-a">' + (i ? '<button type="button" class="btn-icone" data-mv="' + i + '" aria-label="Avancer">' + I('chevron') + '</button>' : '') + '<button type="button" class="btn-icone" data-del="' + i + '" aria-label="Retirer cette image">' + I('supprimer') + '</button></div></div>').join('') : '<p class="muet">Aucune image ajoutée : les dessins de DG Imprimerie défilent pour l\'instant.</p>';
+  modal({ titre: 'Images du bandeau de l\'accueil', large: true, corps: '<p class="muet" style="margin-top:0">Ajoutez vos photos (réalisations, atelier, machines). Elles défilent sur toute la bande de l\'accueil, pour toute l\'équipe. ' + BIMG_MAX + ' images au maximum ; les photos larges (paysage) rendent le mieux.</p><div class="bim-l"></div><label class="btn btn-orange bim-aj">' + I('plus') + 'Ajouter des images<input type="file" accept="image/*" multiple hidden></label>',
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button>',
+    ouvert: el => {
+      const L = $('.bim-l', el), maj = () => { L.innerHTML = vign(); }, sauver = async m => { await sauverAccueil({ images: ids.slice() }, m); page(); lancerDiapo(); maj(); };
+      maj();
+      L.onclick = async e => { const d = e.target.closest('[data-del]'), mv = e.target.closest('[data-mv]');
+        if (d) { if (!(await confirmer('Retirer cette image du bandeau ?'))) return; const id = ids.splice(+d.dataset.del, 1)[0]; await sauver('Image retirée'); db.collection('parametres').doc(id).delete().catch(() => {}); journaliser('accueil', 'Accueil : image du bandeau retirée'); }
+        else if (mv) { const i = +mv.dataset.mv; [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]]; await sauver('Ordre enregistré'); } };
+      $('input[type=file]', el).onchange = async e => { const F = [...e.target.files].filter(f => /^image\//.test(f.type)); e.target.value = ''; if (!F.length) return;
+        const place = BIMG_MAX - ids.length; if (place <= 0) return toast(BIMG_MAX + ' images au maximum : retirez-en une d\'abord.', true);
+        if (F.length > place) toast('Seules les ' + place + ' premières images sont ajoutées (' + BIMG_MAX + ' au maximum).');
+        let n = 0; for (const f of F.slice(0, place)) { try { const u = await reduireImage(f), id = 'bimg-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await db.collection('parametres').doc(id).set({ img: u, cree: now(), par: S.user.uid }); S.bimg = S.bimg || {}; S.bimg[id] = u; ids.push(id); n++; } catch (x) { toast('Une image n\'a pas pu être ajoutée.', true); } }
+        if (n) { await sauver(n + ' image(s) ajoutée(s)'); journaliser('accueil', 'Accueil : ' + n + ' image(s) ajoutée(s) au bandeau'); } };
+    } });
+}
 /* Bandeau de l'accueil : les images choisies par la direction (rangées sur Google Drive), sinon les scènes dessinées */
 function diapoHtml() {
-  const L = (acc().bandeau || []).filter(x => /^[-\w]{20,}$/.test(String(x))).slice(0, 8), n = L.length || SCENES_ACC.length, i0 = (S.diapoI || 0) % n;
-  const vues = L.length ? L.map(id => '<div class="dia-photo" style="background-image:url(https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1400)"></div>') : SCENES_ACC.map((x, i) => '<div class="dia-dessin">' + sceneSvg(i) + '</div>');
+  const L = imagesBandeau(), n = L.length || SCENES_ACC.length, i0 = (S.diapoI || 0) % n;
+  const vues = L.length ? L.map(u => '<div class="dia-photo" style="background-image:url(' + u + ')"></div>') : SCENES_ACC.map((x, i) => '<div class="dia-dessin">' + sceneSvg(i) + '</div>');
   return DECOR_DEFS + '<div class="acc-diapo tr-' + (transAcc() === 'hasard' ? 'fondu' : transAcc()) + '" data-n="' + n + '">' + vues.map((v, i) => '<div class="dia' + (i === i0 ? ' on' : '') + '">' + v + '</div>').join('') + '</div>' +
     (n > 1 ? '<div class="dia-pts" aria-hidden="true">' + vues.map((v, i) => '<i' + (i === i0 ? ' class="on"' : '') + '></i>').join('') + '</div>' : '');
 }
@@ -5830,10 +5865,13 @@ function touchesDe() {
   }
   return l.slice(0, 12);
 }
+const TK_IC = { A: 'imprimer', B: 'crayon', C: 'livre', D: 'copier', E: 'panier', F: 'facture', G: 'catalogue' };
 function touchesHtml() {
   if (!acc().touchesOn || !peut('comptoir')) return '';
   const l = touchesDe(); if (!l.length) return '';
-  return '<section class="tk-zone"><h2 class="tk-h">Touches rapides du comptoir</h2><div class="tk">' + l.map((p, i) => '<button class="tk-b t' + (i % 4) + '" data-act="touche" data-id="' + p.id + '"><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : 'prix calculé') + '</span></button>').join('') + '</div></section>';
+  const fams = FAMILLES_PRS.filter(f => l.some(p => familleDe(p) === f[0])), F = S.tkFam && fams.some(f => f[0] === S.tkFam) ? S.tkFam : '';
+  return '<section class="tk-zone"><div class="tk-tete"><h2 class="tk-h">Touches rapides du comptoir</h2>' + (fams.length > 1 ? '<div class="tk-f" role="tablist"><button class="' + (!F ? 'actif' : '') + '" data-act="tk-fam" data-k="">Tout</button>' + fams.map(f => '<button class="' + (F === f[0] ? 'actif' : '') + '" data-act="tk-fam" data-k="' + f[0] + '">' + esc(f[1]) + '</button>').join('') + '</div>' : '') + '</div><div class="tk">' +
+    l.map((p, i) => { const f = familleDe(p); return '<button class="tk-b t' + (i % 4) + ' fam-' + f + '" data-act="touche" data-id="' + p.id + '" data-f="' + f + '"' + (F && F !== f ? ' hidden' : '') + '><i class="tk-ic">' + I(TK_IC[f] || 'catalogue') + '</i><b>' + esc(p.nom) + '</b><span>' + (num(p.prix) ? '<em>' + fcfa(p.prix) + '</em> / ' + esc(p.unite || 'unité') : 'prix calculé') + '</span></button>'; }).join('') + '</div></section>';
 }
 const lienWa = n => { let x = String(n || '').replace(/\D/g, ''); if (x.length === 10 && x[0] === '0') x = '225' + x; return x ? 'https://wa.me/' + x : ''; };
 const lienSur = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
@@ -6386,6 +6424,7 @@ function dateHtml(v) {
   const D = datesDuJour(), hij = D.hy ? D.hj + ' ' + D.hm + ' ' + D.hy + ' H' : '', ar = D.ar ? '<span class="ar" lang="ar" dir="rtl">' + esc(D.ar) + '</span>' : '';
   if (v === 'e') return '<div class="hx-tuiles"><div class="hx-tu"><b>' + D.j + '</b><span><em>' + esc(capit(D.jour)) + '</em>' + esc(D.mois + ' ' + D.an) + '</span></div>' +
     (hij ? '<div class="hx-tu h"><b>' + esc(D.hj) + '</b><span><em>' + esc(capit(D.hm) + ' ' + D.hy) + '</em>' + ar + '</span></div>' : '') + '</div>';
+  if (v === 'l') return '<div class="hx-lin"><span>' + I('cal') + esc(capit(D.jour) + ' ' + D.j + ' ' + D.mois + ' ' + D.an) + '</span>' + (hij ? '<i aria-hidden="true"></i><span>' + I('lune') + esc(hij) + '</span>' + (ar ? '<span class="ar" lang="ar" dir="rtl">' + esc(D.ar) + '</span>' : '') : '') + '</div>';
   if (v === 'h') return '<div class="hx-haut"><span>' + I('cal') + esc(capit(D.jour) + ' ' + D.j + ' ' + D.mois + ' ' + D.an) + '</span>' + (hij ? '<span class="d-h">' + ar + '<i>' + esc(hij) + '</i></span>' : '') + '</div>';
   return '<div class="hx-ruban"><span>' + I('cal') + '<b>' + esc(capit(D.jc) + '. ' + D.j + ' ' + D.mc + ' ' + D.an) + '</b></span>' + (hij ? '<i class="sep" aria-hidden="true"></i><span>' + I('lune') + esc(hij) + '</span>' + (ar ? '<i class="sep" aria-hidden="true"></i>' + ar : '') : '') + '</div>';
 }
@@ -6428,11 +6467,11 @@ function fondHtml(k) {
 }
 function enteteHtml() {
   const v = enteteAcc(), ph = S.user ? ficheDe(S.user.uid).photo : '';
-  return '<div class="acc-tete"><div class="hx hx-' + v + '">' + fondHtml(fondAcc()) + (v === 'h' ? dateHtml('h') : '') +
+  return '<div class="acc-tete"><div class="hx hx-' + v + (imagesBandeau().length ? ' hx-photos' : '') + '">' + fondHtml(fondAcc()) + (v === 'h' ? dateHtml('h') : '') +
     '<div class="hx-id">' + (ph ? '<img class="hx-ph" alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(ph) + '&sz=w400">' : '<span class="hx-ph">' + esc(initiales(S.profil.nom)) + '</span>') +
     '<div class="hx-nom"><p class="hx-bj">' + esc(salutLigne()) + '</p><h1>' + esc(nomComplet()) + '</h1><a class="hx-esp" href="#/moi">' + I(role() === 'pdg' ? 'bouclier' : 'equipe') + '<span>' + (role() === 'pdg' ? 'Espace PDG' : 'Mon espace') + '</span>' + I('chevron') + '</a></div>' +
     qrHeroHtml() + '<button class="btn-icone hx-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></div>' +
-    (v === 'r' ? dateHtml('r') : '') + '<div class="hx-dia">' + diapoHtml() + (v === 'e' ? dateHtml('e') : '') + '</div></div>' + filBandeHtml() + '</div>';
+    dateHtml('l') + (v === 'r' ? dateHtml('r') : '') + '<div class="hx-dia">' + diapoHtml() + (v === 'e' ? dateHtml('e') : '') + '</div>' + (estPDG() ? '<button class="hx-add" data-act="band-img">' + I('image') + '<span>Ajouter des images</span></button>' : '') + '</div>' + filBandeHtml() + '</div>';
 }
 /* ============ Mon espace : le profil complet de la personne connectée ============ */
 PAGES.moi = function () {
@@ -6745,6 +6784,8 @@ const ACT = {
     box.querySelector('[data-fav-ok]').addEventListener('click', () => fin(cks().filter(c => c.checked).map(c => c.value)));
     box.querySelector('[data-fav-def]').addEventListener('click', () => fin(FAV_DEF.slice())); } });
   },
+  'band-img': () => bandeauModal(),
+  'tk-fam': d => { S.tkFam = d.k || ''; $$('.tk-f button').forEach(b => b.classList.toggle('actif', (b.dataset.k || '') === S.tkFam)); $$('.tk .tk-b').forEach(b => { b.hidden = !!S.tkFam && b.dataset.f !== S.tkFam; }); },
   touche: d => { const p = S.data.produits.find(x => x.id === d.id); if (!p) return; cptInit(); S.cpt.serviceId = p.id; S.cpt.cfg = cfgDefaut(p); S.cpt.q = ''; S.cpt.fam = ''; location.hash = '#/comptoir'; setTimeout(() => { const z = $('#cpt-config'); if (z && window.innerWidth < 1100) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); const q = $('#cpt-qte'); if (q && window.innerWidth >= 900) { q.focus(); q.select(); } }, 250); },
   'msg-suppr': async d => { if (!await confirmer('Retirer ce message du bandeau ?', 'Retirer', true)) return; sauverAccueil({ messages: (acc().messages || []).filter(m => m.id !== d.id) }, 'Message retiré'); page(); },
   coul: d => { appliquerModele(''); appliquerCoul(d.k); page(); toast('Couleurs « ' + (COULEURS.find(x => x[0] === d.k) || [])[1] + ' » appliquées sur cet appareil'); },
