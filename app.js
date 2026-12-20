@@ -5118,11 +5118,11 @@ function vitrineContenu() {
   const court = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
   return {
     v: 1, nom: court(e.nom, 60), adresse: court(e.adresse, 120), tel: court(R.whatsapp || e.tel, 30),
-    wa: lienWa(R.whatsapp || e.tel).replace('https://wa.me/', ''), fb: lienSur(R.facebook), tt: lienSur(R.tiktok),
+    wa: lienWa(R.whatsapp || e.tel).replace('https://wa.me/', ''), fb: lienSur(R.facebook), tt: lienSur(R.tiktok), ig: lienSur(R.instagram), yt: lienSur(R.youtube),
     accroche: court(V.accroche, 80), sous: court(V.sous, 160), horaires: court(V.horaires, 120), offres: (A.offres || []).map(x => court(x, 140)).filter(Boolean).slice(0, 8),
-    travaux: reals().slice(0, 200).map(x => { const o = { id: String(x.id), t: court(x.titre, 60), f: court(x.famille, 40) }; if (x.drive) o.d = String(x.drive); else o.u = lienSur(x.url); if (x.client && x.clientOk) o.c = court(x.client, 60); return o; }),
+    travaux: reals().slice(0, 200).map(x => { const o = { id: String(x.id), t: court(x.titre, 60), f: court(x.famille, 40) }; if (x.drive) o.d = String(x.drive); else o.u = lienSur(x.url); if (x.client && x.clientOk) o.c = court(x.client, 60); if (x.desc) o.ds = court(x.desc, 220); return o; }),
     prix: S.data.produits.filter(p => p.actif !== false && vitChoix(p) !== 'non').sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom))
-      .map(p => { const o = { n: court(p.nom, 70), g: court(p.categorie || 'Autres services', 40) }; if (vitChoix(p) === 'prix') { o.p = prixMini(p); o.u = court(p.unite || 'unité', 20); } return o; }),
+      .map(p => { const o = { n: court(p.nom, 70), g: court(p.categorie || 'Autres services', 40) }; if (vitChoix(p) === 'prix') { o.p = prixMini(p); o.u = court(p.unite || 'unité', 20); } if (p.photo && /^[-\w]{20,}$/.test(String(p.photo))) o.i = String(p.photo); return o; }),
     livres: V.livres === false ? [] : S.data.titres.filter(t => t.etape === 'diffusion').sort((a, b) => String(a.titre).localeCompare(String(b.titre))).slice(0, 60).map(t => { const o = { t: court(t.titre, 80), a: court(t.auteurNom, 60) }; if (num(t.prixPublic) > 0) o.p = num(t.prixPublic); return o; })
   };
 }
