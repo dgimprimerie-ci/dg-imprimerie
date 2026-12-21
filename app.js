@@ -6317,10 +6317,11 @@ PAGES.vitrine = function () {
   const V = vit(), u = vitUrl(), P = S.data.produits.filter(p => p.actif !== false).sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom));
   const ok = S.vitPub && S.vitPub.ok === true, wa = lienWa((acc().reseaux || {}).whatsapp || ent().tel), n = reals().length;
   const etat = !S.vitPub ? badge('Vérification…', 'b-gris') : !ok ? badge('Pas encore ouverte au public', 'b-rouge') : V.on === false ? badge('Fermée', 'b-gris') : vitAJour() ? badge('En ligne et à jour', 'b-vert') : badge('En ligne · mise à jour en attente', 'b-orange');
-  return entete('Espace visiteur', 'La page publique que vous envoyez à vos clients : vos travaux, vos prix, le bouton « Commander »', (voitWeb() ? btn('Commandes reçues' + (S.data.web.length ? ' (' + S.data.web.filter(x => x.statut !== 'traitee').length + ')' : ''), 'web-liste', 'btn-clair', 'comptoir') : '') + (ok ? btn('Mettre à jour la vitrine', 'vit-publier', 'btn-orange', 'ok') : '')) +
+  return entete('Espace visiteur', 'La page publique que vous envoyez à vos clients : vos travaux, vos prix, le bouton « Commander »', (estAdmin() ? btn('Messages audio', 'au-aller', 'btn-clair', 'micro') : '') + (voitWeb() ? btn('Commandes reçues' + (S.data.web.length ? ' (' + S.data.web.filter(x => x.statut !== 'traitee').length + ')' : ''), 'web-liste', 'btn-clair', 'comptoir') : '') + (ok ? btn('Mettre à jour la vitrine', 'vit-publier', 'btn-orange', 'ok') : '')) +
     (S.vitPub && !ok ? '<div class="info">La vitrine est prête, mais son accès au public n\'est pas encore activé dans la sécurité de l\'application. Tant que ce n\'est pas fait, les clients ne voient rien.</div>' : '') +
     (ok && !wa ? '<div class="info">Aucun numéro WhatsApp n\'est enregistré : le bouton « Commander » ne peut pas fonctionner. <a href="#/messages">Ajoutez le numéro de l\'imprimerie</a>.</div>' : '') +
     (ok && !n ? '<div class="info">Votre bibliothèque est vide : <a href="#/realisations">ajoutez des photos de vos travaux</a> pour remplir la vitrine.</div>' : '') +
+    audioCarte() +
     '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Le lien de votre vitrine</h2><p style="margin:0 0 10px">' + etat + '</p>' +
     '<input readonly class="vit-lien" value="' + esc(u) + '" onfocus="this.select()" aria-label="Lien de la vitrine">' +
     '<div class="actions" style="margin:10px 0 14px;flex-wrap:wrap"><button class="btn btn-clair" data-act="vit-copier">Copier le lien</button><a class="btn btn-vert" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Découvrez nos travaux et nos prix · ' + ent().nom + '\n' + u) + '">Envoyer par WhatsApp</a><a class="btn btn-clair" target="_blank" rel="noopener" href="' + esc(u) + '">Voir la vitrine</a></div>' +
@@ -6333,7 +6334,7 @@ PAGES.vitrine = function () {
     '<div class="actions"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form></div></div>' +
     '<div class="carte carte-pad"><h2>Services et prix montrés au public</h2><p class="muet" style="margin:0 0 10px">« Prix affiché » montre le prix le plus bas, sous la forme « à partir de ». « Sur devis » montre le service sans son prix. Vos coûts et vos marges ne sont jamais publiés.</p>' +
     '<div class="vit-svc">' + P.map(p => { const c = vitChoix(p), m = prixMini(p); return '<div class="vit-l"><div><div class="fort">' + esc(p.nom) + '</div><div class="muet">' + esc(p.categorie || 'Autres services') + (m ? ' · à partir de ' + fcfa(m) + ' / ' + esc(p.unite || 'unité') : ' · prix calculé') + '</div></div><select data-vit="' + esc(p.id) + '" aria-label="Affichage de ' + esc(p.nom) + '">' + (m ? '<option value="prix"' + (c === 'prix' ? ' selected' : '') + '>Prix affiché</option>' : '') + '<option value="devis"' + (c === 'devis' ? ' selected' : '') + '>Sur devis</option><option value="non"' + (c === 'non' ? ' selected' : '') + '>Masqué</option></select></div>'; }).join('') + '</div>' +
-    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>' + boutiqueCarte() + audioCarte();
+    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>' + boutiqueCarte();
 };
 POST.vitrine = c => {
   const ao = $('#au-on', c); if (ao) ao.onchange = async () => { const A = auCfg(); A.on = ao.checked; try { await db.collection('vitrine').doc('public').set({ au: JSON.stringify(A) }, { merge: true }); S.vitPub = Object.assign({}, S.vitPub, { au: JSON.stringify(A) }); toast(ao.checked ? 'Démarrage au premier toucher activé' : 'Démarrage automatique désactivé'); } catch (e) { toast('Enregistrement impossible', true); } };
@@ -7108,6 +7109,7 @@ const ACT = {
   'nouvel-article': () => formArticle(),
   'cat-pdf': () => catalogueDoc(),
   'au-edit': d => auEditeur(d.k || ''),
+  'au-aller': () => { const c = $('.au-c'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); c.classList.add('au-flash'); setTimeout(() => c.classList.remove('au-flash'), 1600); } },
   'guide-pdf': () => guideDoc(),
   'g-pdf': () => grilleDoc(),
   'modifier-article': d => formArticle(S.data.stock.find(a => a.id === d.id)),

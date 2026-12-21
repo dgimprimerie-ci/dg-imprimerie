@@ -2515,3 +2515,4 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 @keyframes au-pulse{50%{box-shadow:0 0 0 8px #e5393533}}
 .au-son{display:flex;align-items:center;gap:10px;margin-top:12px}.au-son audio{flex:1;max-width:420px}
 @media (max-width:640px){.au-sl{grid-template-columns:1fr}}
+.au-c{margin-bottom:16px}.au-c.au-flash{box-shadow:0 0 0 3px var(--orange)}
