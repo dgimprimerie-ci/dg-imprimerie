@@ -2915,7 +2915,8 @@ async function docPDF() {
   }
   return pdf.output('blob');
 }
-async function docImage() { const cv = await docCanvas(); return new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.92)); }
+/* l'image garde une marge blanche tout autour, comme une feuille (le PDF a la sienne) */
+async function docImage() { const cv = await docCanvas(), m = Math.round(cv.width * 0.06), c = document.createElement('canvas'); c.width = cv.width + 2 * m; c.height = cv.height + 2 * m; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(cv, m, m); return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92)); }
 function docTelecharger(blob, nom) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 async function docAction(a, o) {
   const nom = docNomFichier(o.fichier || o.titre);
