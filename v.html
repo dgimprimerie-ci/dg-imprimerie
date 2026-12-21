@@ -271,6 +271,25 @@ html[dir=rtl] .rub{direction:rtl}
 body:not([data-vue=accueil]) .haut{border-radius:0;margin-bottom:0;box-shadow:none}
 /* Sur le formulaire de commande, le bouton WhatsApp flottant ne doit pas recouvrir les champs */
 body[data-vue=commande] .barre{display:none}
+/* v74 : messages audio */
+.au-h{margin:2px 0 16px;background:linear-gradient(135deg,#F5A623,#E5007E);border-radius:20px;padding:14px;color:#fff;box-shadow:0 8px 20px #e5007e33;display:flex;align-items:center;gap:12px;width:100%;border:0;font:inherit;text-align:left;cursor:pointer}
+.au-h small{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;opacity:.92;text-transform:uppercase}.au-h b{display:block;font-size:17px;margin-top:2px}
+.au-h .au-bt{width:50px;height:50px;border-radius:50%;background:#fff;flex:none;display:flex;align-items:center;justify-content:center}
+.au-h .au-bt:after{content:"";border-left:16px solid #E5007E;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px}
+.au-h.joue .au-bt:after{border:0;width:14px;height:14px;background:#E5007E;border-radius:2px;margin:0}
+.au-h .au-wv{flex:1;display:flex;align-items:center;gap:3px;height:30px}.au-h .au-wv i{flex:1;background:#fff;border-radius:2px;opacity:.85;height:40%}
+.au-h.joue .au-wv i{animation:auw 1s ease-in-out infinite}.au-h .au-wv i:nth-child(3n){animation-delay:-.3s}.au-h .au-wv i:nth-child(3n+1){animation-delay:-.6s}
+@keyframes auw{50%{height:95%}}
+.pc-au{position:absolute;top:8px;right:8px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;background:#111c;color:#F5A623;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 10px #0004}
+.pc-au:after{content:"";border-left:12px solid #F5A623;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.pc-au.joue:after{border:0;width:11px;height:11px;background:#F5A623;border-radius:2px;margin:0}
+.pc{position:relative}
+.au-mini{position:fixed;left:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:32;display:flex;align-items:center;gap:10px;background:#111;color:#fff;border-radius:999px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px #0005;font-size:13px;font-weight:700;max-width:calc(100% - 100px)}
+.au-mini span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.au-mini i{width:8px;height:8px;border-radius:50%;background:#E5007E;flex:none;animation:aup 1s infinite}
+.au-mini button{border:0;background:#F5A623;color:#111;font:inherit;font-weight:800;border-radius:999px;padding:6px 12px;cursor:pointer;flex:none}
+@keyframes aup{50%{opacity:.3}}
+html[dir=rtl] .au-mini{left:auto;right:12px}
+
 @media (max-width:720px){
   .tu{margin:0 -8px 4px;gap:8px}
   .onglets{margin:0 -16px;padding:12px 8px}
@@ -355,6 +374,7 @@ body[data-vue=commande] .barre{display:none}
     commander: ['Commander', 'Order', 'اطلب'], devisCourt: ['Devis', 'Quote', 'عرض سعر'], partir: ['à partir de', 'from', 'ابتداءً من'], surDevis: ['Sur devis', 'On quotation', 'حسب عرض السعر'],
     notePrix: ['Les prix « à partir de » sont nos prix les plus bas ; ils dépendent de la quantité. Pour un prix exact, demandez un devis : la réponse est rapide.', 'Prices "from" are our lowest prices; they depend on quantity. For an exact price, request a quote: we answer quickly.', 'الأسعار «ابتداءً من» هي أدنى أسعارنا وتتغير حسب الكمية. للحصول على سعر دقيق اطلبوا عرض سعر، والرد سريع.'],
     tout: ['Tout', 'All', 'الكل'], biblioT: ['Bibliothèque DG Éditions', 'DG Éditions library', 'مكتبة دي جي للنشر'],
+    auE: ['Écoutez-nous', 'Listen to us', 'استمعوا إلينا'], auC: ['Couper', 'Stop', 'إيقاف'], auL: ['Écouter', 'Listen', 'استمع'], auP: ['Touchez pour écouter', 'Tap to listen', 'المس للاستماع'],
     ecoT: ['Tout pour votre établissement', 'Everything for your school', 'كل ما تحتاجه مؤسستكم'],
     ecoP: ['Bulletins, cahiers, cartes scolaires, diplômes et manuels : une offre complète pour la rentrée et toute l\'année.', 'Report cards, exercise books, student cards, diplomas and textbooks: a complete offer for the whole school year.', 'كشوف النقط، الدفاتر، البطاقات المدرسية، الشهادات والكتب: عرض كامل للدخول المدرسي وطوال السنة.'],
     ecoB: ['Devis pour mon établissement', 'Quote for my school', 'عرض سعر لمؤسستي'],
@@ -509,7 +529,7 @@ body[data-vue=commande] .barre{display:none}
   }
   function carteProduit(p, i) {
     var c = wa(bonjour() + (p.p ? 'je souhaite commander : ' : 'je souhaite un devis pour : ') + p.n + '.'), u = drive(p.i, 500);
-    return '<article class="pc" style="animation-delay:' + Math.min(i, 8) * 40 + 'ms">' +
+    return '<article class="pc" style="animation-delay:' + Math.min(i, 8) * 40 + 'ms">' + (auDe(p.n) ? '<button class="pc-au" data-au="' + esc(p.n) + '" aria-label="' + esc(T('auL') + ' : ' + p.n) + '"></button>' : '') +
       (u ? '<span class="pc-img"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="' + esc(p.n) + '" src="' + esc(u) + '"></span>' : '<span class="pc-img vide"><i>' + esc(String(p.n || '?').trim().charAt(0).toUpperCase()) + '</i></span>') +
       '<div class="pc-t"><b>' + esc(p.n) + '</b><em>' + (p.p ? esc(T('partir')) + ' <strong>' + fcfa(p.p) + '</strong>' + (p.u ? ' / ' + esc(p.u) : '') : esc(T('surDevis'))) + '</em></div>' +
       '<div class="t-bas">' + (p.p ? '<button class="cmd" data-o="commande" data-prod="' + esc(p.n) + '">' + esc(T('commander')) + '</button>' : c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">' + esc(T('devisCourt')) + '</a>' : '<button class="cmd" data-devis="' + esc(p.n) + '">' + esc(T('devisCourt')) + '</button>') + '</div></article>';
@@ -711,7 +731,7 @@ body[data-vue=commande] .barre{display:none}
   }
   function vueAccueil() {
     var P = (D.prix || []).slice().sort(function (a, b) { return (b.i ? 1 : 0) - (a.i ? 1 : 0); }).slice(0, window.innerWidth >= 1000 ? 8 : 6), Tv = (D.travaux || []).slice(0, 6), L = (D.livres || []).slice(0, window.innerWidth >= 720 ? 8 : 6);
-    return railBoutique() + (P.length ? rub(T('vitrines'), 'prix') + '<div class="grille">' + P.map(carteProduit).join('') + '</div>' : '') +
+    return auCarte() + railBoutique() + (P.length ? rub(T('vitrines'), 'prix') + '<div class="grille">' + P.map(carteProduit).join('') + '</div>' : '') +
       (L.length ? rub(T('biblioT'), 'livres') + rayons(L) : '') +
       (Tv.length ? rub(T('travaux'), 'travaux') + '<div class="ap-g">' + Tv.map(function (x) { return '<button class="ap" data-t="' + esc(x.id) + '" aria-label="' + esc(x.t) + '"><span class="t-img"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(img(x, 400)) + '"></span><span>' + esc(x.t) + '</span></button>'; }).join('') + '</div>' : '') +
       rub(T('projet')) + banniereProjet() + rub(T('ecoles')) + banniereEcoles() + rub(T('marche')) + etapes() + rub(T('joindre')) + contact();
@@ -818,10 +838,64 @@ body[data-vue=commande] .barre{display:none}
   document.addEventListener('error', function (e) { var i = e.target; if (i && i.tagName === 'IMG' && i.parentNode && (i.parentNode.classList.contains('t-img') || i.parentNode.classList.contains('pc-img'))) i.parentNode.classList.add('ko'); }, true);
   window.addEventListener('hashchange', function () { if (D) selonAdresse(); });
 
+
+  /* ----- v74 : messages audio (texte lu par la voix du téléphone, ou son enregistré). Démarrage au premier toucher, une fois par visite ----- */
+  var AU = { sons: null, charge: null, joue: '', a: null, fait: false };
+  function auDe(nom) { var A = D && D.au; if (!A) return null; return nom ? (A.s || {})[nom] || null : A.g || null; }
+  function auCarte() { var g = auDe(''); if (!g) return ''; return '<button class="au-h' + (AU.joue === 'g' ? ' joue' : '') + '" data-au=""><span class="au-bt"></span><span style="flex:1;min-width:0"><small>🔊 ' + esc(T('auE')) + '</small><b>' + esc(g.ti || 'DG Imprimerie') + '</b></span><span class="au-wv" aria-hidden="true">' + new Array(13).join('<i></i>') + '</span></button>'; }
+  function auSons() {
+    if (AU.sons) return Promise.resolve(AU.sons); if (AU.charge) return AU.charge;
+    AU.charge = fetch(SOURCE + '?mask.fieldPaths=ab', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (doc) { var b = {}; try { b = JSON.parse(((doc.fields || {}).ab || {}).stringValue || '{}') || {}; } catch (e) { b = {}; } AU.sons = b; return b; }).catch(function () { AU.sons = {}; return AU.sons; });
+    return AU.charge;
+  }
+  function auMaj() {
+    $$('[data-au]').forEach(function (b) { var k = b.getAttribute('data-au'); b.classList.toggle('joue', AU.joue === (k ? 's:' + k : 'g')); });
+    var m = $('#au-mini'); if (!AU.joue) { if (m) m.remove(); return; }
+    var nom = AU.joue === 'g' ? ((auDe('') || {}).ti || 'DG Imprimerie') : AU.joue.slice(2);
+    if (!m) { m = document.createElement('div'); m.id = 'au-mini'; m.className = 'au-mini'; m.setAttribute('role', 'status'); document.body.appendChild(m); }
+    m.innerHTML = '<i></i><span>🔊 ' + esc(nom) + '</span><button data-au-stop>' + esc(T('auC')) + '</button>';
+  }
+  function auStop() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* rien */ } if (AU.a) { try { AU.a.pause(); } catch (e2) { /* rien */ } AU.a = null; } AU.joue = ''; auMaj(); }
+  function auDire(x, cle) {
+    if (!window.speechSynthesis || !x.t) { auStop(); return; }
+    var u = new SpeechSynthesisUtterance(x.t); u.lang = x.lg || 'fr-FR'; u.rate = Number(x.r) || 1; u.pitch = Number(x.p) || 1; u.volume = x.vo != null ? Number(x.vo) : 0.9;
+    var V = speechSynthesis.getVoices().filter(function (v) { return String(v.lang || '').replace('_', '-').toLowerCase().indexOf(u.lang.slice(0, 2).toLowerCase()) === 0; });
+    var v = V.filter(function (z) { return z.name === x.vn; })[0] || V[0]; if (v) u.voice = v;
+    u.onend = u.onerror = function () { if (AU.joue === cle) { AU.joue = ''; auMaj(); } };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  function auJouer(nom) {
+    var x = auDe(nom), cle = nom ? 's:' + nom : 'g'; if (!x) return;
+    if (AU.joue === cle) { auStop(); return; }
+    auStop(); AU.joue = cle; auMaj();
+    if (x.m !== 'rec') { auDire(x, cle); return; }
+    /* son enregistré : un élément audio créé tout de suite (le toucher autorise la lecture), sa source arrive ensuite */
+    var a = new Audio(); a.volume = x.vo != null ? Number(x.vo) : 0.9; AU.a = a;
+    a.onended = function () { if (AU.joue === cle) { AU.joue = ''; auMaj(); } };
+    var secours = function () { if (AU.a === a) { AU.a = null; if (x.t) auDire(x, cle); else { AU.joue = ''; auMaj(); } } };
+    a.onerror = secours;
+    var go = function (B) { if (AU.a !== a) return; var src = B[cle]; if (!src) return secours(); a.src = src; var pr = a.play(); if (pr && pr.catch) pr.catch(secours); };
+    if (AU.sons) go(AU.sons); else auSons().then(go);
+  }
+  /* premier toucher du visiteur : le message général démarre une seule fois, puis pas avant 3 jours */
+  function auPremier(e) {
+    if (AU.fait || !D || !D.au || D.au.on === false || !auDe('')) return;
+    if (e && e.target && e.target.closest && e.target.closest('[data-au],[data-au-stop],.vis,input,textarea,select')) { AU.fait = true; return; }
+    AU.fait = true; var t = 0; try { t = Number(localStorage.getItem('dg-vit-au') || 0); } catch (e2) { t = 0; }
+    if (Date.now() - t < 3 * 864e5) return;
+    try { localStorage.setItem('dg-vit-au', String(Date.now())); } catch (e3) { /* rien */ }
+    auJouer('');
+  }
+  ['pointerup', 'touchend', 'keydown'].forEach(function (ev) { document.addEventListener(ev, auPremier, { capture: true, passive: true }); });
+  document.addEventListener('click', function (e) { var s = e.target.closest && e.target.closest('[data-au-stop]'); if (s) { auStop(); return; } var b = e.target.closest && e.target.closest('[data-au]'); if (b) { e.preventDefault(); e.stopPropagation(); auJouer(b.getAttribute('data-au')); } }, true);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) auStop(); });
+  setTimeout(function () { if (D && D.au && ((D.au.g && D.au.g.m === 'rec') || Object.keys(D.au.s || {}).some(function (k) { return D.au.s[k].m === 'rec'; }))) auSons(); }, 2500);
+  if (window.speechSynthesis) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); }; } catch (e) { /* rien */ } }
+
   langue();
   var enCache = null; try { enCache = JSON.parse(localStorage.getItem('dg-vitrine') || 'null'); } catch (e) { enCache = null; }
   if (enCache && enCache.v === 1) { D = enCache; selonAdresse(); }
-  fetch(SOURCE, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (doc) {
+  fetch(SOURCE + '?' + ['j', 'x', 'y', 'z', 'w', 'au'].map(function (k) { return 'mask.fieldPaths=' + k; }).join('&'), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (doc) {
     var d = JSON.parse(((doc.fields || {}).j || {}).stringValue || 'null'); if (!d || d.v !== 1) throw new Error('vide');
     /* Compléments publiés à part (photos des services, descriptifs, Instagram, YouTube) */
     var x = null; try { x = JSON.parse(((doc.fields || {}).x || {}).stringValue || 'null'); } catch (e2) { x = null; }
@@ -839,6 +913,8 @@ body[data-vue=commande] .barre{display:none}
     if (!d.off) d.bq = boutique(w);
     var z = null; try { z = JSON.parse(((doc.fields || {}).z || {}).stringValue || 'null'); } catch (e4) { z = null; }
     if (z && z.v === 1 && !d.off) { if (Array.isArray(z.b)) d.zb = z.b.filter(function (k) { return typeof k === 'string'; }); if (Array.isArray(z.s)) d.zs = z.s.filter(function (k) { return typeof k === 'string'; }); }
+    var au = null; try { au = JSON.parse(((doc.fields || {}).au || {}).stringValue || 'null'); } catch (e6) { au = null; }
+    if (au && au.v === 1 && !d.off) d.au = au;
     var avant = JSON.stringify(D); D = d; try { localStorage.setItem('dg-vitrine', JSON.stringify(d)); } catch (e) { /* rien */ }
     if (JSON.stringify(D) !== avant && !$('.vis')) selonAdresse(); else if (JSON.stringify(D) !== avant) cadre();
   }).catch(function () {

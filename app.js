@@ -542,7 +542,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
-  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '', w: d.exists ? String(d.data().w || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '', w: d.exists ? String(d.data().w || '') : '', au: d.exists ? String(d.data().au || '') : '', ab: d.exists ? String(d.data().ab || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (!estAssocie()) {
@@ -6225,6 +6225,94 @@ function dessinerQR(cv, texte, o2) {
   const s = document.createElement('script'); s.src = 'qrcode.js'; s.onload = dessiner; document.head.appendChild(s);
 }
 const sauverVitrine = d => { S.vitrine = Object.assign({}, S.vitrine, d); return ecrire(db.collection('parametres').doc('vitrine').set(d, { merge: true })); };
+/* ============ v74 : messages audio de l'espace visiteur ============ */
+/* Réglages publiés dans vitrine/public : « au » (textes et réglages de voix, léger) et « ab » (sons enregistrés, chargés à part par le visiteur) */
+const AU_MAX = 700000, AU_LANGUES = [['fr-FR', 'Français'], ['en-US', 'Anglais'], ['ar-SA', 'Arabe']];
+const auCfg = () => { let a = null; try { a = JSON.parse((S.vitPub && S.vitPub.au) || 'null'); } catch (e) { a = null; } return a && a.v === 1 ? a : { v: 1, on: true, g: null, s: {} }; };
+const auSons = () => { let b = null; try { b = JSON.parse((S.vitPub && S.vitPub.ab) || 'null'); } catch (e) { b = null; } return b && typeof b === 'object' ? b : {}; };
+const auCle = nom => nom ? 's:' + nom : 'g';
+const auDe = nom => { const A = auCfg(); return nom ? (A.s || {})[nom] || null : A.g; };
+const auServices = () => S.data.produits.filter(p => p.actif !== false && vitChoix(p) !== 'non').map(p => p.nom).sort((a, b) => a.localeCompare(b));
+const auEtat = x => !x ? '<span class="muet" style="font-size:12.5px">aucun audio</span>' : badge(x.m === 'tts' ? 'texte lu' : 'voix enregistrée', 'b-vert');
+function audioCarte() {
+  if (!estAdmin()) return '';
+  const A = auCfg(), L = auServices(), taille = JSON.stringify(auSons()).length;
+  return '<div class="carte carte-pad au-c"><h2>' + I('micro') + 'Messages audio de la vitrine</h2><p class="muet" style="margin:0 0 10px">Le message général démarre au premier toucher du client sur la vitrine, une seule fois par visite (puis pas avant 3 jours), avec un bouton pour couper. Chaque service peut avoir son petit « Écouter ».</p>' +
+    '<label class="check"><input type="checkbox" id="au-on"' + (A.on !== false ? ' checked' : '') + '> Démarrer le message général au premier toucher du client</label>' +
+    '<div class="au-l"><div class="au-r au-g"><b>Message général</b><span>' + esc((A.g && A.g.ti) || 'DG Imprimerie en 1 minute') + '</span>' + auEtat(A.g) + '<button class="btn btn-clair btn-petit" data-act="au-edit" data-k="">' + I('modifier') + (A.g ? 'Modifier' : 'Créer') + '</button></div>' +
+    L.map(n => { const x = (A.s || {})[n]; return '<div class="au-r"><b>' + esc(n) + '</b><span></span>' + auEtat(x) + '<button class="btn btn-clair btn-petit" data-act="au-edit" data-k="' + esc(n) + '">' + I(x ? 'modifier' : 'plus') + (x ? 'Modifier' : 'Ajouter') + '</button></div>'; }).join('') + '</div>' +
+    '<p class="muet" style="margin:10px 0 0;font-size:12.5px">Sons enregistrés : ' + Math.round(taille / 1024) + ' Ko sur ' + Math.round(AU_MAX / 1024) + ' Ko (environ 3 minutes au total). Les textes lus ne prennent presque pas de place.</p></div>';
+}
+async function auPublier(nom, cfg, son) {
+  const A = auCfg(), B = auSons(), k = auCle(nom);
+  if (nom) { A.s = A.s || {}; if (cfg) A.s[nom] = cfg; else delete A.s[nom]; } else A.g = cfg;
+  if (son === null) delete B[k]; else if (son) B[k] = son;
+  const ab = JSON.stringify(B); if (ab.length > AU_MAX) { toast('Trop de sons enregistrés : raccourcissez ce message ou retirez-en un autre.', true); return false; }
+  try { await db.collection('vitrine').doc('public').set({ au: JSON.stringify(A), ab, aum: new Date().toISOString() }, { merge: true }); S.vitPub = Object.assign({}, S.vitPub, { au: JSON.stringify(A), ab }); return true; }
+  catch (e) { toast('Publication impossible : ' + (e.message || e), true); return false; }
+}
+/* lecture par la voix du téléphone */
+function auVoix(lg) { const V = (window.speechSynthesis && speechSynthesis.getVoices()) || []; return V.filter(v => String(v.lang || '').replace('_', '-').toLowerCase().indexOf(lg.slice(0, 2).toLowerCase()) === 0); }
+function auDire(x) {
+  if (!window.speechSynthesis) { toast('Ce navigateur ne sait pas lire un texte à voix haute.', true); return null; }
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(x.t || ''); u.lang = x.lg || 'fr-FR'; u.rate = num(x.r) || 1; u.pitch = num(x.p) || 1; u.volume = x.vo != null ? num(x.vo) : 0.9;
+  const v = auVoix(u.lang).find(z => z.name === x.vn) || auVoix(u.lang)[0]; if (v) u.voice = v; speechSynthesis.speak(u); return u;
+}
+const auStop = () => { try { speechSynthesis.cancel(); } catch (e) { /* rien */ } if (S.auA) { S.auA.pause(); S.auA = null; } };
+/* compression : le son passe dans un enregistreur à 24 kbit/s (Opus ou AAC selon le téléphone) */
+const auType = () => { const T = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm']; return window.MediaRecorder ? T.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '' : ''; };
+const blobUrl = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(b); });
+async function auCompresser(file, maxS, prog) {
+  const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx || !window.MediaRecorder) { if (file.size > 300000) throw new Error('fichier trop lourd pour ce navigateur'); return blobUrl(file); }
+  const ctx = new Ctx(), buf = await ctx.decodeAudioData(await file.arrayBuffer()); if (buf.duration > maxS + 1) { ctx.close(); throw new Error('le son dure ' + Math.round(buf.duration) + ' s : ' + maxS + ' s au maximum'); }
+  const src = ctx.createBufferSource(), dst = ctx.createMediaStreamDestination(); src.buffer = buf; src.connect(dst);
+  const t = auType(), rec = new MediaRecorder(dst.stream, Object.assign({ audioBitsPerSecond: 24000 }, t ? { mimeType: t } : {})), parts = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+  const fin = new Promise(ok => { rec.onstop = ok; }); rec.start(); src.start(); const t0 = Date.now(), iv = setInterval(() => prog && prog(Math.min(1, (Date.now() - t0) / 1000 / buf.duration)), 300);
+  src.onended = () => rec.stop(); await fin; clearInterval(iv); ctx.close();
+  return blobUrl(new Blob(parts, { type: (rec.mimeType || t || 'audio/webm').split(';')[0] }));
+}
+function auEditeur(nom) {
+  const x0 = auDe(nom) || {}, maxS = nom ? 30 : 90; let son = (auSons())[auCle(nom)] || '', mode = x0.m || 'tts', rec = null, flux = null, t0 = 0, iv = null;
+  const lg0 = x0.lg || 'fr-FR', opt = (v, l, c) => '<option value="' + esc(v) + '"' + (v === c ? ' selected' : '') + '>' + esc(l) + '</option>';
+  modal({ titre: nom ? 'Audio · ' + nom : 'Message audio général', large: true,
+    corps: '<div class="au-tg" role="tablist"><button type="button" data-m="tts">' + I('message') + 'Texte lu par une voix</button><button type="button" data-m="rec">' + I('micro') + 'Ma voix enregistrée</button><button type="button" data-m="file">' + I('telecharger') + 'Fichier audio</button></div>' +
+      (nom ? '' : champ('Titre affiché au client', input('ti', x0.ti || 'DG Imprimerie en 1 minute', 'maxlength="60"'))) +
+      '<div class="au-p" data-p="tts">' + champ('Texte à lire', '<textarea name="t" rows="5" maxlength="' + (nom ? 400 : 1200) + '" placeholder="' + (nom ? 'Ex. : Nos cartes de visite, recto verso, dès 100 francs la carte. Livrées en 24 heures.' : 'Ex. : Bienvenue chez DG Imprimerie, à Abobo N\'Dotré ! Impression, reliure, cartes de visite et livres, à des prix jamais vus à Abidjan. Commandez ici en quelques touches.') + '">' + esc(x0.t || '') + '</textarea><small class="muet au-n"></small>') +
+      '<div class="ligne-champs">' + champ('Langue', '<select name="lg">' + AU_LANGUES.map(l => opt(l[0], l[1], lg0)).join('') + '</select>') + champ('Voix', '<select name="vn"></select>') + '</div>' +
+      '<div class="au-sl">' + [['r', 'Vitesse', 0.6, 1.5, 0.05, x0.r || 1], ['p', 'Ton', 0.5, 1.5, 0.05, x0.p || 1], ['vo', 'Volume', 0.2, 1, 0.05, x0.vo != null ? x0.vo : 0.9]].map(z => '<label><span>' + z[1] + ' <b data-v="' + z[0] + '"></b></span><input type="range" name="' + z[0] + '" min="' + z[2] + '" max="' + z[3] + '" step="' + z[4] + '" value="' + z[5] + '"></label>').join('') + '</div>' +
+      '<p class="muet" style="font-size:12.5px;margin:4px 0 0">Chez le client, le texte est lu par la voix de son téléphone : elle peut varier un peu d\'un appareil à l\'autre.</p></div>' +
+      '<div class="au-p" data-p="rec"><div class="au-rec"><button type="button" class="btn btn-rouge" id="au-r">' + I('micro') + 'Enregistrer</button><span id="au-t">0:00 / ' + Math.floor(maxS / 60) + ':' + String(maxS % 60).padStart(2, '0') + '</span></div><p class="muet" style="font-size:12.5px">Parlez près du téléphone, dans un endroit calme. ' + maxS + ' secondes au maximum.</p></div>' +
+      '<div class="au-p" data-p="file"><label class="btn btn-clair">' + I('telecharger') + 'Choisir un fichier audio (MP3, M4A, WAV…)<input type="file" accept="audio/*" id="au-f" hidden></label><p class="muet" style="font-size:12.5px">Le son est compressé automatiquement (cela dure le temps du son). ' + maxS + ' secondes au maximum.</p></div>' +
+      '<div class="au-son" id="au-son"></div>',
+    pied: (x0.m ? '<button class="btn btn-danger" id="au-x" style="margin-right:auto">' + I('supprimer') + 'Retirer</button>' : '') + '<button class="btn btn-clair" id="au-e">' + I('chevron') + 'Écouter</button><button class="btn btn-orange" id="au-pub">' + I('ok') + 'Publier</button>',
+    ouvert: (el, fermer) => {
+      const f = n => el.querySelector('[name=' + n + ']'), voix = () => { const L = auVoix(f('lg').value); f('vn').innerHTML = (L.length ? L.map(v => opt(v.name, v.name.replace(/Microsoft |Google /, '') + (v.localService ? '' : ' (en ligne)'), x0.vn)).join('') : '<option value="">Voix du téléphone</option>'); };
+      const montrerSon = () => { $('#au-son', el).innerHTML = son && mode !== 'tts' ? '<audio controls src="' + son + '"></audio><span class="muet">' + Math.round(son.length * 0.75 / 1024) + ' Ko</span>' : ''; };
+      const choisir = m => { mode = m; $$('.au-tg button', el).forEach(b => b.classList.toggle('on', b.dataset.m === m)); $$('.au-p', el).forEach(p => { p.hidden = p.dataset.p !== m; }); montrerSon(); };
+      const majN = () => { const t = f('t').value.trim(); $('.au-n', el).textContent = t.length + ' caractères · environ ' + Math.max(1, Math.round(t.length / 14 / (num(f('r').value) || 1))) + ' secondes'; $$('[data-v]', el).forEach(b => { const v = num(f(b.dataset.v).value); b.textContent = b.dataset.v === 'vo' ? Math.round(v * 100) + ' %' : v < 0.9 ? 'lent' + (b.dataset.v === 'p' ? ' (grave)' : '') : v > 1.1 ? 'rapide' + (b.dataset.v === 'p' ? ' (aigu)' : '') : 'normal'; }); if (f('p')) { const b = $('[data-v=p]', el), v = num(f('p').value); b.textContent = v < 0.9 ? 'grave' : v > 1.1 ? 'aigu' : 'normal'; } };
+      voix(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = voix; choisir(mode === 'tts' ? 'tts' : 'rec'); majN();
+      $$('.au-tg button', el).forEach(b => { b.onclick = () => choisir(b.dataset.m); });
+      f('lg').onchange = voix; ['t', 'r', 'p', 'vo'].forEach(n => { f(n).oninput = majN; });
+      const cfg = () => { const c = { m: mode === 'tts' ? 'tts' : 'rec', t: f('t').value.trim(), lg: f('lg').value, vn: f('vn').value, r: num(f('r').value), p: num(f('p').value), vo: num(f('vo').value) }; if (!nom) c.ti = (v(el.querySelector('.modal-corps') || el, 'ti') || 'DG Imprimerie en 1 minute').slice(0, 60); return c; };
+      $('#au-e', el).onclick = () => { auStop(); if (mode === 'tts') { if (!f('t').value.trim()) return toast('Écrivez d\'abord le texte.', true); auDire(cfg()); } else if (son) { S.auA = new Audio(son); S.auA.volume = num(f('vo').value) || 0.9; S.auA.play().catch(() => toast('Lecture impossible sur ce navigateur.', true)); } else toast('Enregistrez ou choisissez d\'abord un son.', true); };
+      $('#au-r', el).onclick = async () => {
+        const b = $('#au-r', el);
+        if (rec) { rec.stop(); return; }
+        try { flux = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return toast('Micro refusé : autorisez le micro pour l\'application.', true); }
+        const t = auType(), parts = []; rec = new MediaRecorder(flux, Object.assign({ audioBitsPerSecond: 24000 }, t ? { mimeType: t } : {}));
+        rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+        rec.onstop = async () => { clearInterval(iv); flux.getTracks().forEach(z => z.stop()); son = await blobUrl(new Blob(parts, { type: (rec.mimeType || t || 'audio/webm').split(';')[0] })); rec = null; b.innerHTML = I('micro') + 'Recommencer'; b.classList.remove('enreg'); montrerSon(); };
+        rec.start(); t0 = Date.now(); b.innerHTML = I('x') + 'Arrêter'; b.classList.add('enreg');
+        iv = setInterval(() => { const s2 = Math.floor((Date.now() - t0) / 1000); $('#au-t', el).textContent = Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0') + ' / ' + Math.floor(maxS / 60) + ':' + String(maxS % 60).padStart(2, '0'); if (s2 >= maxS && rec) rec.stop(); }, 250);
+      };
+      $('#au-f', el).onchange = async e => { const fi = e.target.files[0]; e.target.value = ''; if (!fi) return; const z = $('#au-son', el); z.innerHTML = '<span class="muet">Compression… 0 %</span>';
+        try { son = await auCompresser(fi, maxS, q => { z.innerHTML = '<span class="muet">Compression… ' + Math.round(q * 100) + ' %</span>'; }); montrerSon(); } catch (err) { z.innerHTML = ''; toast('Fichier refusé : ' + ((err && err.message) || err), true); } };
+      $('#au-pub', el).onclick = async () => { const c = cfg(); if (c.m === 'tts' && !c.t) return toast('Écrivez le texte à lire.', true); if (c.m === 'rec' && !son) return toast('Enregistrez ou choisissez d\'abord un son.', true);
+        auStop(); if (await auPublier(nom, c, c.m === 'rec' ? son : null)) { journaliser('vitrine', 'Audio de la vitrine publié · ' + (nom || 'message général')); toast('Audio publié sur la vitrine'); fermer(); page(); } };
+      const x = $('#au-x', el); if (x) x.onclick = async () => { if (!(await confirmer('Retirer cet audio de la vitrine ?'))) return; auStop(); if (await auPublier(nom, null, null)) { toast('Audio retiré'); fermer(); page(); } };
+    } });
+}
 PAGES.vitrine = function () {
   const V = vit(), u = vitUrl(), P = S.data.produits.filter(p => p.actif !== false).sort((a, b) => String(a.categorie || '').localeCompare(String(b.categorie || '')) || a.nom.localeCompare(b.nom));
   const ok = S.vitPub && S.vitPub.ok === true, wa = lienWa((acc().reseaux || {}).whatsapp || ent().tel), n = reals().length;
@@ -6245,9 +6333,10 @@ PAGES.vitrine = function () {
     '<div class="actions"><button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button></div></form></div></div>' +
     '<div class="carte carte-pad"><h2>Services et prix montrés au public</h2><p class="muet" style="margin:0 0 10px">« Prix affiché » montre le prix le plus bas, sous la forme « à partir de ». « Sur devis » montre le service sans son prix. Vos coûts et vos marges ne sont jamais publiés.</p>' +
     '<div class="vit-svc">' + P.map(p => { const c = vitChoix(p), m = prixMini(p); return '<div class="vit-l"><div><div class="fort">' + esc(p.nom) + '</div><div class="muet">' + esc(p.categorie || 'Autres services') + (m ? ' · à partir de ' + fcfa(m) + ' / ' + esc(p.unite || 'unité') : ' · prix calculé') + '</div></div><select data-vit="' + esc(p.id) + '" aria-label="Affichage de ' + esc(p.nom) + '">' + (m ? '<option value="prix"' + (c === 'prix' ? ' selected' : '') + '>Prix affiché</option>' : '') + '<option value="devis"' + (c === 'devis' ? ' selected' : '') + '>Sur devis</option><option value="non"' + (c === 'non' ? ' selected' : '') + '>Masqué</option></select></div>'; }).join('') + '</div>' +
-    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>' + boutiqueCarte();
+    '<div class="actions" style="margin-top:14px"><button class="btn btn-orange" data-act="vit-choix">' + I('ok') + 'Enregistrer les choix</button></div></div></div>' + boutiqueCarte() + audioCarte();
 };
 POST.vitrine = c => {
+  const ao = $('#au-on', c); if (ao) ao.onchange = async () => { const A = auCfg(); A.on = ao.checked; try { await db.collection('vitrine').doc('public').set({ au: JSON.stringify(A) }, { merge: true }); S.vitPub = Object.assign({}, S.vitPub, { au: JSON.stringify(A) }); toast(ao.checked ? 'Démarrage au premier toucher activé' : 'Démarrage automatique désactivé'); } catch (e) { toast('Enregistrement impossible', true); } };
   const f = $('#f-vit', c), cv = $('#vit-qr', c); if (cv) dessinerQR(cv, vitUrl());
   f.onsubmit = async e => { e.preventDefault(); const ck = n => f.querySelector('[name=' + n + ']').checked;
     await sauverVitrine({ on: ck('on'), livres: ck('livres'), accroche: v(f, 'accroche'), sous: v(f, 'sous'), horaires: v(f, 'horaires') }); journaliser('vitrine', ck('on') ? 'Textes de la vitrine modifiés' : 'Vitrine fermée au public');
@@ -7018,6 +7107,7 @@ const ACT = {
   },
   'nouvel-article': () => formArticle(),
   'cat-pdf': () => catalogueDoc(),
+  'au-edit': d => auEditeur(d.k || ''),
   'guide-pdf': () => guideDoc(),
   'g-pdf': () => grilleDoc(),
   'modifier-article': d => formArticle(S.data.stock.find(a => a.id === d.id)),
