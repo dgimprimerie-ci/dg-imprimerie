@@ -1,5 +1,5 @@
 // Service worker : permet d'ouvrir l'application même sans connexion.
-const VERSION = 'dg-v72';
+const VERSION = 'dg-v73';
 const FICHIERS = [
   './', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest',
   'firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js', 'qrcode.js', './vitrine.html',

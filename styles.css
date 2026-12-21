@@ -2484,3 +2484,14 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .st-ph{width:42px;height:42px;border-radius:9px;object-fit:cover;float:left;margin:0 10px 0 0;border:1px solid var(--bord);background:#fff}
 .doc h3.cat-h{font-size:12pt;margin:16px 0 0;padding-bottom:4px;border-bottom:2px solid #F5A623}
 .hb-v{display:block;font-size:14px;margin:0 0 4px}#hb-r{width:100%;accent-color:var(--orange)}
+/* v73 : guide en PDF */
+.gdp .gdp-av p{margin:6px 0;font-size:10.5pt;line-height:1.5}
+.gdp-lt{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px;padding:7px 10px;background:#111;color:#fff;border-radius:6px}
+.gdp-lt b{font-size:11pt}.gdp-lt span{font-size:9pt;color:#F5A623}
+.gdp-r{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 12px}
+.gdp-e{display:flex;flex-direction:column;gap:6px}
+.gdp-c{position:relative;width:62%;margin:0 auto;border:1px solid #ddd;border-radius:8px;overflow:hidden}
+.gdp-c img{display:block;width:100%;height:auto}
+.gdp-c i{position:absolute;border:2px solid #F5A623;border-radius:4px;box-shadow:0 0 0 2px #fff8}
+.gdp-t{font-size:9pt;line-height:1.35}.gdp-t em{display:inline-flex;width:18px;height:18px;border-radius:50%;background:#F5A623;color:#111;font-style:normal;font-weight:800;align-items:center;justify-content:center;font-size:8.5pt;margin-right:5px}
+.gdp-t b{font-size:9.5pt}.gdp-t p{margin:3px 0 0;color:#444}

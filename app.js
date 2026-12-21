@@ -1158,7 +1158,7 @@ function detailCommande(id) {
     modBlocCommande(c) +
     (texteTech(c) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Fiche technique :</b> ' + esc(texteTech(c)) + '</div>' : '') +
     ((c.lignes || []).some(l => l.carac) ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Caractéristiques :</b> ' + (c.lignes || []).filter(l => l.carac).map(l => esc(l.designation) + ' : ' + esc(l.carac)).join(' · ') + '</div>' : '') +
-    ((c.fichiers || []).length ? '<div class="champ" style="margin:0 0 6px"><label>Documents du dossier</label></div><div class="pjs" style="margin-bottom:12px">' + fichiersHtml(c.fichiers) + '</div>' : '') +
+    '<div class="champ" style="margin:0 0 6px"><label>Images et documents du dossier</label></div><div class="pjs cmd-pjs" style="margin-bottom:12px">' + ((c.fichiers || []).map((x, n) => fichiersHtml([x]).replace(/<\/div>$/, '') + (estAdmin() ? '<button type="button" class="btn-icone" data-pj-del="' + n + '" aria-label="Retirer ce fichier">' + I('x') + '</button>' : '') + '</div>').join('') || '<span class="muet" style="font-size:13px">Aucun fichier pour l\'instant.</span>') + '<button type="button" class="btn btn-clair btn-petit" data-a="pj-aj">' + I('image') + 'Ajouter des images ou documents</button></div>' +
     (c.notes ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     ((c.livraisons || []).length ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Remises :</b>' + c.livraisons.map(x => '<div>' + esc(x.bl || '') + ' · ' + dhfmt(new Date(x.le)) + ' · ' + x.lignes.map(y => fq(y.qte) + ' ' + esc(y.designation)).join(', ') + ' · reçu par ' + esc(x.recuPar) + (x.signature ? ' · signé' : '') + '</div>').join('') + '</div>' : '') +
     '<details class="cpt-sec hi-dos"><summary><b>Historique du dossier</b><span>' + evenements([c]).length + ' opération(s)</span></summary><div class="cpt-sec-c hi-l">' + (evenements([c]).map(e => evtHtml(e, false)).join('') || '<p class="muet">Aucune opération.</p>') + '</div></details>' +
@@ -1202,8 +1202,11 @@ function detailCommande(id) {
         if (ap) { const p = pays.find(x => x.id === ap.dataset.annulPay); if (p) { fermer(); annulerPaiement(c, p); } return; }
         const cw = e.target.closest('[data-conf-w]'), rw = e.target.closest('[data-rej-w]');
         if (cw || rw) { const w = (c.preuvesAttente || []).find(x => x.id === (cw || rw).dataset[cw ? 'confW' : 'rejW']); if (w) { fermer(); if (cw) confirmerAttente(c, w); else rejeterAttente(c, w); } return; }
+        const pd = e.target.closest('[data-pj-del]');
+        if (pd && estAdmin()) { const L = (c.fichiers || []).slice(), x = L.splice(+pd.dataset.pjDel, 1)[0]; if (x && await confirmer('Retirer « ' + x.nom + ' » du dossier ?')) { ecrire(db.collection('commandes').doc(c.id).update({ fichiers: L, updatedAt: now() }), 'Fichier retiré'); c.fichiers = L; fermer(); } return; }
         const a = e.target.closest('[data-a]'); if (!a) return;
         const act = a.dataset.a;
+        if (act === 'pj-aj') { cmdJoindre(c, fermer); return; }
         if (act === 'modifier') { fermer(); formCommande(c); }
         else if (act === 'imprimer') {
           if (devis) imprimer('devis', c);
@@ -1748,6 +1751,19 @@ const GUIDE_CONCEPTEUR = 'M. KONÉ Yethonrya Georges Haroun';
 const guideVersion = () => { const x = document.querySelector('script[src*="app.js"]'), m = x && /[?&]v=(\d+)/.exec(x.src); return m ? m[1] : ''; };
 const guideLecons = () => { const r = role(), tout = r === 'pdg' || r === 'admin'; return GUIDE_LECONS.filter(l => tout || !l.r.length || l.r.indexOf(r) >= 0); };
 const guideAdresseClients = () => location.hostname === 'dgimprimerie-ci.github.io' ? 'https://dgimprimerie-ci.github.io' : vitUrl();
+/* Le guide complet en PDF : avant-propos, toutes les leçons de la formation (étapes et captures), à propos */
+function guideDoc() {
+  const E = ent(), L = guideLecons(), M = L.map(l => l.m).filter((m, i, a) => a.indexOf(m) === i);
+  $('#print-root').innerHTML = '<div class="doc gdp">' + enteteDoc() + '<div class="doc-titre"><div><h1>GUIDE DE L\'APPLICATION</h1><div>DG Imprimerie · Gestion · version ' + esc(guideVersion() || '—') + '</div><div>' + dfmt(new Date()) + '</div></div></div>' +
+    '<div class="pdf-bloc gdp-av"><h3 class="cat-h">Avant-propos</h3><p>Une imprimerie se gagne ou se perd dans les détails : une commande notée sur un bout de papier, un acompte oublié, un travail livré sans être payé.</p><p>J\'ai conçu cette application pour que rien ne se perde. Chaque commande, chaque franc encaissé, chaque feuille de papier y trouve sa place.</p><p>Elle est faite pour vous, qui l\'utilisez chaque jour au comptoir, à l\'atelier et en livraison. Prenez le temps de suivre la formation : quelques minutes suffisent pour chaque geste.</p><p><b>' + GUIDE_CONCEPTEUR + '</b><br>PDG de DG Imprimerie · Concepteur de l\'application</p></div>' +
+    '<div class="pdf-bloc"><h3 class="cat-h">Sommaire de la formation</h3>' + M.map(m => '<p><b>' + esc(m) + '</b> : ' + L.filter(l => l.m === m).map(l => esc(l.t)).join(' · ') + '</p>').join('') + '</div>' +
+    M.map(m => '<h3 class="cat-h gdp-m">Formation · ' + esc(m) + '</h3>' + L.filter(l => l.m === m).map(l => '<div class="gdp-lt"><b>' + esc(l.t) + '</b><span>' + l.e.length + ' étapes · ' + l.d + ' min</span></div>' +
+      l.e.reduce((rows, e, j) => { (rows[Math.floor(j / 3)] = rows[Math.floor(j / 3)] || []).push([e, j]); return rows; }, []).map(r => '<div class="pdf-bloc gdp-r">' + r.map(([e, j]) => '<div class="gdp-e"><div class="gdp-c"><img alt="" src="' + e.i + '">' + (e.z ? '<i style="left:' + e.z[0] + '%;top:' + e.z[1] + '%;width:' + e.z[2] + '%;height:' + e.z[3] + '%"></i>' : '') + '</div><div class="gdp-t"><em>' + (j + 1) + '</em><b>' + esc(e.t) + '</b><p>' + esc(e.x) + '</p></div></div>').join('') + '</div>').join('')).join('')).join('') +
+    '<div class="pdf-bloc"><h3 class="cat-h">À propos</h3><p><b>Son objectif :</b> suivre chaque travail de la commande à la livraison, et chaque franc de l\'encaissement à la caisse.</p><p><b>Son rôle :</b> remplacer les cahiers et les papiers volants par un seul outil, sur téléphone et sur ordinateur : commandes, devis, atelier, livraisons, caisse, stock, personnel.</p><p><b>Son bien-fondé :</b> moins d\'oublis, des prix justes, des comptes clairs, et des clients mieux servis.</p><p class="doc-legal">Les captures montrent un exemple : les noms et les montants sont inventés.</p></div>' +
+    '<div class="doc-pied">' + esc(E.pied || '') + '</div></div>';
+  journaliser('guide', 'Guide exporté');
+  docPret({ titre: 'Guide de l\'application', fichier: 'Guide DG Imprimerie Gestion' });
+}
 PAGES.guide = function () {
   const t = GUIDE_ONGLETS.some(x => x[0] === S.f.guideT) ? S.f.guideT : 'avant', E = ent(), wa = (acc().reseaux || {}).whatsapp || E.tel;
   let corps = '';
@@ -1778,7 +1794,7 @@ PAGES.guide = function () {
       '<div class="carte carte-pad gd-af"><div class="gd-afv"><canvas class="gd-qr" data-u="' + esc(x[3]) + '" width="220" height="220" aria-label="Code QR"></canvas></div><h2>' + x[1] + '</h2><p class="muet">' + x[2] + '</p><p class="gd-u">' + esc(x[3].replace(/^https:\/\//, '')) + '</p>' +
       '<div class="actions">' + btn('Imprimer en A4', 'guide-affiche', 'btn-orange', 'imprimer', ' data-k="' + x[0] + '"') + '</div></div>').join('') + '</div>' +
     '<p class="muet" style="margin-top:12px">Imprimez en couleur, sur une page A4, en cochant « Graphiques d\'arrière-plan » dans la fenêtre d\'impression pour garder les couleurs.</p>';
-  return entete('Guide de l\'application', 'Avant-propos, formation en images, à propos et affiches QR') +
+  return entete('Guide de l\'application', 'Avant-propos, formation en images, à propos et affiches QR', btn('Guide complet · PDF', 'guide-pdf', 'btn-clair', 'telecharger')) +
     '<div class="gd-o" role="tablist">' + GUIDE_ONGLETS.map(x => '<button role="tab" data-act="guide-t" data-k="' + x[0] + '" aria-selected="' + (x[0] === t) + '">' + x[1] + '</button>').join('') + '</div>' + corps;
 };
 POST.guide = c => { $$('.gd-qr', c).forEach(async cv => { try { await chargerScript('qrcode.js', 'qrcode'); dessinerQR(cv, cv.dataset.u, { marge: 1 }); } catch (e) { /* le code QR reste vide hors ligne au premier passage */ } }); };
@@ -2635,6 +2651,18 @@ function cptDicter() {
     }
   });
 }
+/* ajouter des images ou des documents au dossier d'une commande déjà enregistrée (suivi du travail) */
+function cmdJoindre(c, fermer) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'image/*,.pdf,.doc,.docx,.xls,.xlsx';
+  inp.onchange = async () => {
+    const fs = Array.from(inp.files || []); if (!fs.length) return; const aj = [];
+    for (const f of fs) { toast('Envoi de ' + f.name + '…'); try { const id = await envoyerDocDrive(f, (c.clientNom || 'Client') + ' - ' + c.numero + ' - ' + f.name.replace(/\.[^.]+$/, '')); aj.push({ id, nom: f.name, type: f.type || '', par: S.profil.nom || '', le: new Date().toISOString() }); } catch (e) { toast(e.message || 'Envoi impossible', true); } }
+    if (!aj.length) return;
+    await ecrire(db.collection('commandes').doc(c.id).update({ fichiers: (c.fichiers || []).concat(aj), updatedAt: now() }), aj.length + ' fichier(s) ajouté(s) au dossier ' + c.numero);
+    journaliser('commande', c.numero + ' : ' + aj.length + ' fichier(s) ajouté(s) au dossier'); if (fermer) fermer();
+  };
+  inp.click();
+}
 function cptJoindre(photo) {
   const k = cptInit(), inp = document.createElement('input');
   inp.type = 'file'; inp.multiple = !photo; inp.accept = photo ? 'image/*' : 'image/*,.pdf,.doc,.docx,.xls,.xlsx'; if (photo) inp.setAttribute('capture', 'environment');
@@ -2868,14 +2896,20 @@ async function docCanvas() {
   try {
     try { await document.fonts.ready; } catch (e) { /* rien */ }
     await Promise.all($$('img', box).map(i => i.complete ? 0 : new Promise(ok => { i.onload = i.onerror = ok; setTimeout(ok, 4000); })));
-    return await html2canvas(box, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 900 });
+    /* points de coupure possibles entre deux pages : sous chaque ligne de tableau, titre, paragraphe ou bloc */
+    const t0 = box.getBoundingClientRect().top, br = $$('.pdf-bloc, tr, p, .tot, .doc-sign, .doc-wave', box).map(x => x.getBoundingClientRect().bottom - t0).filter(y => y > 0).sort((a, b) => a - b), larg = box.offsetWidth;
+    const cv = await html2canvas(box, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false, windowWidth: 900 });
+    const k = cv.width / Math.max(1, larg); cv.__coupes = br.map(y => Math.round(y * k)); return cv;
   } finally { box.remove(); }
 }
 async function docPDF() {
   const cv = await docCanvas(); await chargerScript('jspdf.js', 'jspdf');
   const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true }), M = 12, W = 186, H = 273, k = cv.width / W, pageH = Math.floor(H * k);
-  for (let y = 0, i = 0; y < cv.height; y += pageH, i++) {
-    const h = Math.min(pageH, cv.height - y), c = document.createElement('canvas'); c.width = cv.width; c.height = h;
+  const coupes = cv.__coupes || [];
+  for (let y = 0, i = 0, h; y < cv.height; y += h, i++) {
+    h = Math.min(pageH, cv.height - y);
+    if (y + pageH < cv.height) { const b = coupes.filter(c => c > y + pageH * 0.45 && c <= y + pageH).pop(); if (b) h = b - y; }
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = h;
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, h); g.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
     if (i) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', M, M, W, h / k);
   }
@@ -6984,6 +7018,7 @@ const ACT = {
   },
   'nouvel-article': () => formArticle(),
   'cat-pdf': () => catalogueDoc(),
+  'guide-pdf': () => guideDoc(),
   'g-pdf': () => grilleDoc(),
   'modifier-article': d => formArticle(S.data.stock.find(a => a.id === d.id)),
   mvt: d => { const a = S.data.stock.find(x => x.id === d.id); if (a) formMouvement(a, d.t); },
