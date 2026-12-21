@@ -282,6 +282,7 @@ const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Droits d\'auteur', '
 const NAV = [
   { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao', 'livreur'] },
   { id: 'comptoir', lib: 'Comptoir', ic: 'comptoir', g: 'Opérations', roles: ['admin', 'caissier'] },
+  { id: 'direct', lib: 'Commandes en direct', ic: 'commandes', g: 'Opérations', roles: ['admin'] },
   { id: 'devis', lib: 'Devis', ic: 'devis', g: 'Opérations', roles: ['admin', 'caissier'] },
   { id: 'production', lib: 'Atelier', ic: 'atelier', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'encaissements', lib: 'Encaissements', ic: 'pieces', g: 'Opérations', roles: ['admin', 'caissier'] },
@@ -518,7 +519,7 @@ function ecouter() {
   const opts = { serverTimestamps: 'estimate' };
   const acces = estAssocie() ? (S.profil.acces || {}) : null;
   COLL.forEach(c => {
-    if (c === 'users' && !estAdmin()) return;
+    if (c === 'users' && !estAdmin() && role() !== 'caissier') return;
     if (acces && !acces[c]) return;
     if (c === 'chantier' && !estPDG() && !acces) return;
     let q = db.collection(c);
@@ -527,6 +528,7 @@ function ecouter() {
     if (['commandes', 'paiements', 'mouvements', 'depenses', 'clotures', 'achats', 'factures', 'ventesLivres'].indexOf(c) >= 0) q = q.orderBy('createdAt', 'desc').limit(3000);
     S.unsub.push(q.onSnapshot(snap => {
       S.data[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts)));
+      if (c === 'commandes') suiviDirect(snap);
       rafraichir();
     }, err => console.warn(c, err)));
   });
@@ -589,7 +591,7 @@ const enSaisie = () => { const a = document.activeElement, c = $('#contenu'); re
 document.addEventListener('focusout', () => setTimeout(() => { if (S.aRafraichir && !enSaisie()) { S.aRafraichir = false; page(); } }, 120));
 
 /* ============ Coque & navigation ============ */
-const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', devis: '#4C9AFF', encaissements: '#FFB020', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', graphique: '#C084FC', vitrine: '#3DD6C4', equipe: '#FFC078', pointage: '#7AD7F0', parametres: '#CED4DA' };
+const COUL_NAV = { tableau: '#F5A623', comptoir: '#FF7A59', direct: '#E5007E', devis: '#4C9AFF', encaissements: '#FFB020', production: '#4DA3FF', livraisons: '#34C38F', commandes: '#B197FC', clients: '#5CC8E8', catalogue: '#F06292', calculateur: '#FFD43B', facturation: '#69DB7C', caisse: '#FFA94D', stock: '#A0C4FF', etablissements: '#63E6BE', editions: '#E599F7', cellule: '#FFE066', education: '#74C0FC', pdg: '#FF8787', chantier: '#D0BFFF', finances: '#8CE99A', rapports: '#91A7FF', messages: '#FF922B', realisations: '#FF6FB5', graphique: '#C084FC', vitrine: '#3DD6C4', equipe: '#FFC078', pointage: '#7AD7F0', parametres: '#CED4DA' };
 function appliquerMenu(reduit) { document.documentElement.dataset.menu = menuForce() || (reduit ? 'reduit' : 'grand'); if (menuForce()) return; try { localStorage.setItem('dg-menu', reduit ? 'reduit' : 'grand'); } catch (e) { /* rien */ } }
 appliquerMenu(menuReduit());
 /* v41 — affichage PC : favoris, rubriques repliables, recherche, compteurs, largeur réglable à la souris */
@@ -1025,7 +1027,7 @@ function formCommande(existant, type, clientPre, pre) {
     champ(estDevis ? 'Validité / délai proposé' : 'Date de livraison prévue', input('dateLivraison', c.dateLivraison || '', 'type="date"')) + '</div>' +
     '<div class="totaux" id="totaux"></div>' +
     (!existant && !estDevis ? '<div class="ligne-champs">' + champ('Acompte versé maintenant (F CFA)', input('acompte', '', 'inputmode="numeric" placeholder="0"')) + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div>' : '') +
-    '<div class="ligne-champs">' + (estDevis ? '' : champ('Responsable du travail', select('responsable', respOpts, c.responsable || ''))) + '</div>' +
+    '<div class="ligne-champs">' + (estDevis ? '' : champ('Responsable du travail', select('responsable', respOpts, c.responsable || '')) + champ('Reliure / assemblage', select('a_reliure', [{ v: '', l: '— à choisir —' }].concat(REL_AT.map(x => ({ v: x, l: x }))), (c.atelier && c.atelier.reliure) || atelierDefaut(c.lignes || []).reliure || ''))) + '</div>' +
     '<div class="champ" style="margin-bottom:6px"><label>Fiche technique (pour l\'atelier)</label></div>' +
     '<div class="ligne-champs">' + champ('Format', input('t_format', tech.format, 'list="dl-format" placeholder="Ex. : A5, 9 x 5,5 cm"')) + champ('Papier / support', input('t_papier', tech.papier, 'list="dl-papier" placeholder="Ex. : couché 135 g"')) + '</div>' +
     '<div class="ligne-champs">' + champ('Impression', select('t_impression', ['', 'Recto couleur', 'Recto-verso couleur', 'Recto noir & blanc', 'Recto-verso noir & blanc', 'Couleur + noir'], tech.impression || '')) + champ('Finitions', input('t_finitions', tech.finitions, 'list="dl-fin" placeholder="Ex. : pelliculage mat, coupe, agrafage"')) + '</div>' +
@@ -1082,6 +1084,7 @@ function formCommande(existant, type, clientPre, pre) {
         else { const r = db.collection('clients').doc(); clientId = r.id; batch.set(r, { nom, tel, whatsapp: tel, entreprise: '', adresse: '', createdAt: now() }); }
         const rem = num(v(f, 'remise')), total = Math.max(0, totalLignes(ls) - rem);
         const donnees = { clientId, clientNom: nom, clientTel: tel, lignes: ls, remise: rem, total, dateLivraison: v(f, 'dateLivraison'), notes: v(f, 'notes'), technique: { format: v(f, 't_format'), papier: v(f, 't_papier'), impression: v(f, 't_impression'), finitions: v(f, 't_finitions') }, responsable: estDevis ? (c.responsable || '') : v(f, 'responsable'), updatedAt: now() };
+        if (!estDevis) { donnees.atelier = { format: v(f, 't_format') || atelierDefaut(ls).format, reliure: v(f, 'a_reliure') }; if (donnees.responsable && donnees.responsable !== (c.responsable || '')) donnees.assigne = { par: S.profil.nom, le: new Date().toISOString() }; }
         if (existant) {
           const motif = v(f, 'motif').trim();
           if (dossierEngage(existant) && motif.length < 4) { b.disabled = false; return toast('Indiquez le motif de la modification : ce dossier est déjà engagé.', true); }
@@ -2313,7 +2316,7 @@ POST.parametres = c => {
 const tuilesAccueil = () => affActuel() !== 'tuiles' && !(pcAct() === 'mosaique' && document.documentElement.classList.contains('pc') && window.innerWidth > 900) ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 const RUBRIQUES = [
   { k: 'tdb', lib: 'Tableau de bord', ic: 'accueil', c: '#2563EB', sous: 'Accueil, rapports, alertes et activité du jour', p: ['tableau', 'moi', 'rapports'] },
-  { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'devis', 'commandes', 'clients', 'catalogue', 'vitrine'] },
+  { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'direct', 'devis', 'commandes', 'clients', 'catalogue', 'vitrine'] },
   { k: 'prod', lib: 'Production et logistique', ic: 'atelier', c: '#7C3AED', sous: 'Atelier, réalisations, livraisons et suivi des travaux', p: ['production', 'realisations', 'livraisons'] },
   { k: 'fin', lib: 'Finance et comptabilité', ic: 'facture', c: '#EA7C0C', sous: 'Facturation, caisse, dépenses, finances du groupe et calculateur', p: ['encaissements', 'facturation', 'caisse', 'finances', 'calculateur'] },
   { k: 'stock', lib: 'Stocks et approvisionnement', ic: 'stock', c: '#0891B2', sous: 'Stock, achats, fournisseurs et consommables', p: ['stock'] },
@@ -2516,7 +2519,7 @@ function familleDe(p) {
   if (/impression|imprim|photocopie|carte|bulletin|livre|brochure|grand format|banderole|affiche|flyer|kakemono|scolaire|memoire|carnet|calendrier|sticker|autocollant|bache|textile|t-shirt|objet/.test(t)) return 'A';
   return 'G';
 }
-const CPT_VIDE = () => ({ clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false, priorite: 'normale', validite: '', frais: '', fichiers: [], ouv: {}, typeCli: 'ord', bon: { cols: [] } });
+const CPT_VIDE = () => ({ clientNom: '', clientTel: '', fam: '', q: '', serviceId: '', cfg: null, lignes: [], remise: '', remiseSpe: '', zone: '', dateLivraison: '', acompte: '', mode: 'Espèces', notes: '', ouvert: false, priorite: 'normale', validite: '', frais: '', fichiers: [], ouv: {}, typeCli: 'ord', bon: { cols: [] }, atelier: { resp: '', format: '', reliure: '' } });
 /* Brouillon enregistré automatiquement sur cet appareil (7 jours), pour ne jamais perdre une saisie */
 function brouillonCpt() {
   try { const b = JSON.parse(localStorage.getItem('dg-cpt-brouillon') || 'null'); if (!b || !b.k || (S.user && b.par && b.par !== S.user.uid) || Date.now() - num(b.at) > 7 * 864e5) return null; return (b.k.lignes || []).length || b.k.clientNom ? b : null; } catch (e) { return null; }
@@ -3227,6 +3230,7 @@ function cptRendrePanier() {
     sec('del', 'Délais et conditions', [k.dateLivraison ? 'livraison ' + dcourt(new Date(k.dateLivraison + 'T00:00')) : '', k.priorite === 'urgente' ? 'urgent' : '', dv ? 'valable ' + (num(k.validite) || num(T.validiteDevis) || 15) + ' j' : ''].filter(Boolean).join(' · ') || 'à préciser',
       '<div class="ligne-champs">' + champ(dv ? 'Livraison souhaitée' : 'Livraison promise', '<input id="cpt-liv" type="date" value="' + esc(k.dateLivraison) + '">') + champ('Priorité', '<select id="cpt-prio"><option value="normale"' + (k.priorite !== 'urgente' ? ' selected' : '') + '>Normale</option><option value="urgente"' + (k.priorite === 'urgente' ? ' selected' : '') + '>Urgente</option></select>') + '</div>' +
       '<div class="ligne-champs">' + (dv ? champ('Validité du devis (jours)', '<input id="cpt-valid" inputmode="numeric" placeholder="' + (num(T.validiteDevis) || 15) + '" value="' + esc(k.validite) + '">') : '') + (ZL.length ? champ('Livraison', '<select id="cpt-zone"><option value="">Pas de livraison</option>' + ZL.map((z, i) => '<option value="' + i + '"' + (String(i) === String(k.zone) ? ' selected' : '') + '>' + esc(z.nom) + (num(z.prix) ? ' · ' + fcfa(z.prix) : ' · gratuit') + '</option>').join('') + '</select>') : '') + '</div>', !dv) +
+    (!dv ? sec('atl', 'Fiche atelier <em class="obl">obligatoire</em>', atlResume(k), atlChamps(k), true) : '') +
     sec('doc', 'Documents', k.fichiers.length ? k.fichiers.length + ' fichier(s)' : 'aucun', (k.fichiers.length ? '<div class="pjs">' + fichiersHtml(k.fichiers, true) + '</div>' : '<p class="muet" style="margin:0 0 8px">Photo du modèle, fichier du client, pro forma…</p>') +
       '<div class="actions">' + btn('Photographier', 'cpt-photo', 'btn-clair btn-petit', 'image') + btn('Joindre un fichier', 'cpt-joindre', 'btn-clair btn-petit', 'facture') + '</div>', false) +
     '<div class="totaux">' + cptTotauxHtml(TT) + '</div>' +
@@ -3240,6 +3244,8 @@ function cptRendrePanier() {
   };
   const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) majTot(); else cptSauver(); }; };
   [['#cpt-rspe', 'remiseSpe'], ['#cpt-zone', 'zone'], ['#cpt-prio', 'priorite']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k[cle] = x.value; majTot(); }; });
+  if (!k.atelier) k.atelier = { resp: '', format: '', reliure: '' };
+  [['#cpt-aresp', 'resp'], ['#cpt-afmt', 'format'], ['#cpt-arel', 'reliure']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k.atelier[cle] = x.value; k.atelier['m_' + cle] = 1; const r = $('details[data-sec=atl] summary span', el); if (r) r.innerHTML = atlResume(k); cptSauver(); }; });
   bind('#cpt-remise', 'remise', true); bind('#cpt-frais', 'frais', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-valid', 'validite'); bind('#cpt-acompte', 'acompte'); bind('#cpt-notes', 'notes');
   const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; cptSauver(); };
   $$('details[data-sec]', el).forEach(d => d.addEventListener('toggle', () => { k.ouv[d.dataset.sec] = d.open; }));
@@ -3276,6 +3282,11 @@ async function cptEnregistrer(type) {
   const k = S.cpt;
   if (!k.clientNom.trim()) { toast('Indiquez le nom du client.', true); $('#cpt-nom') && $('#cpt-nom').focus(); return; }
   if (!k.lignes.length) return toast('Le panier est vide.', true);
+  if (type === 'commande') {
+    const A = atlRempli(k);
+    if (!A.resp || !A.format || !A.reliure) { k.ouv.atl = true; const d = $('details[data-sec=atl]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      return toast('Fiche atelier : choisissez ' + [!A.resp ? 'le responsable' : '', !A.format ? 'le format' : '', !A.reliure ? 'la reliure' : ''].filter(Boolean).join(', ') + '.', true); }
+  }
   const sous = k.lignes.filter(l => l.sousPlancher && !l.prixManuel);
   const demandeAccord = sous.length > 0 && !estAdmin() && type === 'commande';
   if (demandeAccord && estAssocie()) return toast('Un prix est sous le plancher : demandez l\'accord du PDG.', true);
@@ -3299,7 +3310,7 @@ async function cptEnregistrer(type) {
   if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
   const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
   const valJ = devis ? (num(k.validite) || num(tarif().validiteDevis) || 15) : 0;
-  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, partenaire: part, bonCols: (k.bon.cols || []).slice(), lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: '', origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, partenaire: part, bonCols: (k.bon.cols || []).slice(), lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: devis ? '' : atlRempli(k).resp, atelier: devis ? null : { format: atlRempli(k).format, reliure: atlRempli(k).reliure }, assigne: !devis && atlRempli(k).resp ? { par: S.profil.nom, le: new Date().toISOString() } : null, origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
     validiteJours: valJ, dateValidite: devis ? isoJour(new Date(Date.now() + valJ * 864e5)) : '', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
     historique: [H(devis ? 'devis' : 'commandes', devis ? 'Devis créé' : 'Commande créée', { statut: devis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] })], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
   tracer(devis ? 'devis' : 'commandes', devis ? 'Création du devis' : 'Création de la commande', numero, [{ champ: 'Client', avant: '', apres: nom }, { champ: 'Montant', avant: '', apres: fcfa(total) }].concat(acompte ? [{ champ: 'Acompte', avant: '', apres: fcfa(acompte) + ' ' + k.mode }] : []));
@@ -6755,7 +6766,7 @@ PAGES.moi = function () {
     : NAV.filter(n => peut(n.id)).map(n => '<a class="mi-p" href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '#F5A623') + '">' + I(n.ic) + '<span>' + esc(n.lib) + '</span></a>').join('');
   const mois = jourTravail().slice(0, 7), P = assoc ? [] : S.data.pointages.filter(x => x.uid === uid && String(x.jour).slice(0, 7) === mois);
   return entete(r === 'pdg' ? 'Espace PDG' : 'Mon espace', esc(nomComplet()) + ' · ' + esc(ROLES[r] || r), (r === 'pdg' ? btn('Sécurité, associés et journal', 'aller', 'btn-noir', 'bouclier', ' data-r="pdg"') : '') + btn('Paramètres du compte', 'aller', 'btn-clair', 'reglages', ' data-r="parametres"')) +
-    (assoc ? compteAssocieHtml() : '') + '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px">' +
+    (assoc ? compteAssocieHtml() : carteFicheMoi()) + '<div class="grille g2"><div style="display:flex;flex-direction:column;gap:16px">' +
     (assoc ? '' : '<div class="carte carte-pad"><h2>Ma carte professionnelle</h2><div id="mi-carte">' + carteHtml(Object.assign({ id: uid }, p), '') + '</div>' + (f.mat ? '<div class="actions" style="margin-top:12px">' + btn('Imprimer ma carte', 'ptg-carte-une', 'btn-clair', 'imprimer', ' data-id="' + esc(uid) + '"') + '</div>' : '') + '</div>') +
     '<div class="carte carte-pad"><h2>Mes informations</h2>' + ligneI('Nom complet', esc(p.nom || '')) + ligneI('Civilité', esc({ 'M.': 'Monsieur', Mme: 'Madame', Mlle: 'Mademoiselle' }[c] || '')) + ligneI('Rôle', esc(ROLES[r] || r)) + ligneI('Poste', esc(f.poste || '')) + ligneI('Matricule', esc(f.mat || '')) +
     ligneI('Téléphone', esc(f.tel || p.tel || '')) + ligneI(sansMail((S.user && S.user.email) || p.email) ? 'Identifiant' : 'E-mail', esc(identDe((S.user && S.user.email) || p.email || ''))) + ligneI('Statut', assoc ? badge(finA ? 'Associé jusqu\'au ' + dfmt(finA) : 'Associé', 'b-violet') : (p.actif !== false ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge'))) +
@@ -6795,6 +6806,225 @@ function docLignesHtml(L) {
   }).join('') + '</tbody></table>' + (L.some(l => l.bon && bonImp(l.bon) && (num(l.bon.pages) * num(l.bon.ex) * num(l.pu)) % 1) ? '<p class="doc-arr">Montants arrondis au franc près.</p>' : '');
 }
 /* ============ Documents imprimables ============ */
+/* ============ v82 : fiche de travail du jour, fiche technique atelier, commandes en direct ============ */
+const FMT_AT = ['A4', 'A5', 'A3', 'A6', 'Carte 85 × 55 mm', 'Autre (voir consignes)'];
+const REL_AT = ['Aucune reliure', 'Agrafage en coin', 'Livret agrafé à cheval', 'Reliure spirale', 'Reliure thermique', 'Dos carré collé', 'Livre relié dos dur', 'Plastification', 'Autre (voir consignes)'];
+const REL_FAB = { broche: 'Dos carré collé', spirale: 'Reliure spirale', thermique: 'Reliure thermique', dosdur: 'Livre relié dos dur', livret: 'Livret agrafé à cheval', agrafe: 'Agrafage en coin' };
+const FMT_DIM = { A3: '29,7 × 42 cm', A4: '21 × 29,7 cm', A5: '14,8 × 21 cm', A6: '10,5 × 14,8 cm' };
+/* format et reliure devinés à partir des lignes (bon de fabrication, service du catalogue) */
+function atelierDefaut(L) {
+  let format = '', reliure = '';
+  (L || []).forEach(l => {
+    const b = l.bon, t = l.technique || {};
+    if (b && b.fab && !format) format = b.fab.fmt || '';
+    if (b && REL_FAB[b.type] && !reliure) reliure = REL_FAB[b.type];
+    if (!format && t.format) { const m = FMT_AT.find(x => norm(t.format).indexOf(norm(x.split(' ')[0])) === 0); format = m || ''; }
+    if (!format && b && (b.type === 'nb' || b.type === 'coul')) format = 'A4';
+    if (!reliure && /plastif/i.test(t.finitions || '')) reliure = 'Plastification';
+  });
+  return { format, reliure };
+}
+const atlRempli = k => { const A = k.atelier || {}, d = atelierDefaut(k.lignes); return { resp: A.resp || '', format: A.format || (A.m_format ? '' : d.format), reliure: A.reliure || (A.m_reliure ? '' : d.reliure) }; };
+const equipeAtelier = () => { const U = (S.data.users || []).filter(u => u.actif !== false && u.role !== 'associe' && u.nom); return (U.length ? U : [S.profil]).map(u => u.nom).filter((x, i, a) => x && a.indexOf(x) === i).sort((a, b) => a.localeCompare(b)); };
+function atlResume(k) { const A = atlRempli(k); return [A.resp || '<b class="rouge">responsable ?</b>', A.format || '<b class="rouge">format ?</b>', A.reliure || '<b class="rouge">reliure ?</b>'].join(' · '); }
+function atlChamps(k) {
+  const A = atlRempli(k), o = (L, v0) => '<option value="">— à choisir —</option>' + L.map(x => '<option' + (x === v0 ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+  return '<p class="muet" style="margin:0 0 8px">Ces informations partent sur la fiche de travail de l\'employé (tirage, assemblage et finition).</p>' +
+    '<div class="ligne-champs">' + champ('Responsable du travail', '<select id="cpt-aresp">' + o(equipeAtelier(), A.resp) + '</select>') + champ('Format fini', '<select id="cpt-afmt">' + o(FMT_AT, A.format) + '</select>') + '</div>' +
+    champ('Reliure / assemblage', '<select id="cpt-arel">' + o(REL_AT, A.reliure) + '</select>');
+}
+/* priorité : en retard, urgent, aujourd'hui, demain, plus tard, sans date */
+function prioDe(c) {
+  const auj = debutJour(new Date()), d = c.dateLivraison ? new Date(c.dateLivraison + 'T00:00') : null, j = d ? Math.round((d - auj) / 864e5) : null;
+  if (j != null && j < 0) return { r: 0, k: 'retard', t: 'En retard · prévu ' + (j === -1 ? 'hier' : 'le ' + dcourt(d)), c: '#d32f2f' };
+  if (c.priorite === 'urgente') return { r: 1, k: 'urgent', t: 'Urgent' + (j === 0 ? ' · aujourd\'hui' : d ? ' · ' + dcourt(d) : ''), c: '#E5007E' };
+  if (j === 0) return { r: 2, k: 'auj', t: 'Aujourd\'hui', c: '#F5A623' };
+  if (j === 1) return { r: 3, k: 'demain', t: 'Demain', c: '#1EA0E6' };
+  if (j != null) return { r: 4, k: 'plus', t: dcourt(d), c: '#9e9e9e' };
+  return { r: 5, k: 'sans', t: 'Sans date', c: '#9e9e9e' };
+}
+const estAFaire = c => c.type === 'commande' && ['prête', 'livrée', 'annulée', 'en attente'].indexOf(c.statut) < 0;
+function travauxDe(nom) {
+  return (S.data.commandes || []).filter(c => estAFaire(c) && nom && norm(c.responsable || '') === norm(nom))
+    .sort((a, b) => prioDe(a).r - prioDe(b).r || String(a.dateLivraison || '9').localeCompare(String(b.dateLivraison || '9')) || (toDate(a.createdAt) || 0) - (toDate(b.createdAt) || 0));
+}
+const mesTravaux = () => travauxDe(S.profil && S.profil.nom);
+const nbTrav = n => n + (n > 1 ? ' travaux' : ' travail');
+const ficheCompte = L => ({ retard: L.filter(c => prioDe(c).r === 0).length, urgent: L.filter(c => prioDe(c).r === 1).length, auj: L.filter(c => prioDe(c).r === 2).length, plus: L.filter(c => prioDe(c).r > 2).length });
+/* fiche technique d'une commande : un bloc TIRAGE (imprimeur) et un bloc ASSEMBLAGE ET FINITION (finisseur) par ligne */
+function blocsAtelier(c) {
+  const T = c.technique || {}, A = c.atelier || {}, out = [];
+  (c.lignes || []).forEach(l => {
+    if (/^Livraison · |^Frais supplémentaires$/.test(l.designation || '')) return;
+    const b = l.bon, t = l.technique || {}, tir = [], fin = [];
+    let titre = l.designation || 'Travail';
+    if (b && b.fab) {
+      const f = b.fab, F = fabDe(b) || ['', 'Fabrication'], p = num(b.pages), ex = num(b.ex);
+      titre = (String(b.doc || '').trim() || 'Document') + ' · ' + F[1];
+      tir.push(['Format fini', f.fmt + (FMT_DIM[f.fmt] ? ' (' + FMT_DIM[f.fmt] + ')' : ''), 1], ['Intérieur', (f.coul === 'coul' ? 'Couleur' : 'Noir et blanc') + (b.rv === 'oui' ? ' · recto verso' : '')]);
+      if (p) tir.push(['Exemplaires', fq(ex) + ' ex. × ' + fq(p) + ' p. = ' + fq(p * ex) + ' pages', 1]); else tir.push(['Exemplaires', fq(ex) + ' ex.', 1]);
+      if (f.couv && f.couv.on) tir.push(['Couverture', f.couv.fmt + ' · ' + (LIB_PAP[f.couv.pap] || 'papier à préciser') + ' · ' + fq(ex) + ' ex.']);
+      const concs = Object.keys(LIB_CONC).filter(k => f.conc && f.conc[k] && f.conc[k].on).map(k => LIB_CONC[k]);
+      if (concs.length) tir.push(['Avant le tirage', concs.join(', ')]);
+      fin.push(['Reliure', F[1], 1]);
+      const mats = Object.keys(LIB_MAT).filter(k => f.mat && f.mat[k] && f.mat[k].on).map(k => LIB_MAT[k] + (f.mat[k].fmt ? ' ' + f.mat[k].fmt : ''));
+      if (mats.length) fin.push(['Matériaux', mats.join(', ')]);
+      const fins = Object.keys(LIB_FIN).filter(k => f.fin && f.fin[k] && f.fin[k].on).map(k => LIB_FIN[k]);
+      if (fins.length) fin.push(['Finitions', fins.join(', ')]);
+      if (b.type === 'livret') fin.push(['Assemblage', 'Plier les feuilles et agrafer au centre (à cheval)']);
+      else if (b.type === 'agrafe') fin.push(['Assemblage', 'Assembler dans l\'ordre, agrafe dans le coin haut gauche']);
+      else fin.push(['Assemblage', 'Couverture + intérieur dans l\'ordre des pages']);
+    } else if (b && (b.type === 'nb' || b.type === 'coul')) {
+      const p = num(b.pages), ex = num(b.ex), rv = b.rv === 'oui', fmt = T.format || A.format || 'A4';
+      titre = String(b.doc || '').trim() || 'Document';
+      tir.push(['Format', fmt + (FMT_DIM[fmt] ? ' (' + FMT_DIM[fmt] + ')' : ''), 1], ['Impression', (b.type === 'coul' ? 'Couleur' : 'Noir et blanc') + (rv ? ' · recto verso' : ' · recto seul')]);
+      if (T.papier) tir.push(['Papier', T.papier]);
+      if (p) tir.push(['Exemplaires', fq(ex) + ' ex. × ' + fq(p) + ' p. = ' + fq(p * ex) + ' pages (' + fq((rv ? Math.ceil(p / 2) : p) * ex) + ' feuilles)', 1]); else tir.push(['Exemplaires', fq(ex) + ' ex.', 1]);
+      if (A.reliure && A.reliure !== 'Aucune reliure' && !(c.lignes || []).some(x => x.bon && x.bon.fab)) fin.push(['Reliure', A.reliure, 1]);
+      fin.push(['Assemblage', 'Ranger les pages dans l\'ordre, document par document']);
+    } else if (b && b.type === 'fin') {
+      titre = String(b.doc || '').trim() || 'Finition'; fin.push(['Travail', titre, 1], ['Quantité', fq(num(b.ex) || num(l.qte))]);
+    } else {
+      if (t.format || T.format) tir.push(['Format', t.format || T.format, 1]);
+      if (t.impression) tir.push(['Impression', t.impression]);
+      if (t.papier || T.papier) tir.push(['Papier', t.papier || T.papier]);
+      tir.push(['Quantité', fq(num(l.qte)) + (l.unite ? ' ' + l.unite + (num(l.qte) > 1 && !/s$/.test(l.unite) ? 's' : '') : ''), 1]);
+      if (t.finitions) fin.push(['Finitions', t.finitions]);
+    }
+    if (l.carac) tir.push(['Caractéristiques', l.carac]);
+    out.push({ titre, tir, fin });
+  });
+  if (A.reliure && !out.some(o => o.fin.some(x => x[0] === 'Reliure'))) { if (out[0]) out[0].fin.unshift(['Reliure', A.reliure, 1]); }
+  if (T.finitions && out[0] && !out[0].fin.some(x => x[1] === T.finitions)) out[0].fin.push(['Finitions', T.finitions]);
+  return out;
+}
+const specHtml = L => L.length ? '<div class="fj-sp">' + L.map(x => '<span>' + esc(x[0]) + '</span><b' + (x[2] ? ' class="fj-big"' : '') + '>' + esc(x[1]) + '</b>').join('') + '</div>' : '<p class="muet" style="margin:0">—</p>';
+const ETAPES_AT = ETAPES.slice(0, 6);
+const etapeSuivante = c => { const i = ETAPES_AT.indexOf(c.statut); return i >= 0 && i < ETAPES_AT.length - 1 ? ETAPES_AT[i + 1] : null; };
+const nouveauPourMoi = c => { const a = c.assigne && c.assigne.le, vu = S.ficheVueLe || ''; return !!a && a > vu && c.assigne.par !== (S.profil && S.profil.nom); };
+function ficheCarte(c, i) {
+  const P = prioDe(c), sv = etapeSuivante(c), n = ETAPES_AT.indexOf(c.statut);
+  return '<article class="fj-c" style="--k:' + P.c + '"><button class="fj-o" data-act="fj-voir" data-id="' + c.id + '"><span class="fj-h"><span class="fj-n">' + (i + 1) + '</span><span class="fj-b" style="background:' + P.c + '">' + esc(P.t) + '</span>' + (nouveauPourMoi(c) ? '<span class="fj-b fj-nv">Nouveau</span>' : '') + '<small>' + esc(c.numero || '') + '</small></span>' +
+    '<b>' + esc(c.clientNom || '—') + '</b><span class="fj-r">' + esc(resumeLignes(c)) + '</span>' + (c.atelier && (c.atelier.format || c.atelier.reliure) ? '<span class="fj-t">' + [c.atelier.format, c.atelier.reliure].filter(Boolean).map(x => '<i>' + esc(x) + '</i>').join('') + '</span>' : '') + '</button>' +
+    '<div class="fj-f"><span class="fj-et">' + esc(c.statut || 'reçue') + '<i><u style="width:' + Math.round(Math.max(0, n) / (ETAPES_AT.length - 1) * 100) + '%"></u></i></span>' + (sv ? '<button class="btn btn-noir btn-petit" data-act="fj-etape" data-id="' + c.id + '">' + (n <= 0 ? 'Commencer' : 'Étape suivante') + ' ›</button>' : '') + '</div></article>';
+}
+function ficheJourHtml(L) {
+  const k = ficheCompte(L);
+  return '<div class="fj-cpt"><div><b style="color:#d32f2f">' + k.retard + '</b><span>en retard</span></div><div><b style="color:#E5007E">' + k.urgent + '</b><span>urgent</span></div><div><b style="color:#E07B00">' + k.auj + '</b><span>aujourd\'hui</span></div><div><b>' + k.plus + '</b><span>à venir</span></div></div>' +
+    (L.length ? '<div class="fj-l">' + L.map(ficheCarte).join('') + '</div>' : vide('atelier', 'Aucun travail en cours', 'Les commandes dont vous êtes chargé(e) apparaîtront ici, classées par priorité.'));
+}
+async function ficheMarquerLue(L) {
+  const le = new Date().toISOString(); S.ficheVueLe = le;
+  try { await db.collection('lectures').doc(S.user.uid).set({ uid: S.user.uid, fiche: { jour: isoJour(new Date()), le, n: L.length, nom: S.profil.nom } }, { merge: true }); } catch (e) { /* hors ligne : la lecture partira plus tard */ }
+}
+function ficheJourModal() {
+  const L = mesTravaux();
+  modal({ titre: 'Ma fiche de travail du jour', large: true, corps: '<p class="muet" style="margin:-4px 0 10px">' + esc(dfmt(new Date())) + ' · ' + nbTrav(L.length) + ' · classés par priorité, commencez par le haut.</p><div id="fj-z">' + ficheJourHtml(L) + '</div>',
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button>' + (L.length ? '<button class="btn btn-orange" data-act="fj-imprimer">' + I('imprimer') + 'Imprimer ma fiche</button>' : ''),
+    ouvert: el => { S.fjOuvert = el; } });
+  ficheMarquerLue(L);
+}
+function ficheCommandeModal(c) {
+  const P = prioDe(c), B = blocsAtelier(c), sv = etapeSuivante(c), n = Math.max(0, ETAPES_AT.indexOf(c.statut));
+  const pay = reste(c) <= 0 ? badge('Payé', 'b-vert') : num(c.paye) > 0 ? badge('Acompte versé', 'b-orange') : badge('Non payé', 'b-gris');
+  modal({ titre: (c.clientNom || '') + ' · ' + (c.numero || ''), large: true,
+    corps: '<div class="fj-d-h"><span class="fj-b" style="background:' + P.c + '">' + esc(P.t) + '</span>' + pay + (c.atelier && c.atelier.format ? badge(c.atelier.format, 'b-bleu') : '') + (c.atelier && c.atelier.reliure ? badge(c.atelier.reliure, 'b-violet') : '') + '</div>' +
+      '<p class="muet" style="margin:6px 0 10px">Reçue le ' + esc(dhfmt(toDate(c.createdAt) || new Date())) + (c.createdBy ? ' par ' + esc(c.createdBy) : '') + (c.clientTel ? ' · ' + esc(c.clientTel) : '') + (c.assigne && c.assigne.par ? ' · attribuée par ' + esc(c.assigne.par) : '') + '</p>' +
+      B.map(o => '<div class="fj-blk"><h3>' + esc(o.titre) + '</h3><div class="fj-2"><div><div class="fj-k">' + I('imprimer') + 'TIRAGE · pour l\'imprimeur</div>' + specHtml(o.tir) + '</div><div><div class="fj-k">' + I('crayon') + 'ASSEMBLAGE ET FINITION</div>' + specHtml(o.fin) + '</div></div></div>').join('') +
+      (c.notes ? '<div class="fj-cons">' + I('alerte') + '<div><b>Consignes</b><br>' + esc(c.notes) + '</div></div>' : '') +
+      ((c.fichiers || []).length ? '<div class="pjs" style="margin-top:10px">' + fichiersHtml(c.fichiers, false) + '</div>' : '') +
+      '<div class="fj-av"><div class="fj-k">AVANCEMENT</div><div class="fj-st">' + ETAPES_AT.map((e, i) => '<i class="' + (i < n ? 'f' : i === n ? 'c' : '') + '"></i>').join('') + '</div><div class="fj-stl">' + ETAPES_AT.map((e, i) => '<span' + (i === n ? ' class="on"' : '') + '>' + esc(e) + '</span>').join('') + '</div></div>' +
+      ((c.suivi || []).length ? '<div class="fj-msg">' + c.suivi.slice(-5).map(m => '<p><b>' + esc(m.par) + '</b> · ' + esc(m.texte) + ' <small>' + esc(hcourt(m.le)) + '</small></p>').join('') + '</div>' : ''),
+    pied: '<button class="btn btn-clair" data-ferme>Fermer</button><button class="btn btn-clair" data-act="fj-ecrire" data-id="' + c.id + '">' + I('message') + 'Écrire à la direction</button>' + (sv ? '<button class="btn btn-noir" data-act="fj-etape" data-id="' + c.id + '" data-f="1">Étape suivante : ' + esc(sv) + ' ›</button>' : '') });
+}
+const hcourt = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''; };
+function ficheAuto() {
+  if (S.ficheAutoFaite || estAssocie() || !S.profil || !S.user) return; S.ficheAutoFaite = true;
+  const L = mesTravaux(), cle = 'dg-fiche-' + S.user.uid + '-' + isoJour(new Date());
+  let deja = false; try { deja = localStorage.getItem(cle) === '1' || sessionStorage.getItem(cle) === '1'; } catch (e) { /* rien */ }
+  if (!L.length || deja || window.__testAutoPrint) return;
+  const k = ficheCompte(L), li = (n, col, t, x) => n ? '<li><i style="background:' + col + '"></i><b>' + n + ' ' + t + '</b>' + (x ? ' · ' + esc(x) : '') + '</li>' : '';
+  const prem = t => { const c = L.find(x => prioDe(x).k === t); return c ? c.clientNom : ''; };
+  modal({ titre: 'Fiche de travail du jour', corps: '<div class="fj-in"><h2>' + L.length + (L.length > 1 ? ' travaux vous attendent' : ' travail vous attend') + '</h2><p>Bonjour ' + esc(String(S.profil.nom || '').split(' ')[0]) + ', vos travaux sont classés par priorité. Commencez par le haut de la liste.</p><ul>' +
+      li(k.retard, '#d32f2f', 'en retard', prem('retard')) + li(k.urgent, '#E5007E', 'urgent', prem('urgent')) + li(k.auj, '#F5A623', 'à livrer aujourd\'hui', '') + li(k.plus, '#9e9e9e', 'à venir', '') + '</ul><p class="muet" style="font-size:12px">« Voir ma fiche » prévient la direction que vous l\'avez lue.</p></div>',
+    pied: '<button class="btn btn-clair" data-ferme id="fj-tard">Plus tard</button><button class="btn btn-noir" id="fj-go">' + I('atelier') + 'Voir ma fiche</button>',
+    ouvert: (el, fermer) => { $('#fj-go', el).onclick = () => { try { localStorage.setItem(cle, '1'); } catch (e) { /* rien */ } fermer(); ficheJourModal(); }; $('#fj-tard', el).onclick = () => { try { sessionStorage.setItem(cle, '1'); } catch (e) { /* rien */ } }; } });
+}
+/* son discret (sans fichier) */
+function bip() { try { const A = S.audioCtx || (S.audioCtx = new (window.AudioContext || window.webkitAudioContext)()); const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, A.currentTime); g.gain.exponentialRampToValueAtTime(0.18, A.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, A.currentTime + 0.35); o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + 0.4); } catch (e) { /* pas de son */ } }
+/* temps réel : nouvelles commandes (direction), travaux attribués (employé), messages de l'atelier (direction) */
+function suiviDirect(snap) {
+  const moi = S.profil && S.profil.nom;
+  if (!S.directPret) { S.directPret = true; S.directVu = {}; snap.docs.forEach(d => { const x = d.data(); S.directVu[d.id] = { r: x.responsable || '', s: (x.suivi || []).length }; }); setTimeout(ficheAuto, 900); return; }
+  const nouv = [];
+  try { snap.docs.forEach(doc => {
+    const x = doc.data(), id = doc.id, av = S.directVu[id];
+    S.directVu[id] = { r: x.responsable || '', s: (x.suivi || []).length };
+    if (x.type !== 'commande') return;
+    if (!av) {
+      if (estAdmin() && x.createdBy !== moi) { S.directNouv = (S.directNouv || 0) + 1; nouv.push([x, id]); }
+      if (moi && norm(x.responsable || '') === norm(moi) && x.createdBy !== moi) { bip(); toastDirect('Nouveau travail pour vous', (x.clientNom || '') + ' · ' + resumeLignes(x), id, false, true); }
+      return;
+    }
+    if (av && moi && norm(x.responsable || '') === norm(moi) && norm(av.r) !== norm(moi) && !(x.assigne && x.assigne.par === moi)) { bip(); toastDirect('Nouveau travail pour vous', (x.clientNom || '') + ' · ' + resumeLignes(x) + (x.assigne && x.assigne.par ? ' · attribué par ' + x.assigne.par : ''), id, false, true); }
+    if (av && estAdmin() && (x.suivi || []).length > av.s) { const m = x.suivi[x.suivi.length - 1]; if (m && m.par !== moi) { bip(); toastDirect('Message de l\'atelier', m.par + ' · ' + (x.clientNom || '') + ' : ' + m.texte, id); } }
+  }); } catch (e) { console.warn('suivi direct', e); }
+  /* plusieurs commandes d'un coup (reprise de connexion) : une seule alerte groupée */
+  if (nouv.length > 2) { bip(); toastDirect(nouv.length + ' nouvelles commandes validées', nouv.slice(0, 3).map(n => n[0].clientNom).join(', ') + '…', '', true); }
+  else nouv.forEach(([x, id]) => { bip(); toastDirect('Nouvelle commande validée', (x.clientNom || '') + ' · ' + fcfa(x.total) + (x.createdBy ? ' · par ' + x.createdBy : ''), id, !x.responsable); });
+}
+function toastDirect(t, txt, id, attribuer, moi) {
+  let z = $('#td-z'); if (!z) { z = document.createElement('div'); z.id = 'td-z'; document.body.appendChild(z); }
+  const e = document.createElement('div'); e.className = 'td'; e.setAttribute('role', 'status');
+  e.innerHTML = '<small>' + I(moi ? 'atelier' : 'cloche') + esc(t) + ' · ' + hcourt(new Date().toISOString()) + '</small><b>' + esc(txt) + '</b><div><button class="btn btn-orange btn-petit" data-td="v">' + (attribuer ? 'Attribuer' : 'Voir') + '</button><button class="btn btn-petit td-x" data-td="x">Fermer</button></div>';
+  e.onclick = ev => { const b = ev.target.closest('[data-td]'); if (!b) return; e.remove(); if (b.dataset.td === 'v') { if (moi) { const c = S.data.commandes.find(y => y.id === id); if (c) ficheCommandeModal(c); } else if (attribuer) location.hash = '#/direct'; else detailCommande(id); } };
+  z.prepend(e); while (z.children.length > 3) z.lastChild.remove(); setTimeout(() => e.remove(), 15000);
+}
+async function attribuer(c, nom) {
+  const d = { responsable: nom, updatedAt: now(), assigne: nom ? { par: S.profil.nom, le: new Date().toISOString() } : null, historique: FV.arrayUnion(H('commandes', 'Responsable : ' + (nom || 'aucun'), { details: [{ champ: 'Responsable', avant: c.responsable || '', apres: nom || '' }] })) };
+  await ecrire(db.collection('commandes').doc(c.id).update(d)); toast(nom ? 'Travail attribué à ' + nom : 'Responsable retiré');
+}
+/* fiche A4 : une page par employé, chaque commande avec ses blocs tirage / finition */
+function ficheA4Html(nom, L) {
+  const e = ent();
+  return '<div class="doc fja4"><div class="fja4-h"><div><h1>FICHE DE TRAVAIL DU JOUR</h1><div>' + esc(dfmt(new Date())) + ' · <b>' + esc(nom) + '</b> · ' + nbTrav(L.length) + '</div></div><div style="text-align:right"><b>' + esc(String(e.nom || 'DG Imprimerie').toUpperCase()) + '</b><br><small>Document interne · sans prix</small></div></div>' +
+    L.map((c, i) => { const P = prioDe(c), B = blocsAtelier(c);
+      return '<div class="fja4-c pdf-bloc"><div class="fja4-t"><span class="fja4-p" style="background:' + P.c + '">' + (i + 1) + ' · ' + esc(P.t.toUpperCase()) + '</span><b>' + esc(c.clientNom || '') + '</b> · ' + esc(c.numero || '') + '<span class="fja4-l">' + (c.dateLivraison ? 'Livrer le ' + esc(dcourt(new Date(c.dateLivraison + 'T00:00'))) : 'Sans date') + '</span></div>' +
+        B.map(o => '<div class="fja4-b"><div class="fja4-n">' + esc(o.titre) + '</div><div class="fja4-2"><div><div class="fja4-k">TIRAGE · pour l\'imprimeur</div>' + specHtml(o.tir) + '<div class="fja4-ck"><span></span>Tirage fait</div></div><div><div class="fja4-k">ASSEMBLAGE ET FINITION</div>' + specHtml(o.fin) + '<div class="fja4-ck"><span></span>Assemblage <span></span>Finition <span></span>Contrôle</div></div></div></div>').join('') +
+        (c.notes ? '<div class="fja4-cons">Consignes : ' + esc(c.notes) + '</div>' : '') + '</div>'; }).join('') +
+    '<div class="fja4-rem pdf-bloc">Remarques / problèmes rencontrés :</div><div class="fja4-sig pdf-bloc"><div>Imprimeur</div><div>Finisseur</div><div>Contrôle (direction)</div></div></div>';
+}
+function imprimerFiches(liste) {
+  const ok = liste.filter(x => x.L.length); if (!ok.length) return toast('Aucun travail à imprimer.', true);
+  $('#print-root').innerHTML = ok.map(x => ficheA4Html(x.nom, x.L)).join('<div class="saut-page"></div>');
+  const t = ok.length === 1 ? 'Fiche de travail · ' + ok[0].nom : 'Fiches de travail du jour';
+  docPret({ titre: t, fichier: t + ' ' + isoJour(new Date()), resp: ok.length === 1 ? ok[0].nom : '' });
+}
+/* page de la direction : commandes en direct */
+PAGES.direct = function () {
+  S.directNouv = 0; const j0 = debutJour(new Date());
+  const C = (S.data.commandes || []).filter(c => c.type === 'commande' && (toDate(c.createdAt) || 0) >= j0).sort((a, b) => (toDate(b.createdAt) || 0) - (toDate(a.createdAt) || 0));
+  const sans = (S.data.commandes || []).filter(c => estAFaire(c) && !c.responsable);
+  const EQ = equipeAtelier(), auj = isoJour(new Date());
+  const lect = nom => { const u = (S.data.users || []).find(x => norm(x.nom) === norm(nom)); const l = u && (S.data.lectures || []).find(x => x.id === u.id); return l && l.fiche && l.fiche.jour === auj ? l.fiche : null; };
+  const optR = c => '<select data-dr="' + c.id + '" aria-label="Responsable"><option value="">⚠ À attribuer…</option>' + EQ.map(n => '<option' + (norm(n) === norm(c.responsable || '') ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>';
+  const ligne = c => { const P = prioDe(c), nv = Date.now() - (toDate(c.createdAt) || 0) < 3600e3;
+    return '<div class="dr-r' + (nv ? ' nv' : '') + '"><div class="dr-h"><b>' + hcourt((toDate(c.createdAt) || new Date()).toISOString()) + '</b></div><div class="dr-m"><button class="lien" data-act="voir-commande" data-id="' + c.id + '"><b>' + esc(c.clientNom) + '</b></button><small>' + esc(c.numero) + ' · ' + esc(resumeLignes(c)) + (c.createdBy ? ' · par ' + esc(c.createdBy) : '') + '</small></div><div><span class="fj-b" style="background:' + P.c + '">' + esc(P.t) + '</span></div><div>' + optR(c) + '</div><div class="num"><b>' + fcfa(c.total) + '</b><small>' + (reste(c) > 0 ? 'reste ' + fcfa(reste(c)) : 'payé') + '</small></div></div>'; };
+  const msgs = []; (S.data.commandes || []).forEach(c => (c.suivi || []).forEach(m => { if (String(m.le || '').slice(0, 10) === auj) msgs.push({ c, m }); })); msgs.sort((a, b) => String(b.m.le).localeCompare(String(a.m.le)));
+  return entete('Commandes en direct', 'Chaque commande validée apparaît ici sans recharger la page · alerte sonore sur l\'écran des administrateurs connectés') +
+    '<div class="dr-g"><div class="carte carte-pad"><h2><i class="dr-live"></i>Validées aujourd\'hui · ' + C.length + '</h2>' + (C.length ? C.map(ligne).join('') : '<p class="muet">Aucune commande validée aujourd\'hui pour l\'instant.</p>') +
+    (sans.filter(c => C.indexOf(c) < 0).length ? '<h2 style="margin-top:18px;color:#a11f1f">Autres travaux sans responsable · ' + sans.filter(c => C.indexOf(c) < 0).length + '</h2>' + sans.filter(c => C.indexOf(c) < 0).map(ligne).join('') : '') + '</div>' +
+    '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Fiches de travail du jour</h2><p class="muet" style="margin:-4px 0 6px">Elles s\'ouvrent chez chaque employé à sa connexion.</p>' +
+    EQ.map(n => { const L = travauxDe(n), k = ficheCompte(L), f = lect(n); return '<div class="dr-e"><div class="avatar">' + esc(initiales(n)) + '</div><div><b>' + esc(n) + '</b><small>' + nbTrav(L.length) + (k.retard ? ' · ' + k.retard + ' en retard' : '') + (k.urgent ? ' · ' + k.urgent + ' urgent' : '') + '</small></div><div class="dr-x">' + (!L.length ? '<span class="muet">—</span>' : f ? badge('Lue à ' + hcourt(f.le), 'b-vert') : badge('Pas encore lue', 'b-orange')) + (L.length ? '<button class="btn-icone" data-act="dr-fiche" data-n="' + esc(n) + '" aria-label="Imprimer la fiche de ' + esc(n) + '">' + I('imprimer') + '</button>' : '') + '</div></div>'; }).join('') +
+    '<div class="actions" style="margin-top:12px">' + btn('Imprimer toutes les fiches', 'dr-toutes', 'btn-clair', 'imprimer') + '</div></div>' +
+    '<div class="carte carte-pad"><h2>Messages de l\'atelier</h2>' + (msgs.length ? msgs.slice(0, 12).map(x => '<div class="dr-msg"><b>' + esc(x.m.par) + '</b> · <button class="lien" data-act="voir-commande" data-id="' + x.c.id + '">' + esc(x.c.clientNom) + '</button><p>' + esc(x.m.texte) + '</p><small>' + hcourt(x.m.le) + '</small></div>').join('') : '<p class="muet" style="margin:0">Aucun message aujourd\'hui.</p>') + '</div></div></div>';
+};
+POST.direct = c => { $$('[data-dr]', c).forEach(s => s.onchange = () => { const k = S.data.commandes.find(x => x.id === s.dataset.dr); if (k) attribuer(k, s.value); }); };
+function carteFicheMoi() {
+  const L = mesTravaux(), k = ficheCompte(L);
+  return '<div class="carte carte-pad fj-moi"><h2>' + I('atelier') + 'Ma fiche de travail du jour</h2><div class="fj-cpt">' + [['#d32f2f', k.retard, 'en retard'], ['#E5007E', k.urgent, 'urgent'], ['#E07B00', k.auj, 'aujourd\'hui'], ['#111', k.plus, 'à venir']].map(x => '<div><b style="color:' + x[0] + '">' + x[1] + '</b><span>' + x[2] + '</span></div>').join('') + '</div>' +
+    '<div class="actions" style="margin-top:12px">' + btn('Voir ma fiche', 'fj-ouvrir', 'btn-noir', 'atelier') + (L.length ? btn('Imprimer ma fiche', 'fj-imprimer', 'btn-clair', 'imprimer') : '') + '</div></div>';
+}
 /* v81 : banque de 20 modèles pour factures, devis et reçus (0 = modèle classique) */
 const FM_NOMS = ['Classique', 'Premium noir et or', 'Encres CMJN', 'Épuré moderne', 'Ticket de caisse', 'Sécurité bancaire', 'Prestige doré', 'Colonne latérale', 'Motif africain', 'Stickers et badges', 'Bleu nuit', 'Machines en filigrane', 'En-tête atelier', 'Imprimante dessinée', 'Pied de page atelier', 'Silhouette orange', 'Duotone orange', 'Plan technique', 'Carte sur fond atelier', 'Photo en colonne', 'Gouttes d\'encre'];
 const FM_SOMBRE = [1, 6, 10, 12, 16, 19];
@@ -6877,7 +7107,9 @@ function imprimerAtelier(c) {
     '<div style="text-align:right;border:2px solid #F5A623;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">À LIVRER LE</div><b style="font-size:16pt">' + (c.dateLivraison ? dfmt(new Date(c.dateLivraison + 'T00:00')) : '—') + '</b><div style="margin-top:4px">Responsable : <b>' + esc(c.responsable || '—') + '</b></div></div></div>' +
     '<p style="margin:0 0 4px">Client : <b>' + esc(c.clientNom) + '</b>' + (c.clientTel ? ' · ' + esc(c.clientTel) : '') + '</p>' +
     '<table><thead><tr><th>Travail à réaliser</th><th class="num">Quantité</th><th class="num">Fait</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td style="font-size:13pt">' + esc(l.designation) + '</td><td class="num" style="font-size:14pt;font-weight:800">' + num(l.qte) + '</td><td class="num">' + case_ + '</td></tr>').join('') + '</tbody></table>' +
-    '<h3 style="margin:18px 0 6px">Caractéristiques techniques</h3><table><tbody>' + ligneT('Format', t.format) + ligneT('Papier / support', t.papier) + ligneT('Impression', t.impression) + ligneT('Finitions', t.finitions) + '</tbody></table>' +
+    '<h3 style="margin:18px 0 6px">Fiche technique</h3>' + (c.atelier && (c.atelier.format || c.atelier.reliure) ? '<p style="margin:0 0 6px">Format fini : <b>' + esc(c.atelier.format || '—') + '</b> · Reliure / assemblage : <b>' + esc(c.atelier.reliure || '—') + '</b></p>' : '') +
+    '<div class="fja4">' + blocsAtelier(c).map(o => '<div class="fja4-c pdf-bloc"><div class="fja4-n">' + esc(o.titre) + '</div><div class="fja4-2"><div><div class="fja4-k">TIRAGE · pour l\'imprimeur</div>' + specHtml(o.tir) + '</div><div><div class="fja4-k">ASSEMBLAGE ET FINITION</div>' + specHtml(o.fin) + '</div></div></div>').join('') + '</div>' +
+    (t.papier || t.impression || t.finitions ? '<table style="margin-top:10px"><tbody>' + ligneT('Papier / support', t.papier) + ligneT('Impression', t.impression) + ligneT('Finitions', t.finitions) + '</tbody></table>' : '') +
     ((c.maquettes || []).length ? '<h3 style="margin:18px 0 6px">Maquette</h3>' + c.maquettes.map(q => '<div>' + esc(((c.lignes || [])[q.ligne] || {}).designation || '') + ' : ' + esc(modResume(q)) + '</div>').join('') : '') + '<h3 style="margin:18px 0 6px">Consignes</h3><div style="border:1px solid #ccc;border-radius:8px;min-height:70px;padding:10px">' + esc(c.notes || '') + '</div>' +
     '<h3 style="margin:18px 0 8px">Suivi</h3><div style="display:flex;flex-wrap:wrap;gap:10px 22px">' + ETAPES.slice(1).map(x => '<span>' + case_ + esc(x) + '</span>').join('') + '</div>' +
     '<div class="doc-sign"><div>BAT validé par le client :<br><br>Date et signature</div><div>Contrôle qualité :<br><br>Visa</div></div></div>';
@@ -7293,6 +7525,17 @@ const ACT = {
   'inst-tard': () => { try { localStorage.setItem('dg-inst', String(Date.now())); } catch (e) {} const b = $('.inst'); if (b) b.remove(); },
   sauvegarde: () => { const d = { exporteLe: new Date().toISOString(), entreprise: S.params }; COLL.forEach(c => { d[c] = S.data[c]; }); telecharger('sauvegarde-dg-imprimerie-' + isoJour(new Date()) + '.json', JSON.stringify(d, null, 1), 'application/json'); toast('Sauvegarde téléchargée'); }
 };
+ACT['fj-ouvrir'] = () => ficheJourModal();
+ACT['fj-voir'] = d => { const c = S.data.commandes.find(x => x.id === d.id); if (c) ficheCommandeModal(c); };
+ACT['fj-etape'] = async (d, el) => { const c = S.data.commandes.find(x => x.id === d.id), sv = c && etapeSuivante(c); if (!sv) return; if (c.accordPlancher === 'attente') return toast('Commande bloquée : en attente de l\'accord du PDG sur le prix.', true);
+  changerStatut(c, sv); toast(c.clientNom + ' : ' + sv); if (d.f) { const m = el.closest('.modal-fond, .modal'); const x = m && m.querySelector('[data-ferme]'); if (x) x.click(); }
+  setTimeout(() => { const z = $('#fj-z'); if (z) z.innerHTML = ficheJourHtml(mesTravaux()); }, 400); };
+ACT['fj-ecrire'] = d => { const c = S.data.commandes.find(x => x.id === d.id); if (!c) return;
+  modal({ titre: 'Message à la direction · ' + c.clientNom, corps: '<textarea id="fj-t" rows="3" style="width:100%" placeholder="Ex. : finition en cours, prêt vers 16 h · papier manquant…"></textarea>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="fj-env">' + I('message') + 'Envoyer</button>',
+    ouvert: (el, fermer) => { $('#fj-t', el).focus(); $('#fj-env', el).onclick = async () => { const t = $('#fj-t', el).value.trim(); if (!t) return toast('Écrivez le message.', true); fermer(); await ecrire(db.collection('commandes').doc(c.id).update({ suivi: FV.arrayUnion({ par: S.profil.nom, le: new Date().toISOString(), texte: t.slice(0, 400) }), updatedAt: now() })); toast('Message envoyé à la direction'); }; } }); };
+ACT['fj-imprimer'] = () => imprimerFiches([{ nom: S.profil.nom, L: mesTravaux() }]);
+ACT['dr-fiche'] = d => imprimerFiches([{ nom: d.n, L: travauxDe(d.n) }]);
+ACT['dr-toutes'] = () => imprimerFiches(equipeAtelier().map(n => ({ nom: n, L: travauxDe(n) })));
 ACT['fm-def'] = async d => { const n = num(d.k); await ecrire(db.collection('parametres').doc('entreprise').set({ facModele: n }, { merge: true })); S.params = Object.assign({}, S.params, { facModele: n }); journaliser('prix', 'Modèle des factures par défaut : ' + FM_NOMS[n]); toast('Modèle par défaut : ' + FM_NOMS[n]); $$('.fmc').forEach(x => { const on = x.dataset.k === String(n); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
 ACT['fm-voir'] = () => { const f = S.data.factures.filter(x => x.type === 'facture').slice(-1)[0]; if (f) return imprimerFacture(f);
   imprimer('facture', { numero: 'FAC-EXEMPLE', clientNom: 'Client exemple', clientTel: '07 00 00 00 00', createdAt: new Date(), lignes: [{ designation: 'Impression N&B A4 recto verso', qte: 200, pu: 25, montant: 5000 }, { designation: 'Reliure spirale', qte: 4, pu: 500, montant: 2000 }], total: 7000, paye: 2000 }); };
