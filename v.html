@@ -328,6 +328,12 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
 .vf-ok,.vf-ko,.vf-av{border-radius:14px;padding:14px 16px;margin:12px 0;font-size:15px;line-height:1.45}
 .vf-ok{background:#E8F5E9;color:#1b5e20;border:1.5px solid #2e7d32}.vf-ko{background:#FDECEC;color:#8e1515;border:1.5px solid #c62828}.vf-av{background:#FFF4E0;color:#7a4500;border:1.5px solid #F5A623}
 .vf-ok b,.vf-ko b,.vf-av b{display:block;font-size:17px;margin-bottom:2px}.vf-code{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;text-transform:uppercase}
+.rech{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #111;border-radius:16px;padding:0 12px;margin:14px 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.07)}
+.rech svg{width:22px;height:22px;flex:none;color:#E07B00}.rech input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:16px;padding:13px 0;min-width:0;color:#111}
+.rech button{border:0;background:#eee;border-radius:50%;width:28px;height:28px;font-size:18px;line-height:1;cursor:pointer;color:#111}
+.rech-r h3{font-size:15px;margin:18px 0 8px;color:#a35f00;text-transform:uppercase;letter-spacing:.5px}
+.rech-v{background:#fff6e6;border-radius:16px;padding:16px;text-align:center}
+.rech input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.en-rech #tu,.en-rech #onglets{display:none}
 </style>
 </head>
 <body>
@@ -342,6 +348,7 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
   <div class="offres" id="offres" hidden><b id="offres-l">Infos</b><div><p id="offres-t"></p></div></div>
 </div>
 <main class="cadre">
+  <div class="rech" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rech" type="search" autocomplete="off" aria-label="Rechercher"><button type="button" id="rech-x" aria-label="Effacer" hidden>×</button></div>
   <div class="tu" id="tu"></div>
   <div class="onglets" role="tablist" id="onglets"></div>
   <div id="vue"><div class="grille" aria-hidden="true"><div class="sq"></div><div class="sq"></div><div class="sq"></div><div class="sq"></div></div></div>
@@ -375,6 +382,7 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     biblio: ['Bibliothèque', 'Library', 'المكتبة'], ecoles: ['Espace écoles', 'Schools', 'فضاء المدارس'],
     devis: ['Demander un devis', 'Request a quote', 'اطلب عرض سعر'], toutVoir: ['Tout voir', 'See all', 'عرض الكل'], infos: ['Infos', 'News', 'أخبار'],
     commander: ['Commander', 'Order', 'اطلب'], devisCourt: ['Devis', 'Quote', 'عرض سعر'], partir: ['à partir de', 'from', 'ابتداءً من'], surDevis: ['Sur devis', 'On quotation', 'حسب عرض السعر'],
+    rechP: ['Rechercher : carte de visite, mémoire, livre, bulletin…', 'Search: business card, thesis, book…', 'ابحث: بطاقة، مذكرة، كتاب…'], rechR: ['Résultats pour', 'Results for', 'نتائج البحث عن'], rechV: ['Aucun résultat. Demandez-nous directement :', 'No results. Ask us directly:', 'لا توجد نتائج. اسألنا مباشرة:'], rechW: ['Demander sur WhatsApp', 'Ask on WhatsApp', 'اسأل على واتساب'],
     notePrix: ['Les prix « à partir de » sont nos prix les plus bas ; ils dépendent de la quantité. Pour un prix exact, demandez un devis : la réponse est rapide.', 'Prices "from" are our lowest prices; they depend on quantity. For an exact price, request a quote: we answer quickly.', 'الأسعار «ابتداءً من» هي أدنى أسعارنا وتتغير حسب الكمية. للحصول على سعر دقيق اطلبوا عرض سعر، والرد سريع.'],
     tout: ['Tout', 'All', 'الكل'], biblioT: ['Bibliothèque DG Éditions', 'DG Éditions library', 'مكتبة دي جي للنشر'],
     auE: ['Écoutez-nous', 'Listen to us', 'استمعوا إلينا'], auC: ['Couper', 'Stop', 'إيقاف'], auL: ['Écouter', 'Listen', 'استمع'], auP: ['Touchez pour écouter', 'Tap to listen', 'المس للاستماع'],
@@ -441,6 +449,7 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
   var T = function (k) { var v = TX[k]; return v ? v[LG === 'en' ? 1 : LG === 'ar' ? 2 : 0] : k; };
   function langue() {
     document.documentElement.lang = LG; document.documentElement.dir = LG === 'ar' ? 'rtl' : 'ltr';
+    var ri = document.getElementById('rech'); if (ri) ri.placeholder = T('rechP');
     $('#lg').innerHTML = [['fr', 'FR'], ['en', 'EN'], ['ar', 'ع']].map(function (x) { return '<button data-lg="' + x[0] + '" aria-pressed="' + (LG === x[0]) + '">' + x[1] + '</button>'; }).join('');
     $('#offres-l').textContent = T('infos');
   }
@@ -851,6 +860,35 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     };
     if (code) f.onsubmit(new Event('submit')); else $('#vf-c').focus();
   }
+  /* Recherche dans tout l'espace visiteur : services et prix, boutique, travaux, livres */
+  function nr(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function rechercher(q) {
+    var x = $('#rech-x'); if (x) x.hidden = !q;
+    if (!D || D.off) return;
+    document.body.classList.toggle('en-rech', !!String(q || '').trim());
+    var m = nr(q).trim().split(/\s+/).filter(function (w) { return w.length > 1; });
+    if (!m.length) { vue(); return; }
+    var ok = function (t) { var n = nr(t); return m.every(function (w) { return n.indexOf(w) >= 0; }); };
+    var P = (D.prix || []).filter(function (p) { return ok([p.n, p.g, p.u].join(' ')); });
+    var B = D.bq ? D.bq.p.filter(function (b) { return ok([b.t, b.c].join(' ')); }) : [];
+    var TR = (D.travaux || []).filter(function (t) { return ok([t.t, t.f, t.c, t.ds].join(' ')); });
+    var LV = (D.livres || []).filter(function (l) { return ok([l.t, l.a].join(' ')); });
+    var n = P.length + B.length + TR.length + LV.length, c = wa(bonjour() + 'je cherche : ' + q + '.');
+    $('#onglets').querySelectorAll('[aria-selected]').forEach(function (b) { b.setAttribute('aria-selected', 'false'); });
+    $('#vue').innerHTML = '<div class="rech-r"><p class="note">' + esc(T('rechR')) + ' « ' + esc(q) + ' » : ' + n + '</p>' +
+      (P.length ? '<h3>' + esc(T('vitrines')) + '</h3><div class="grille">' + P.map(carteProduit).join('') + '</div>' : '') +
+      (B.length ? '<h3>' + esc(T('boutique')) + '</h3><div class="grille bq">' + B.map(function (x, i) { return '<article class="pc">' + bqVisuel(x, 400) + '<div class="pc-t"><b>' + esc(bqTitre(x.t)) + '</b><em><strong>' + (x.p ? fcfa(x.p) : '') + '</strong></em></div><div class="t-bas"><a class="cmd" target="_blank" rel="noopener" href="' + esc(x.u) + '">' + esc(T('acheter')) + '</a></div></article>'; }).join('') + '</div>' : '') +
+      (TR.length ? '<h3>' + esc(T('travaux')) + '</h3><div class="grille">' + TR.map(function (t) { return '<button class="pc" data-t="' + esc(t.id) + '" style="text-align:left"><span class="pc-img"><img loading="lazy" referrerpolicy="no-referrer" alt="' + esc(t.t) + '" src="' + esc(img(t, 500)) + '"></span><div class="pc-t"><b>' + esc(t.t) + '</b><em>' + esc(t.f || '') + '</em></div></button>'; }).join('') + '</div>' : '') +
+      (LV.length ? '<h3>' + esc(T('biblio')) + '</h3><div class="grille">' + LV.map(function (l) { var w2 = wa(bonjour() + 'je souhaite commander le livre : ' + l.t + '.'); return '<article class="pc"><span class="pc-img vide" style="background:linear-gradient(160deg,' + couleur(l.t) + ',#111)"><i style="color:#fff">' + esc(String(l.t).charAt(0)) + '</i></span><div class="pc-t"><b>' + esc(l.t) + '</b><em>' + esc(l.p ? fcfa(l.p) : (l.a || '')) + '</em></div>' + (w2 ? '<div class="t-bas"><a class="cmd" target="_blank" rel="noopener" href="' + esc(w2) + '">' + esc(T('commander')) + '</a></div>' : '') + '</article>'; }).join('') + '</div>' : '') +
+      (!n ? '<div class="rech-v"><p>' + esc(T('rechV')) + '</p>' + (c ? '<a class="cmd" target="_blank" rel="noopener" href="' + esc(c) + '">' + esc(T('rechW')) + '</a>' : '<button class="cmd" data-devis="' + esc(q) + '">' + esc(T('devisCourt')) + '</button>') + '</div>' : '') + '</div>';
+  }
+  (function () {
+    var i = document.getElementById('rech'), x = document.getElementById('rech-x'), tm = 0;
+    if (!i) return;
+    i.oninput = function () { clearTimeout(tm); tm = setTimeout(function () { rechercher(i.value); }, 180); };
+    i.onkeydown = function (e) { if (e.key === 'Escape') { i.value = ''; rechercher(''); } };
+    x.onclick = function () { i.value = ''; rechercher(''); i.focus(); };
+  })();
   function selonAdresse() {
     var h = location.hash, m = /^#t=(.+)$/.exec(h), mv = /^#verif(?:=(.*))?$/.exec(h);
     if (mv) { vue(); verifOuvrir(decodeURIComponent(mv[1] || '')); return; }
@@ -867,7 +905,7 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     if (el.dataset.lg) { LG = el.dataset.lg; try { localStorage.setItem('dg-vit-lg', LG); } catch (x) { /* rien */ } if (D) vue(); else langue(); }
     else if (el.hasAttribute('data-devis')) devis(el.getAttribute('data-devis') || '');
     else if (el.hasAttribute('data-partage-page')) { e.preventDefault(); partager(location.origin + location.pathname, ''); }
-    else if (el.dataset.o) { if ($('.vis')) fermerVis(); if (el.dataset.o === 'commande' && el.dataset.prod) { CMD.prod = el.dataset.prod; CMD.fait = null; } onglet = el.dataset.o; famille = ''; groupe = ''; history.replaceState(null, '', '#' + onglet); vue(); if (onglet === 'commande') estimerCommande(); var o = $('#onglets'); if (onglet === 'accueil') window.scrollTo(0, 0); else if (o && o.getBoundingClientRect().top < 0) window.scrollTo(0, Math.max(0, window.scrollY + o.getBoundingClientRect().top - 64)); }
+    else if (el.dataset.o) { var ri = $('#rech'); if (ri && ri.value) { ri.value = ''; $('#rech-x').hidden = true; document.body.classList.remove('en-rech'); } if ($('.vis')) fermerVis(); if (el.dataset.o === 'commande' && el.dataset.prod) { CMD.prod = el.dataset.prod; CMD.fait = null; } onglet = el.dataset.o; famille = ''; groupe = ''; history.replaceState(null, '', '#' + onglet); vue(); if (onglet === 'commande') estimerCommande(); var o = $('#onglets'); if (onglet === 'accueil') window.scrollTo(0, 0); else if (o && o.getBoundingClientRect().top < 0) window.scrollTo(0, Math.max(0, window.scrollY + o.getBoundingClientRect().top - 64)); }
     else if (el.hasAttribute('data-f')) { famille = el.dataset.f; vue(); }
     else if (el.hasAttribute('data-g')) { groupe = el.dataset.g; vue(); }
     else if (el.hasAttribute('data-b')) { rayon = el.dataset.b; vue(); }
