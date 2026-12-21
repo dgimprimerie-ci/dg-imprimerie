@@ -2516,3 +2516,13 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .au-son{display:flex;align-items:center;gap:10px;margin-top:12px}.au-son audio{flex:1;max-width:420px}
 @media (max-width:640px){.au-sl{grid-template-columns:1fr}}
 .au-c{margin-bottom:16px}.au-c.au-flash{box-shadow:0 0 0 3px var(--orange)}
+/* v77 : bande de signatures et cachets */
+.dsig{display:grid;gap:18px;margin-top:30px;break-inside:avoid;page-break-inside:avoid}.dsig.n1{grid-template-columns:1fr;max-width:46%;margin-left:auto}.dsig.n2{grid-template-columns:1fr 1fr}.dsig.n3{grid-template-columns:1fr 1fr 1fr}
+.dsig-c{position:relative;min-height:136px;border-top:1px solid #bbb;padding-top:6px;font-size:9.5pt;line-height:1.35}
+.dsig-c b{display:block;font-size:9.5pt}.dsig-c span{display:block;color:#555;font-size:9pt}
+.dsig-s{position:absolute;left:4px;bottom:8px;max-height:64px;max-width:72%;z-index:2}
+.dsig-k{position:absolute;right:0;top:16px;width:116px;height:116px;opacity:.88;transform:rotate(-5deg);z-index:1}
+.dsig-v i{position:absolute;left:0;right:0;bottom:6px;border-top:1px dashed #999;font-style:normal;font-size:8pt;color:#999;padding-top:2px}
+.sig-c h2{display:flex;align-items:center;gap:8px}.sig-c h2 svg{width:20px;height:20px;color:var(--orange-fonce)}
+.sig-v{min-height:90px;border:1.5px dashed var(--bord);border-radius:12px;display:flex;align-items:center;justify-content:center;background:#fff;padding:8px}.sig-v img{max-height:110px;max-width:100%}
+.sig-pad{width:100%;height:auto;aspect-ratio:900/320;background:#fff;border:2px solid var(--orange);border-radius:12px;touch-action:none;cursor:crosshair;background-image:linear-gradient(transparent calc(100% - 60px),#ddd calc(100% - 60px),#ddd calc(100% - 59px),transparent calc(100% - 59px))}

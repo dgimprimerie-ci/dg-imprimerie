@@ -1,11 +1,11 @@
 // Service worker : permet d'ouvrir l'application même sans connexion.
-const VERSION = 'dg-v76';
+const VERSION = 'dg-v77';
 const FICHIERS = [
   './', './index.html', './styles.css', './app.js', './config.js', './manifest.webmanifest',
   'firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js', 'qrcode.js', './vitrine.html',
   'archivo-latin-400-normal.woff2', 'archivo-latin-500-normal.woff2', 'archivo-latin-600-normal.woff2',
   'archivo-latin-700-normal.woff2', 'archivo-latin-800-normal.woff2', 'archivo-black-latin-400-normal.woff2', 'noto-naskh-arabic-arabic-600-normal.woff2',
-  'dg-icone-180.png', 'dg-icone-192.png', 'dg-icone-512.png'
+  'dg-icone-180.png', 'dg-icone-192.png', 'dg-icone-512.png', 'cachet-pdg.webp', 'cachet-admin.webp', 'cachet-caisse.webp'
 ];
 // Les fichiers sont redemandés au serveur (pas de copie périmée du navigateur)
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });

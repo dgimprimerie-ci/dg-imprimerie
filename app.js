@@ -278,7 +278,7 @@ const BADGE_STATUT = { 'reçue': 'b-gris', maquette: 'b-violet', 'BAT validé': 
 const MODES = ['Espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Virement', 'Chèque', 'Autre'];
 const MODES_MM = ['Wave', 'Orange Money', 'MTN MoMo', 'Moov Money'];
 const PASTILLE_MODE = { 'Espèces': ['F', '#1E8E4E', '#fff'], Wave: ['W', '#1DC3F0', '#fff'], 'Orange Money': ['OM', '#FF7900', '#fff'], 'MTN MoMo': ['M', '#FFCB05', '#111'], 'Moov Money': ['Mv', '#0055A5', '#fff'], Virement: ['⇄', '#555', '#fff'], 'Chèque': ['✎', '#8B5E34', '#fff'], Autre: ['…', '#999', '#fff'] };
-const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Droits d\'auteur', 'Électricité', 'Loyer', 'Salaires', 'Transport', 'Maintenance', 'Internet & téléphone', 'Autre'];
+const CAT_DEP = ['Papier & consommables', 'Encre & toner', 'Droits d\'auteur', 'Électricité', 'Loyer', 'Salaires', 'Primes', 'Transport', 'Maintenance', 'Internet & téléphone', 'Autre'];
 const NAV = [
   { id: 'tableau', lib: 'Accueil', ic: 'accueil', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao', 'livreur'] },
   { id: 'comptoir', lib: 'Comptoir', ic: 'comptoir', g: 'Opérations', roles: ['admin', 'caissier'] },
@@ -543,6 +543,8 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
   S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '', w: d.exists ? String(d.data().w || '') : '', au: d.exists ? String(d.data().au || '') : '', ab: d.exists ? String(d.data().ab || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('parametres').doc('signatures').onSnapshot(d => { S.signatures = d.exists ? d.data() : {}; }, () => {}));
+  if (S.user) db.collection('lectures').doc(S.user.uid).get().then(d => { S.maSig = d.exists ? String(d.data().signature || '') : ''; }).catch(() => {});
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   const suivre = (q, cle) => S.unsub.push(q.onSnapshot(snap => { S.data[cle] = snap.docs.map(d => Object.assign({ id: d.id }, d.data(opts))); rafraichir(); }, err => console.warn(cle, err)));
   if (!estAssocie()) {
@@ -1551,7 +1553,7 @@ PAGES.caisse = function () {
     '<div class="puces" style="margin-bottom:12px"><button class="puce' + (tab === 'entrees' ? ' actif' : '') + '" data-act="caisse-t" data-k="entrees">Encaissements</button><button class="puce' + (tab === 'sorties' ? ' actif' : '') + '" data-act="caisse-t" data-k="sorties">Dépenses</button></div>' +
     (liste.length ? '<div class="carte tableau-wrap"><table class="tab"><thead><tr><th>Date</th><th>' + (tab === 'entrees' ? 'Client / commande' : 'Libellé') + '</th><th>' + (tab === 'entrees' ? 'Mode' : 'Catégorie') + '</th><th class="num">Montant</th><th></th></tr></thead><tbody>' +
       liste.map(p => '<tr><td class="muet" style="white-space:nowrap">' + dhfmt(toDate(p.date)) + '</td><td>' + (tab === 'entrees' ? '<b>' + esc(p.clientNom) + '</b><div class="muet">' + esc(p.numero) + ' · ' + esc(p.note || '') + '</div>' : '<b>' + esc(p.libelle) + '</b><div class="muet">' + esc(p.par || '') + '</div>') + '</td><td>' + esc(tab === 'entrees' ? p.mode : p.categorie) + '</td><td class="num fort" style="color:' + (tab === 'entrees' ? 'var(--vert)' : 'var(--rouge)') + '">' + (tab === 'entrees' ? '+' : '−') + fcfa(p.montant) + '</td>' +
-        '<td class="num">' + (tab === 'entrees' ? '<button class="btn-icone" data-act="ouvrir-cmd" data-id="' + p.commandeId + '" aria-label="Voir la commande">' + I('fleche') + '</button>' : (estAdmin() ? '<button class="btn-icone" data-act="suppr-depense" data-id="' + p.id + '" aria-label="Supprimer la dépense">' + I('supprimer') + '</button>' : '')) + '</td></tr>').join('') + '</tbody></table></div>'
+        '<td class="num">' + (tab === 'entrees' ? '<button class="btn-icone" data-act="ouvrir-cmd" data-id="' + p.commandeId + '" aria-label="Voir la commande">' + I('fleche') + '</button>' : (estAdmin() && /salaire|prime/i.test(p.categorie || '') ? '<button class="btn-icone" data-act="dep-bon" data-id="' + p.id + '" aria-label="Bon de paiement" title="Bon de paiement (cachet du DG)">' + I('facture') + '</button>' : '') + (estAdmin() ? '<button class="btn-icone" data-act="suppr-depense" data-id="' + p.id + '" aria-label="Supprimer la dépense">' + I('supprimer') + '</button>' : '')) + '</td></tr>').join('') + '</tbody></table></div>'
       : '<div class="carte">' + vide('caisse', 'Rien sur cette période', tab === 'entrees' ? 'Les paiements des commandes apparaissent ici.' : 'Enregistrez les achats de papier, l\'électricité, le loyer…') + '</div>');
 };
 function formDepense() {
@@ -3432,7 +3434,7 @@ async function emettreFacture(c, refaire) {
   if (c.factureId && !(refaire && estPDG())) return ancienne;
   const numero = await prochainNumero('facture'), ref = db.collection('factures').doc();
   const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', partenaire: !!c.partenaire, lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), detail: l.detail || null, unite: l.unite || '', bon: bonFige(l.bon) })),
-    remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, createdAt: now() };
+    remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, parUid: S.user.uid, createdAt: now() };
   if (refaire && ancienne) { f.remplace = ancienne.numero; f.remplaceId = ancienne.id; }
   const b = db.batch(); b.set(ref, f); b.update(db.collection('commandes').doc(c.id), { factureId: ref.id, factureNumero: numero, updatedAt: now() });
   ecrire(b.commit(), 'Facture ' + numero + ' émise');
@@ -4682,7 +4684,7 @@ function lettreRelance(c, s) {
     '<table><thead><tr><th>Facture</th><th>Date</th><th>Objet</th><th class="num">Montant</th><th class="num">Reste dû</th></tr></thead><tbody>' + l.map(x => '<tr><td>' + esc(x.factureNumero || x.numero) + '</td><td>' + dfmt(toDate(x.createdAt)) + '</td><td>' + esc(resumeLignes(x)) + '</td><td class="num">' + fcfa(du(x)) + '</td><td class="num"><b>' + fcfa(reste(x)) + '</b></td></tr>').join('') + '</tbody></table>' +
     '<div class="tot"><div class="g"><span>TOTAL DÛ</span><span>' + fcfa(s.resteAb + s.resteImp) + '</span></div></div>' +
     '<p style="line-height:1.6;margin-top:18px">Si le règlement a été effectué entre-temps, nous vous prions de ne pas tenir compte de cette lettre. Nous vous remercions de votre confiance et vous prions d\'agréer, Madame, Monsieur, l\'expression de nos salutations distinguées.</p>' +
-    '<div class="doc-sign"><div></div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '<br><br>Signature et cachet</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
+    bandeSig({ etabli: S.profil.nom, etabliTitre: 'Pour ' + (e.nom || 'DG Imprimerie'), cachet: 'admin' }) + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   journaliser('demande', 'Lettre de relance ' + c.nom + ' · ' + fcfa(s.resteAb + s.resteImp));
   docPret({ titre: 'Lettre de relance · ' + c.nom, fichier: 'Relance ' + c.nom, tel: c.tel || c.contactTel, client: c.nom });
 }
@@ -5284,7 +5286,7 @@ function attestationStage(s) {
     (ev ? '<p class="att-corps"><b>Appréciation :</b> ' + esc(ev.appreciation) + '</p>' : '') +
     '<p class="att-corps">En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit.</p>' +
     '<p style="text-align:right;margin-top:24px">Fait à Abidjan, le ' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</p>' +
-    '<div class="doc-sign"><div></div><div>Pour ' + esc(e.nom) + '<br>' + esc(S.profil.nom) + '<br><br><br>Signature et cachet</div></div><div class="doc-pied">' + esc(e.pied) + '</div></div>';
+    bandeSig({ etabli: S.profil.nom, etabliTitre: 'Pour ' + (e.nom || 'DG Imprimerie'), cachet: 'admin', dg: true }) + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   docPret({ titre: 'Attestation de stage', fichier: 'Attestation de stage', tel: s && s.tel, client: s && s.nom });
 }
 
@@ -6667,6 +6669,74 @@ function enteteHtml() {
     dateHtml('l') + (v === 'r' ? dateHtml('r') : '') + '<div class="hx-dia">' + diapoHtml() + (v === 'e' ? dateHtml('e') : '') + '</div>' + (estAdmin() ? '<button class="hx-add" data-act="band-img">' + I('image') + '<span>Ajouter des images</span></button>' : '') + '</div>' + filBandeHtml() + '</div>';
 }
 /* ============ Mon espace : le profil complet de la personne connectée ============ */
+/* ============ v77 : cachets et signatures ============ */
+/* Cachets : PDG (rouge, modèle P1), administration (violet, A1), caisse (bleu, C1). Signatures : dessinées au doigt ou photo nettoyée.
+   Celles du PDG et des administrateurs sont dans parametres/signatures (lisibles par toute l'équipe) ; celles des autres dans leur fiche « lectures ». */
+const CACHET = { pdg: 'cachet-pdg.webp', admin: 'cachet-admin.webp', caisse: 'cachet-caisse.webp' };
+const sigOk = u => /^data:image\/(png|webp);base64,/.test(String(u || ''));
+const uidDe = nom => { const u = (S.data.users || []).find(x => norm(x.nom) === norm(nom || '')); return u ? u.id : ''; };
+const pdgUid = () => { const u = (S.data.users || []).find(x => x.role === 'pdg'); return u ? u.id : (role() === 'pdg' && S.user ? S.user.uid : ''); };
+function sigDe(uid) { if (!uid) return ''; const a = (S.signatures || {})[uid]; if (sigOk(a)) return a; return S.user && uid === S.user.uid && sigOk(S.maSig) ? S.maSig : ''; }
+function nomPDG() { const u = (S.data.users || []).find(x => x.role === 'pdg'); return u ? u.nom : (role() === 'pdg' ? (S.profil.nom || '') : ''); }
+/* bande de signatures en bas d'un document : « Établi par » (signature + cachet), « Le Directeur Général » (signature + cachet PDG), « Le client » */
+function bandeSig(o) {
+  const col = [];
+  if (o.etabli !== false) { const nom = o.etabli || S.profil.nom || '', uid = o.etabliUid || uidDe(nom) || (norm(nom) === norm(S.profil.nom) && S.user ? S.user.uid : ''), sg = sigDe(uid);
+    col.push('<div class="dsig-c"><b>' + esc(o.etabliTitre || 'Établi par') + '</b><span>' + esc(nom) + '</span>' + (sg ? '<img class="dsig-s" alt="" src="' + sg + '">' : '') + (o.cachet ? '<img class="dsig-k" alt="" src="' + CACHET[o.cachet] + '">' : '') + '</div>'); }
+  if (o.dg) { const sg = sigDe(pdgUid()); col.push('<div class="dsig-c"><b>Le Directeur Général</b><span>' + esc(nomPDG()) + '</span>' + (sg ? '<img class="dsig-s" alt="" src="' + sg + '">' : '') + '<img class="dsig-k" alt="" src="' + CACHET.pdg + '"></div>'); }
+  if (o.client) col.push('<div class="dsig-c dsig-v"><b>' + esc(o.client) + '</b><span>' + esc(o.clientNom || '') + '</span><i>Signature</i></div>');
+  return '<div class="dsig n' + col.length + '">' + col.join('') + '</div>';
+}
+/* nettoyage d'une signature : fond retiré (pixels clairs transparents), encre bleu nuit, découpe au plus juste */
+function sigNettoyer(cv, photo) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, im = g.getImageData(0, 0, W, H), d = im.data; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (let i = 0; i < d.length; i += 4) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], a = photo ? Math.max(0, Math.min(255, (175 - l) * 3)) : d[i + 3];
+    if (a > 24) { d[i] = 20; d[i + 1] = 33; d[i + 2] = 61; d[i + 3] = a; const p = i / 4, x = p % W, y = (p - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } else d[i + 3] = 0; }
+  if (x1 <= x0 || y1 <= y0) return '';
+  g.putImageData(im, 0, 0); const m = 8, w = Math.min(W, x1 - x0 + 2 * m), h = Math.min(H, y1 - y0 + 2 * m), c2 = document.createElement('canvas'), k = Math.min(1, 520 / w, 200 / h); c2.width = Math.round(w * k); c2.height = Math.round(h * k);
+  c2.getContext('2d').drawImage(cv, Math.max(0, x0 - m), Math.max(0, y0 - m), w, h, 0, 0, c2.width, c2.height); return c2.toDataURL('image/png');
+}
+async function sigEnregistrer(url) {
+  const uid = S.user.uid;
+  try {
+    if (estAdmin()) { await db.collection('parametres').doc('signatures').set({ [uid]: url || firebase.firestore.FieldValue.delete() }, { merge: true }); S.signatures = Object.assign({}, S.signatures, { [uid]: url }); }
+    else { await db.collection('lectures').doc(uid).set({ uid, signature: url || '' }, { merge: true }); S.maSig = url || ''; }
+    journaliser('signature', url ? 'Signature enregistrée' : 'Signature effacée'); toast(url ? 'Signature enregistrée' : 'Signature effacée'); page(); return true;
+  } catch (e) { toast('Enregistrement impossible : ' + (e.message || e), true); return false; }
+}
+function sigCarte() {
+  const sg = sigDe(S.user.uid);
+  return '<div class="carte carte-pad sig-c"><h2>' + I('crayon') + 'Ma signature</h2><p class="muet" style="margin:0 0 10px">Elle s\'ajoute toute seule sur les documents que vous établissez (factures, reçus, devis…)' + (role() === 'pdg' ? ', et sur tous les reçus de caisse avec votre cachet de Directeur Général' : '') + '.</p>' +
+    '<div class="sig-v">' + (sg ? '<img alt="Ma signature" src="' + sg + '">' : '<span class="muet">Aucune signature pour l\'instant</span>') + '</div>' +
+    '<div class="actions" style="margin-top:10px;flex-wrap:wrap">' + btn('Signer au doigt', 'sig-dessin', 'btn-orange', 'crayon') + '<label class="btn btn-clair">' + I('image') + 'Envoyer une photo<input type="file" accept="image/*" id="sig-photo" hidden></label>' + (sg ? btn('Effacer', 'sig-effacer', 'btn-clair', 'x') : '') + '</div>' +
+    '<p class="muet" style="font-size:12px;margin:8px 0 0">Photo : signez au stylo noir ou bleu sur une feuille blanche, photographiez de près ; le fond est retiré automatiquement.</p></div>';
+}
+function sigDessin() {
+  modal({ titre: 'Signer au doigt', corps: '<p class="muet" style="margin-top:0">Signez dans le cadre, comme sur papier.</p><canvas id="sig-pad" width="900" height="320" class="sig-pad"></canvas>',
+    pied: '<button class="btn btn-clair" id="sig-rec">' + I('actualiser') + 'Recommencer</button><button class="btn btn-orange" id="sig-ok">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      const cv = $('#sig-pad', el), g = cv.getContext('2d'); let bas = false, px = 0, py = 0, rien = true;
+      const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+      g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#14213d'; g.lineWidth = 5;
+      cv.onpointerdown = e => { bas = true; rien = false; [px, py] = pos(e); cv.setPointerCapture(e.pointerId); g.beginPath(); g.arc(px, py, 2.4, 0, 7); g.fillStyle = '#14213d'; g.fill(); };
+      cv.onpointermove = e => { if (!bas) return; const [x, y] = pos(e); g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); g.lineTo(x, y); g.stroke(); px = x; py = y; };
+      cv.onpointerup = cv.onpointercancel = () => { bas = false; };
+      $('#sig-rec', el).onclick = () => { g.clearRect(0, 0, cv.width, cv.height); rien = true; };
+      $('#sig-ok', el).onclick = async () => { if (rien) return toast('Signez d\'abord dans le cadre.', true); const u = sigNettoyer(cv, false); if (!u) return toast('Signature vide.', true); if (await sigEnregistrer(u)) fermer(); };
+    } });
+}
+function sigPhoto(file) {
+  const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = async () => { const k = Math.min(1, 1400 / im.width), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const u = sigNettoyer(cv, true); if (!u) return toast('Aucune signature trouvée sur la photo : prenez-la de plus près, sur fond blanc.', true);
+    modal({ titre: 'Votre signature', corps: '<div class="sig-v"><img alt="" src="' + u + '"></div><p class="muet">Le fond a été retiré. Elle vous convient ?</p>', pied: '<button class="btn btn-clair" data-ferme>Non</button><button class="btn btn-orange" id="sig-oui">' + I('ok') + 'Oui, enregistrer</button>', ouvert: (el, fermer) => { $('#sig-oui', el).onclick = async () => { if (await sigEnregistrer(u)) fermer(); }; } }); }; im.src = r.result; }; r.readAsDataURL(file);
+}
+/* bon de paiement au personnel (salaire, prime, avance) : cachet et signature du DG, signature du bénéficiaire */
+function bonPaiement(d) {
+  const e = ent(), pr = /prime/i.test(d.categorie || '') ? 'PRIME' : 'SALAIRE';
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>BON DE PAIEMENT · ' + pr + '</h1><div>Date : ' + dfmt(toDate(d.date) || new Date()) + '</div><div>Réf. ' + esc(String(d.id || '').slice(0, 8).toUpperCase()) + '</div></div></div>' +
+    '<table><tbody><tr><td>Objet</td><td><b>' + esc(d.libelle || '') + '</b></td></tr><tr><td>Montant versé</td><td style="font-size:16pt;font-weight:800">' + fcfa(d.montant) + '</td></tr><tr><td>Mode de paiement</td><td>' + esc(d.mode || 'Espèces') + '</td></tr>' + (d.pole ? '<tr><td>Pôle</td><td>' + esc(d.pole) + '</td></tr>' : '') + '</tbody></table>' +
+    '<p style="margin-top:14px">Le bénéficiaire reconnaît avoir reçu la somme ci-dessus.</p>' + bandeSig({ etabli: d.par || '', cachet: 'admin', dg: true, client: 'Le bénéficiaire' }) + '<div class="doc-pied">' + esc(e.pied || '') + '</div></div>';
+  docPret({ titre: 'Bon de paiement · ' + (d.libelle || pr.toLowerCase()), fichier: 'Bon de paiement ' + (d.libelle || '') });
+}
 PAGES.moi = function () {
   const p = S.profil || {}, uid = S.user.uid, r = role(), assoc = estAssocie(), f = ficheDe(uid), c = civDe(uid);
   const ligneI = (l, val) => val ? '<div class="mi-l"><span>' + esc(l) + '</span><b>' + val + '</b></div>' : '';
@@ -6680,12 +6750,12 @@ PAGES.moi = function () {
     '<div class="carte carte-pad"><h2>Mes informations</h2>' + ligneI('Nom complet', esc(p.nom || '')) + ligneI('Civilité', esc({ 'M.': 'Monsieur', Mme: 'Madame', Mlle: 'Mademoiselle' }[c] || '')) + ligneI('Rôle', esc(ROLES[r] || r)) + ligneI('Poste', esc(f.poste || '')) + ligneI('Matricule', esc(f.mat || '')) +
     ligneI('Téléphone', esc(f.tel || p.tel || '')) + ligneI(sansMail((S.user && S.user.email) || p.email) ? 'Identifiant' : 'E-mail', esc(identDe((S.user && S.user.email) || p.email || ''))) + ligneI('Statut', assoc ? badge(finA ? 'Associé jusqu\'au ' + dfmt(finA) : 'Associé', 'b-violet') : (p.actif !== false ? badge('Actif', 'b-vert') : badge('Désactivé', 'b-rouge'))) +
     (assoc ? '' : ligneI('Arrivée prévue', esc(String(f.debut || ptg().debut).replace(':', ' h ')))) +
-    (estAdmin() && !assoc ? '<p class="muet" style="margin:10px 0 0">Poste, téléphone, photo et civilité se modifient dans <a href="#/pointage">Pointage et cartes</a>.</p>' : '') + '</div></div>' +
+    (estAdmin() && !assoc ? '<p class="muet" style="margin:10px 0 0">Poste, téléphone, photo et civilité se modifient dans <a href="#/pointage">Pointage et cartes</a>.</p>' : '') + '</div>' + (assoc ? '' : sigCarte()) + '</div>' +
     '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>' + (assoc ? 'Mes accès d\'associé' : 'Mes accès dans l\'application') + '</h2><div class="' + (assoc ? 'mi-al' : 'mi-pl') + '">' + (acces || '<p class="muet" style="margin:0">Aucun accès.</p>') + '</div></div>' +
     (assoc ? '' : '<div class="carte carte-pad"><h2>Mes présences ce mois</h2><div class="grille g3">' + stat('Jours', P.length, 'pointés', 'horloge', ['#E5F5EC', '#1E8E4E']) + stat('Retards', P.filter(x => retardDe(x)).length, '', 'alerte', ['#FFF4E0', '#8a4f00']) + stat('Heures', hfmtD(P.reduce((s, x) => s + heuresDe(x), 0)), '', 'rapports', ['#E8F0FC', '#164f96']) + '</div><div class="actions" style="margin-top:12px"><a class="btn btn-clair" href="#/pointage">' + I('horloge') + 'Voir le détail</a></div></div>') +
     (r === 'pdg' ? '<div class="carte carte-pad mi-dir"><h2>Direction</h2><a href="#/pdg">' + I('bouclier') + '<span><b>Sécurité et associés</b><small>Code PIN, appareils, associés, journal, corbeille</small></span>' + I('chevron') + '</a><a href="#/equipe">' + I('equipe') + '<span><b>Équipe</b><small>Comptes et rôles des employés</small></span>' + I('chevron') + '</a><a href="#/finances">' + I('banque') + '<span><b>Finances du groupe</b><small>Trésorerie, créances, budget</small></span>' + I('chevron') + '</a></div>' : '') + '</div></div>';
 };
-POST.moi = c => { const m = $('#mi-carte', c); if (!m) return; const u = Object.assign({ id: S.user.uid }, S.profil), f = ficheDe(S.user.uid); if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { if (m.isConnected) m.innerHTML = carteHtml(u, q); }).catch(() => {}); };
+POST.moi = c => { const sp = $('#sig-photo', c); if (sp) sp.onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) sigPhoto(f); }; const m = $('#mi-carte', c); if (!m) return; const u = Object.assign({ id: S.user.uid }, S.profil), f = ficheDe(S.user.uid); if (f.mat) qrImage(qrCarte(f.mat), 300).then(q => { if (m.isConnected) m.innerHTML = carteHtml(u, q); }).catch(() => {}); };
 
 /* ============ Effet au clic : onde et éclat ============ */
 const SEL_ONDE = '.btn, .tk-b, .puce, .svc, .nav a, .bottomnav a, .bottomnav button, .menu-plus a, .aff-c, .coul-c, .etape, .kb-c, .btn-icone, .fil-ed, .res a';
@@ -6729,7 +6799,7 @@ function imprimer(type, c, p) {
     '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT' + (c.partenaire && type !== 'recu' ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (c.partenaire && type !== 'recu' ? '<div style="font-size:9pt;color:#5b3cc4;margin-top:3px">Tarif convenu</div>' : '') + '</div></div>';
   if (type === 'recu') {
     corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
-      '<div class="doc-sign"><div>Encaissé par : ' + esc(p.par || '') + '</div><div>Signature et cachet</div></div>';
+      bandeSig({ etabli: p.par || '', etabliTitre: 'Encaissé par', cachet: 'caisse', dg: true, client: 'Le client', clientNom: c.clientNom });
   } else {
     corps += docLignesHtml(c.lignes || []) +
       '<div class="tot"><div><span>Sous-total</span><span>' + fcfa((c.lignes || []).reduce((s, l) => s + (l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu)), 0)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
@@ -6738,7 +6808,7 @@ function imprimer(type, c, p) {
       (texteTech(c) ? '<p style="margin-top:18px"><b>Caractéristiques :</b> ' + esc(texteTech(c)) + '</p>' : '') +
       (c.notes ? '<p style="margin-top:' + (texteTech(c) ? '6' : '18') + 'px"><b>Détails :</b> ' + esc(c.notes) + '</p>' : '') +
       (type === 'devis' ? '<p style="margin-top:18px">' + (c.dateLivraison ? 'Devis valable jusqu\'au ' + dfmt(new Date(c.dateLivraison + 'T00:00')) + '. ' : 'Devis valable 30 jours. ') + 'Bon pour accord (date, signature et mention « lu et approuvé ») :</p>' : '') +
-      '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(e.nom) + '</div></div>';
+      (type === 'facture' ? bandeSig({ etabli: c.par || S.profil.nom, cachet: 'caisse', dg: true, client: 'Le client', clientNom: c.clientNom }) : bandeSig({ etabli: c.createdByNom || c.par || S.profil.nom, cachet: 'admin', dg: false, client: 'Le client (bon pour accord)', clientNom: c.clientNom }));
   }
   const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
   const wave = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
@@ -6761,7 +6831,7 @@ function imprimerAvoir(x) {
   $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>AVOIR</h1><div>N° ' + esc(x.numero) + '</div><div>Date : ' + dfmt(toDate(x.date || x.createdAt) || new Date()) + '</div><div>Sur la facture ' + esc(x.factureNumero) + ' · commande ' + esc(x.commandeNumero || '') + '</div></div>' +
     '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT</div><b>' + esc(x.clientNom) + '</b></div></div>' +
     '<table><thead><tr><th>Motif</th><th class="num">Montant</th></tr></thead><tbody><tr><td>' + esc(x.motif) + '</td><td class="num"><b>−' + fcfa(x.montant) + '</b></td></tr></tbody></table>' +
-    '<div class="doc-sign"><div>Le client</div><div>Pour ' + esc(ent().nom) + '</div></div><div class="doc-pied">' + esc(ent().pied) + '</div></div>';
+    bandeSig({ etabli: x.par || S.profil.nom, cachet: 'admin', dg: true, client: 'Le client', clientNom: x.clientNom }) + '<div class="doc-pied">' + esc(ent().pied) + '</div></div>';
   docPret({ titre: 'Avoir ' + (x.numero || '') + ' · ' + (x.clientNom || ''), fichier: 'Avoir ' + (x.numero || '') + ' ' + (x.clientNom || ''), tel: x.clientTel, client: x.clientNom });
 }
 function texteTech(c) { const t = c.technique || {}; return [t.format, t.papier, t.impression, t.finitions].filter(Boolean).join(' · '); }
@@ -7109,6 +7179,9 @@ const ACT = {
   },
   'nouvel-article': () => formArticle(),
   'cat-pdf': () => catalogueDoc(),
+  'sig-dessin': () => sigDessin(),
+  'sig-effacer': async () => { if (await confirmer('Effacer votre signature ?')) sigEnregistrer(''); },
+  'dep-bon': d => { const x = S.data.depenses.find(y => y.id === d.id); if (x) bonPaiement(x); },
   'au-edit': d => auEditeur(d.k || ''),
   'au-aller': () => { const c = $('.au-c'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'start' }); c.classList.add('au-flash'); setTimeout(() => c.classList.remove('au-flash'), 1600); } },
   'guide-pdf': () => guideDoc(),
