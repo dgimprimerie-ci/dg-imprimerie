@@ -2260,10 +2260,16 @@ function voirGraph(id) {
     pied: '<a class="btn btn-clair" href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(x.drive) + '" target="_blank" rel="noopener">' + I('telecharger') + 'Télécharger</a>' + (pr ? '<button class="btn btn-clair" data-act="gr-copier" data-k="' + x.code + '">' + I('copier') + 'Copier le prompt</button>' : '') +
       (bp && estAdmin() ? '<button class="btn btn-orange" data-act="gr-fond" data-id="' + esc(x.id) + '">' + I('equipe') + (G.fondCarte === x.drive ? 'Fond des cartes (actuel)' : 'Utiliser pour les cartes') + '</button>' : '') + (estAdmin() ? '<button class="btn btn-clair" data-act="gr-suppr" data-id="' + esc(x.id) + '">' + I('x') + 'Retirer</button>' : '') });
 }
+function carteModeleFac() {
+  const m = modeleFac();
+  return '<div class="carte carte-pad"><h2>Modèle des factures, devis et reçus</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Choisissez le modèle utilisé par défaut. Au moment d\'envoyer un document, on peut encore en choisir un autre.</p>' +
+    '<div class="fmc-g">' + FM_NOMS.map((t, i) => '<button type="button" class="fmc' + (i === m ? ' on' : '') + '" data-act="fm-def" data-k="' + i + '" aria-pressed="' + (i === m) + '"><img loading="lazy" alt="" src="fm-' + String(i).padStart(2, '0') + '.webp"><span>' + (i ? i + '. ' : '') + esc(t) + '</span></button>').join('') + '</div>' +
+    '<div class="actions" style="margin-top:12px">' + btn('Voir un exemple avec ce modèle', 'fm-voir', 'btn-clair', 'facture') + '</div></div>';
+}
 PAGES.parametres = function () {
   const e = ent(), a = estAdmin();
   return entete('Paramètres', 'Entreprise, compte et application') + cartePromotion() + (a ? carteWaveParam() : '') + '<a class="carte carte-pad ap-lien" href="#/apparence"><i>' + I('image') + '</i><span><b>Apparence de l\'écran</b><small>Banque de ' + MODELES.length + ' modèles, couleurs, style d\'affichage et langue</small></span>' + I('chevron') + '</a>' +
-    '<div class="grille g2"><div class="carte carte-pad"><h2>Informations de l\'imprimerie</h2><p class="muet" style="margin-top:-6px">Elles apparaissent sur les devis, factures et reçus.</p><form id="f-ent">' +
+    (a ? carteModeleFac() : '') + '<div class="grille g2"><div class="carte carte-pad"><h2>Informations de l\'imprimerie</h2><p class="muet" style="margin-top:-6px">Elles apparaissent sur les devis, factures et reçus.</p><form id="f-ent">' +
     champ('Nom', input('nom', e.nom, a ? '' : 'disabled')) + champ('Adresse', input('adresse', e.adresse, a ? '' : 'disabled')) +
     '<div class="ligne-champs">' + champ('Téléphone', input('tel', e.tel, (a ? '' : 'disabled ') + 'type="tel"')) + champ('E-mail', input('email', e.email, (a ? '' : 'disabled ') + 'type="email"')) + '</div>' +
     champ('RCCM / N° contribuable', input('rccm', e.rccm, a ? '' : 'disabled')) + champ('Message en bas des documents', input('pied', e.pied, a ? '' : 'disabled')) +
@@ -2277,7 +2283,7 @@ PAGES.parametres = function () {
     (a ? '<div class="carte carte-pad"><h2>Sauvegarde</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Téléchargez une copie complète de vos données (à faire chaque mois et à garder sur clé USB ou Google Drive).</p>' + btn('Télécharger la sauvegarde', 'sauvegarde', 'btn-clair', 'telecharger') + '</div>' : '') + '</div></div>';
 };
 /* Paramètres rangés en onglets : on ne cherche plus dans une longue page */
-const ONGLETS_PAR = [['imp', 'Imprimerie', ['Informations de l\'imprimerie', 'Paiement Wave Business', 'Calcul des prix']], ['compte', 'Mon compte', ['Mon compte']], ['appli', 'Application', ['Apparence de l\'écran', 'Installer l\'application']], ['donnees', 'Données', ['Sauvegarde']]];
+const ONGLETS_PAR = [['imp', 'Imprimerie', ['Informations de l\'imprimerie', 'Modèle des factures', 'Paiement Wave Business', 'Calcul des prix']], ['compte', 'Mon compte', ['Mon compte']], ['appli', 'Application', ['Apparence de l\'écran', 'Installer l\'application']], ['donnees', 'Données', ['Sauvegarde']]];
 function rangerParametres(c) {
   const cartes = $$('.carte', c).filter(x => !x.closest('.modal')), titre = x => { const h = x.querySelector('h2, b'); return h ? h.textContent.trim() : ''; };
   const ong = ONGLETS_PAR.filter(o => cartes.some(x => o[2].some(t => titre(x).indexOf(t) === 0)));
@@ -2867,6 +2873,7 @@ function docPret(o) {
       '<button type="button" class="dp-fmt' + (fmt0 === 'img' ? ' on' : '') + '" data-fmt="img" role="radio" aria-checked="' + (fmt0 === 'img') + '">' + I('image') + '<b>Image</b></button>' +
       '<small class="muet">un appui : choisir · deux appuis : télécharger</small></div>' +
       '<div class="dp-d"><span class="dp-l">Envoyer à</span><select id="dp-dest">' + dest + '</select></div>' +
+      (o.modele ? '<div class="dp-d dp-m"><span class="dp-l">Modèle</span><select id="dp-mod" aria-label="Modèle du document">' + FM_NOMS.map((t, i) => '<option value="' + i + '"' + (i === o.modele.n ? ' selected' : '') + '>' + (i ? i + ' · ' : '') + esc(t) + (i === modeleFac() ? ' (par défaut)' : '') + '</option>').join('') + '</select>' + (estAdmin() ? '<button type="button" class="btn btn-clair btn-petit" id="dp-moddef"' + (o.modele.n === modeleFac() ? ' hidden' : '') + '>Garder par défaut</button>' : '') + '</div>' : '') +
       '<div class="dp-b"><button class="btn btn-vert" data-dp="env">' + I('message') + '<span class="dp-envl">Envoyer en ' + (fmt0 === 'pdf' ? 'PDF' : 'image') + '</span></button><button class="btn btn-clair" data-dp="dl">' + I('telecharger') + 'Télécharger</button><button class="btn btn-clair" data-dp="imp">' + I('imprimer') + 'Imprimer</button></div>' +
       '<p class="muet dp-n">Le fichier envoyé (PDF ou image) ne peut pas être modifié par celui qui le reçoit.' + (/^Facture/.test(o.titre) ? ' Seul le PDG peut refaire une facture.' : '') + '</p></div>' + apercu,
     pied: '<button class="btn btn-clair" data-ferme>Fermer</button>',
@@ -2875,6 +2882,9 @@ function docPret(o) {
       const choisir = f => { fmt = f; S.docFmt = f; $$('.dp-fmt', el).forEach(b => { b.classList.toggle('on', b.dataset.fmt === f); b.setAttribute('aria-checked', b.dataset.fmt === f); }); $('.dp-envl', el).textContent = 'Envoyer en ' + (f === 'pdf' ? 'PDF' : 'image'); };
       const lancer = async (b, fn) => { if (occupe) return; occupe = true; const t0 = b.innerHTML; b.disabled = true; b.innerHTML = 'Préparation…';
         try { await fn(); } catch (err) { if (!err || err.name !== 'AbortError') toast('Impossible : ' + ((err && err.message) || err), true); } finally { occupe = false; b.disabled = false; b.innerHTML = t0; } };
+      const sm = $('#dp-mod', el), bd = $('#dp-moddef', el);
+      if (sm) sm.onchange = () => { const n = num(sm.value); o.modele.n = n; o.modele.refaire(n); $('.dp-pg', el).innerHTML = $('#print-root').innerHTML; if (bd) bd.hidden = n === modeleFac(); };
+      if (bd) bd.onclick = async () => { const n = o.modele.n; await ecrire(db.collection('parametres').doc('entreprise').set({ facModele: n }, { merge: true })); S.params = Object.assign({}, S.params, { facModele: n }); bd.hidden = true; journaliser('prix', 'Modèle des factures par défaut : ' + FM_NOMS[n]); toast('Modèle « ' + FM_NOMS[n] + ' » gardé par défaut'); };
       $$('.dp-fmt', el).forEach(b => { b.onclick = () => choisir(b.dataset.fmt); b.ondblclick = e => { e.preventDefault(); choisir(b.dataset.fmt); lancer(b, () => docAction(b.dataset.fmt, o)); }; });
       el.addEventListener('click', e => { const b = e.target.closest('[data-dp]'); if (!b || b.disabled) return;
         if (b.dataset.dp === 'imp') return docAction('imp', o);
@@ -6785,6 +6795,26 @@ function docLignesHtml(L) {
   }).join('') + '</tbody></table>' + (L.some(l => l.bon && bonImp(l.bon) && (num(l.bon.pages) * num(l.bon.ex) * num(l.pu)) % 1) ? '<p class="doc-arr">Montants arrondis au franc près.</p>' : '');
 }
 /* ============ Documents imprimables ============ */
+/* v81 : banque de 20 modèles pour factures, devis et reçus (0 = modèle classique) */
+const FM_NOMS = ['Classique', 'Premium noir et or', 'Encres CMJN', 'Épuré moderne', 'Ticket de caisse', 'Sécurité bancaire', 'Prestige doré', 'Colonne latérale', 'Motif africain', 'Stickers et badges', 'Bleu nuit', 'Machines en filigrane', 'En-tête atelier', 'Imprimante dessinée', 'Pied de page atelier', 'Silhouette orange', 'Duotone orange', 'Plan technique', 'Carte sur fond atelier', 'Photo en colonne', 'Gouttes d\'encre'];
+const FM_SOMBRE = [1, 6, 10, 12, 16, 19];
+const modeleFac = () => { const n = num(S.params && S.params.facModele); return n >= 0 && n < FM_NOMS.length ? n : 0; };
+const GOUTTE = col => '<svg viewBox="0 0 120 160"><path d="M60 0 C60 50 0 70 0 110 A60 50 0 0 0 120 110 C120 70 60 50 60 0z" fill="' + col + '"/></svg>';
+function FM_DECO(n, c, type) {
+  const x = k => '<i class="fm-x ' + k + '"></i>';
+  switch (n) {
+    case 2: return '<i class="fm-x fm-cmjn-v"><b style="background:#1EA0E6"></b><b style="background:#E5007E"></b><b style="background:#FFD400"></b><b style="background:#111"></b></i>';
+    case 5: return x('fm-guil') + '<i class="fm-x fm-filig">' + esc(ent().nom || 'DG Imprimerie').toUpperCase() + '</i>';
+    case 1: case 11: case 13: case 15: case 17: return x('fm-bg') + (n === 15 ? x('fm-bar') : '');
+    case 7: case 19: return x('fm-col') + '<i class="fm-x fm-logo">' + logoSVG(n === 19) + '</i>';
+    case 8: return x('fm-frise') + x('fm-frise fm-frise-b');
+    case 9: return '<i class="fm-x fm-sceau"><b>' + (type === 'devis' ? 'DEVIS' : type === 'recu' ? 'REÇU' : 'ORIGINAL') + '</b><small>' + esc(c.numero || '') + '</small></i>';
+    case 14: return x('fm-pied');
+    case 18: return x('fm-fond') + x('fm-carte');
+    case 20: return x('fm-bg') + '<i class="fm-x fm-g1">' + GOUTTE('#1EA0E6') + '</i><i class="fm-x fm-g2">' + GOUTTE('#E5007E') + '</i><i class="fm-x fm-g3">' + GOUTTE('#FFD400') + '</i>';
+    default: return '';
+  }
+}
 function imprimer(type, c, p) {
   const e = ent();
   if (type === 'atelier') return imprimerAtelier(c);
@@ -6792,11 +6822,12 @@ function imprimer(type, c, p) {
   if (type === 'livraison') return imprimerLivraison(c);
   if (type === 'avoir') return imprimerAvoir(c);
   const titre = type === 'devis' ? 'DEVIS' : type === 'recu' ? 'REÇU DE PAIEMENT' : 'FACTURE';
-  const tete = '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>RCCM ' + esc(e.rccm) : '') + (e.ncc ? ' · NCC ' + esc(e.ncc) : '') + (e.regime ? '<br>' + esc(e.regime) : '') + '</div></div>';
+  const fm = type === 'facture' || type === 'devis' || type === 'recu' ? (c.__fm != null ? num(c.__fm) : modeleFac()) : 0;
+  const tete = '<div class="doc-tete">' + logoSVG(FM_SOMBRE.indexOf(fm) >= 0) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>RCCM ' + esc(e.rccm) : '') + (e.ncc ? ' · NCC ' + esc(e.ncc) : '') + (e.regime ? '<br>' + esc(e.regime) : '') + '</div></div>';
   const ref = type === 'recu' ? 'Reçu n° R-' + String(p.id || '').slice(0, 6).toUpperCase() : 'N° ' + esc(c.numero);
   const date = type === 'recu' ? dhfmt(toDate(p.date)) : dfmt(toDate(c.createdAt) || new Date());
   let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + (type === 'facture' && c.remplace ? '<div>Remplace la facture ' + esc(c.remplace) + '</div>' : '') + '</div>' +
-    '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT' + (c.partenaire && type !== 'recu' ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (c.partenaire && type !== 'recu' ? '<div style="font-size:9pt;color:#5b3cc4;margin-top:3px">Tarif convenu</div>' : '') + '</div></div>';
+    '<div class="doc-cli" style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div class="doc-cli-l" style="font-size:9pt;color:#666">CLIENT' + (c.partenaire && type !== 'recu' ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (c.partenaire && type !== 'recu' ? '<div class="doc-cli-p" style="font-size:9pt;color:#5b3cc4;margin-top:3px">Tarif convenu</div>' : '') + '</div></div>';
   if (type === 'recu') {
     corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
       bandeSig({ etabli: p.par || '', etabliTitre: 'Encaissé par', cachet: 'caisse', dg: true, client: 'Le client', clientNom: c.clientNom });
@@ -6812,9 +6843,11 @@ function imprimer(type, c, p) {
   }
   const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
   const wave = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
-  $('#print-root').innerHTML = '<div class="doc">' + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  const micro = fm ? '<div class="fm-micro" aria-hidden="true">' + esc(((e.nom || 'DG Imprimerie') + ' · ' + (type === 'recu' ? ref.replace(/^Reçu n° /, '') + ' · ' + fcfa(p.montant) : (c.numero || '') + ' · ' + fcfa(c.total)) + ' · ' + (c.clientNom || '') + ' · ').toUpperCase().repeat(30)) + '</div>' : '';
+  $('#print-root').innerHTML = '<div class="doc' + (fm ? ' fm fm-' + fm : '') + '">' + (fm ? FM_DECO(fm, c, type) : '') + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + micro + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  if (c.__rendu) return;
   const nomDoc = (type === 'devis' ? 'Devis ' + (c.numero || '') : type === 'recu' ? 'Reçu ' + ref.replace(/^Reçu n° /, '') : 'Facture ' + (c.numero || '')).trim();
-  docPret({ titre: nomDoc + ' · ' + (c.clientNom || ''), fichier: nomDoc + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom, resp: ((S.data.commandes.find(x => x.id === c.commandeId) || c).responsable || ''), num: c.numero || '', texte: 'Bonjour ' + (c.clientNom || '') + ', voici ' + (type === 'devis' ? 'notre devis ' : type === 'recu' ? 'votre reçu de paiement ' : 'votre facture ') + nomDoc.replace(/^\S+ /, '') + ' de ' + (e.nom || 'DG Imprimerie') + (type === 'facture' && reste(c) > 0 ? '. Reste à payer : ' + fcfa(reste(c)) : '') + '. Merci pour votre confiance.' });
+  docPret({ titre: nomDoc + ' · ' + (c.clientNom || ''), fichier: nomDoc + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom, resp: ((S.data.commandes.find(x => x.id === c.commandeId) || c).responsable || ''), num: c.numero || '', modele: { n: fm, refaire: n => imprimer(type, Object.assign({}, c, { __fm: n, __rendu: true }), p) }, texte: 'Bonjour ' + (c.clientNom || '') + ', voici ' + (type === 'devis' ? 'notre devis ' : type === 'recu' ? 'votre reçu de paiement ' : 'votre facture ') + nomDoc.replace(/^\S+ /, '') + ' de ' + (e.nom || 'DG Imprimerie') + (type === 'facture' && reste(c) > 0 ? '. Reste à payer : ' + fcfa(reste(c)) : '') + '. Merci pour votre confiance.' });
 }
 function imprimerLivraison(c, ev) {
   const lv = ev || (c.livraisons && c.livraisons.length ? c.livraisons[c.livraisons.length - 1] : null) || c.livraison || {};
@@ -7260,6 +7293,9 @@ const ACT = {
   'inst-tard': () => { try { localStorage.setItem('dg-inst', String(Date.now())); } catch (e) {} const b = $('.inst'); if (b) b.remove(); },
   sauvegarde: () => { const d = { exporteLe: new Date().toISOString(), entreprise: S.params }; COLL.forEach(c => { d[c] = S.data[c]; }); telecharger('sauvegarde-dg-imprimerie-' + isoJour(new Date()) + '.json', JSON.stringify(d, null, 1), 'application/json'); toast('Sauvegarde téléchargée'); }
 };
+ACT['fm-def'] = async d => { const n = num(d.k); await ecrire(db.collection('parametres').doc('entreprise').set({ facModele: n }, { merge: true })); S.params = Object.assign({}, S.params, { facModele: n }); journaliser('prix', 'Modèle des factures par défaut : ' + FM_NOMS[n]); toast('Modèle par défaut : ' + FM_NOMS[n]); $$('.fmc').forEach(x => { const on = x.dataset.k === String(n); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
+ACT['fm-voir'] = () => { const f = S.data.factures.filter(x => x.type === 'facture').slice(-1)[0]; if (f) return imprimerFacture(f);
+  imprimer('facture', { numero: 'FAC-EXEMPLE', clientNom: 'Client exemple', clientTel: '07 00 00 00 00', createdAt: new Date(), lignes: [{ designation: 'Impression N&B A4 recto verso', qte: 200, pu: 25, montant: 5000 }, { designation: 'Reliure spirale', qte: 4, pu: 500, montant: 2000 }], total: 7000, paye: 2000 }); };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const fn = ACT[el.dataset.act]; if (!fn) return;

@@ -2526,3 +2526,184 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .sig-c h2{display:flex;align-items:center;gap:8px}.sig-c h2 svg{width:20px;height:20px;color:var(--orange-fonce)}
 .sig-v{min-height:90px;border:1.5px dashed var(--bord);border-radius:12px;display:flex;align-items:center;justify-content:center;background:#fff;padding:8px}.sig-v img{max-height:110px;max-width:100%}
 .sig-pad{width:100%;height:auto;aspect-ratio:900/320;background:#fff;border:2px solid var(--orange);border-radius:12px;touch-action:none;cursor:crosshair;background-image:linear-gradient(transparent calc(100% - 60px),#ddd calc(100% - 60px),#ddd calc(100% - 59px),transparent calc(100% - 59px))}
+/* ===== v81 : banque de 20 modèles de factures, devis et reçus ===== */
+.doc.fm{position:relative;overflow:hidden;padding:24px 28px 16px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.doc.fm>*{position:relative;z-index:1}
+.doc.fm>.fm-x{position:absolute;z-index:0;pointer-events:none;display:block;font-style:normal}
+.fm-micro{font-size:4.6px;letter-spacing:.3px;white-space:nowrap;overflow:hidden;color:#9a9a9a;line-height:1.2;margin-top:14px}
+.doc.fm .doc-titre h1{letter-spacing:.5px}
+.doc.fm .tot div:last-child:not(.g){border-radius:8px}
+/* 1 Premium noir et or */
+.fm-1 .doc-tete{background:#111;color:#fff;margin:-24px -28px 22px;padding:18px 28px;border-bottom:6px solid #F5A623}
+.fm-1 .doc-ent{color:#ddd}.fm-1 .doc-ent b{color:#F5A623}
+.fm-1>.fm-bg{inset:0;background:url(fm-guil-or.svg) center 60%/120% auto no-repeat}
+.fm-1 .doc-titre h1{font-size:30pt;font-weight:900;letter-spacing:2px}
+.fm-1 .doc-cli{border:1.5px solid #F5A623!important;background:#fffaf0;border-radius:12px!important}.fm-1 .doc-cli-l{color:#a35f00!important;font-weight:800;letter-spacing:1px}
+.fm-1 th{background:#111;color:#F5A623}
+.fm-1 .tot div:last-child:not(.g){background:#111;color:#F5A623;padding:9px 12px;margin-top:6px}
+/* 2 Encres CMJN */
+.fm-2{padding-left:46px!important}
+.fm-2>.fm-cmjn-v{left:0;top:0;bottom:0;width:14px;display:flex!important;flex-direction:column}.fm-2>.fm-cmjn-v b{flex:1}
+.fm-2 .doc-tete{border-bottom:0}
+.fm-2 .doc-titre{gap:14px;align-items:stretch}
+.fm-2 .doc-titre>div:first-child{background:#111;color:#ccc;border-radius:14px;padding:14px 18px;flex:1;border-bottom:6px solid;border-image:linear-gradient(90deg,#1EA0E6 25%,#E5007E 0 50%,#FFD400 0 75%,#888 0) 1}
+.fm-2 .doc-titre h1{color:#fff;font-size:28pt;font-weight:900}
+.fm-2 .doc-cli{border:0!important;background:#f3f6fa;border-radius:14px!important;flex:1}.fm-2 .doc-cli-l{color:#1EA0E6!important;font-weight:800;letter-spacing:1px}
+.fm-2 th{background:none;color:#111;border-bottom:3px solid #111;text-transform:uppercase;font-size:9pt}
+.fm-2 td{border-bottom:1px dashed #ccc}
+.fm-2 tbody tr:nth-child(4n+1) td:first-child b{color:#1580c0}.fm-2 tbody tr:nth-child(4n+2) td:first-child b{color:#c2006b}.fm-2 tbody tr:nth-child(4n+3) td:first-child b{color:#9a7b00}
+.fm-2 .tot{border:2px solid #111;border-radius:14px;overflow:hidden;padding:0}.fm-2 .tot div{padding:7px 14px}.fm-2 .tot .g{background:#111;color:#fff;border-top:0}
+/* 3 Épuré moderne */
+.fm-3 .doc-tete{border-bottom:0}
+.fm-3 .doc-titre h1{font-size:44pt;font-weight:900;letter-spacing:-1px;line-height:1;text-transform:none}
+.fm-3 .doc-titre h1:after{content:".";color:#F5A623}
+.fm-3 .doc-titre{border-bottom:1px solid #111;padding-bottom:12px}
+.fm-3 .doc-cli{border:0!important;padding:0!important}.fm-3 .doc-cli-l{letter-spacing:1.5px;color:#888!important}
+.fm-3 th{background:none;color:#888;font-size:8pt;letter-spacing:1.5px;text-transform:uppercase;border-bottom:1px solid #111}
+.fm-3 td{border-bottom:1px solid #eee;padding:11px 8px}
+.fm-3 .tot .g{font-size:22pt;font-weight:900;border-top:1px solid #111}
+/* 4 Ticket de caisse */
+.doc.fm-4{max-width:560px;margin:0 auto;border:1px solid #e3e3e3;border-top:8px dotted #ccc;border-bottom:8px dotted #ccc;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fm-4 .doc-tete{flex-direction:column;align-items:center;text-align:center;border-bottom:2px dashed #999}.fm-4 .doc-tete svg{width:120px}.fm-4 .doc-ent{text-align:center}
+.fm-4 .doc-titre{flex-direction:column;align-items:stretch;gap:8px;border-bottom:2px dashed #999;padding-bottom:10px}
+.fm-4 .doc-titre h1{font-size:20pt}.fm-4 .doc-cli{text-align:left!important;border:0!important;padding:0!important}
+.fm-4 th{background:none;color:#111;border-bottom:2px dashed #999;font-size:9pt}.fm-4 td{border-bottom:1px dotted #bbb}
+.fm-4 .tot{width:100%}.fm-4 .tot .g{border-top:2px dashed #111;font-size:18pt}
+/* 5 Sécurité bancaire */
+.doc.fm-5{border:2px solid #0f5c3a;outline:1px solid #0f5c3a;outline-offset:-7px}
+.fm-5>.fm-guil{inset:0;background:url(fm-guil-vert.svg) center/110% auto no-repeat}
+.fm-5>.fm-filig{left:-10%;right:-10%;top:48%;text-align:center;font-size:72pt;font-weight:900;color:#0f5c3a;opacity:.05;transform:rotate(-28deg);white-space:nowrap}
+.fm-5 .doc-tete{border-bottom:2px solid #0f5c3a}
+.fm-5 .doc-titre h1{color:#0f5c3a;font-size:26pt;font-weight:900;letter-spacing:2px}
+.fm-5 .doc-cli{border:1.5px solid #0f5c3a!important;border-radius:6px!important}.fm-5 .doc-cli-l{color:#0f5c3a!important;font-weight:800}
+.fm-5 th{background:#0f5c3a;color:#fff}.fm-5 td{border-bottom:1px solid #d6e6dc}
+.fm-5 .tot{border:2px solid #0f5c3a;border-radius:6px;padding:6px 12px}.fm-5 .tot .g{color:#0f5c3a;border-top-color:#0f5c3a}
+/* 6 Prestige doré */
+.fm-6 .doc-tete{background:linear-gradient(100deg,#111 0,#111 55%,#5a3a00 80%,#a87000);color:#fff;margin:-24px -28px 22px;padding:18px 28px;border-bottom:4px solid #C98A10}
+.fm-6 .doc-ent{color:#e8d9b8}
+.fm-6 .doc-titre h1{color:#B07A0E;font-size:30pt;font-weight:900;letter-spacing:3px}
+.fm-6 .doc-cli{border:0!important;border-left:3px solid #C98A10!important;border-radius:0!important}.fm-6 .doc-cli-l{color:#B07A0E!important;font-weight:800;letter-spacing:1px}
+.fm-6 th{background:none;color:#8a5f00;text-transform:uppercase;font-size:8.5pt;letter-spacing:1px;border-bottom:2px solid #C98A10}
+.fm-6 .tot .g{background:linear-gradient(90deg,#C98A10,#f0c45a);border:0;border-radius:6px;padding:8px 10px}
+/* 7 Colonne latérale */
+.doc.fm-7{padding-left:200px!important;min-height:1000px}
+.fm-7>.fm-col{left:0;top:0;bottom:0;width:170px;background:linear-gradient(180deg,#F5A623,#E07B00)}
+.fm-7 .doc-tete{border-bottom:0}
+.fm-7 .doc-tete>svg,.fm-19 .doc-tete>svg{display:none}
+.fm-7>.fm-logo{left:18px;top:22px;width:134px;background:#fff;border-radius:16px;padding:12px;z-index:2}.doc.fm>.fm-logo svg{width:100%;height:auto;display:block}
+.fm-7 .doc-titre h1{font-size:30pt;font-weight:900;text-transform:none}
+.fm-7 .doc-cli{border:0!important;background:#fff6e8;border-radius:12px!important}
+.fm-7 th{background:none;color:#555;border-bottom:2px solid #F5A623;text-transform:uppercase;font-size:8.5pt}
+.fm-7 .tot div:last-child:not(.g){background:#111;color:#fff;padding:9px 12px;margin-top:6px}
+/* 8 Motif africain */
+.fm-8{padding-top:52px!important;padding-bottom:52px!important}
+.fm-8>.fm-frise{left:0;right:0;top:0;height:28px;background:url(fm-afrique.svg) left top/auto 28px repeat-x}
+.fm-8>.fm-frise-b{top:auto;bottom:0;transform:scaleY(-1)}
+.fm-8 .doc-tete{border-bottom:0}
+.fm-8 .doc-titre{background:#fff6e6;border-left:6px solid #E07B00;border-radius:0 14px 14px 0;padding:12px 16px}
+.fm-8 .doc-titre h1{color:#6b3a00;font-size:26pt;font-weight:900}
+.fm-8 .doc-cli{border:0!important;background:none}.fm-8 .doc-cli-l{color:#E07B00!important;font-weight:800}
+.fm-8 th{background:#6b3a00;color:#fff}.fm-8 tbody tr:nth-child(even) td{background:#fdf6ea}
+.fm-8 .tot .g{background:#6b3a00;color:#fff;border:0;border-radius:8px;padding:8px 12px}
+/* 9 Stickers et badges */
+.doc.fm-9{background:#faf8f4}
+.fm-9 .doc-tete{border-bottom:0}
+.fm-9 .doc-titre{gap:14px;align-items:stretch}
+.fm-9 .doc-titre>div:first-child{background:#fff;border-radius:16px;padding:14px 18px;flex:1;box-shadow:0 2px 0 #eee}
+.fm-9 .doc-titre h1{font-size:26pt;font-weight:900;text-transform:none}
+.fm-9 .doc-cli{background:#fff;border:0!important;border-radius:16px!important;flex:1;text-align:left!important;box-shadow:0 2px 0 #eee}
+.fm-9 .doc-cli-p{display:inline-block;background:#FFD400;color:#111!important;font-weight:800;padding:3px 12px;border-radius:999px;transform:rotate(-5deg);margin-top:8px!important}
+.fm-9 table{background:#fff;border-radius:16px;overflow:hidden}.fm-9 th{background:#fff;color:#888;text-transform:uppercase;font-size:8.5pt;border-bottom:2px solid #111}
+.fm-9 .tot{background:#fff;border-radius:16px;padding:10px 16px}.fm-9 .tot div:last-child:not(.g){color:#d32f2f;font-weight:800}
+.fm-9>.fm-sceau{right:40px;bottom:120px;width:118px;height:118px;border-radius:50%;border:5px solid;border-color:#1EA0E6 #E5007E #FFD400 #111;display:flex!important;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-14deg);background:#fff;opacity:.9}
+.fm-9>.fm-sceau b{font-size:13pt;font-weight:900;letter-spacing:1px}.fm-9>.fm-sceau small{font-size:7.5pt;color:#555}
+/* 10 Bleu nuit */
+.fm-10 .doc-tete{background:#0d1b33;color:#fff;margin:-24px -28px 0;padding:18px 28px 6px;border-bottom:0}
+.fm-10 .doc-ent{color:#c9d4e8}
+.fm-10 .doc-titre{background:#0d1b33;margin:0 -28px 22px;padding:12px 28px 22px;color:#c9d4e8;border-bottom:4px solid #F5A623}
+.fm-10 .doc-titre h1{color:#fff;font-size:30pt;font-weight:900}
+.fm-10 .doc-cli{background:#fff;color:#111;border:0!important;border-radius:12px!important}
+.fm-10 th{background:none;color:#0d1b33;text-transform:uppercase;font-size:8.5pt;border-bottom:2px solid #0d1b33}
+.fm-10 .tot .g{background:#0d1b33;color:#F5A623;border:0;border-radius:8px;padding:8px 12px}
+/* 11 Machines en filigrane */
+.fm-11>.fm-bg{inset:0;background:url(fm-atelier-pale.webp) center 55%/140% auto no-repeat}
+.fm-11 .doc-titre h1{font-size:30pt;font-weight:900}
+.fm-11 .doc-cli{background:#ffffffd0}
+.fm-11 th{background:#111;color:#fff}.fm-11 td{background:#ffffffb0}
+.fm-11 .tot div:last-child:not(.g){background:#F5A623;padding:9px 12px;margin-top:6px;font-weight:800}
+/* 12 En-tête atelier */
+.fm-12 .doc-tete{background:#0b0b0b url(fm-atelier-tete.webp) right center/cover no-repeat;color:#fff;margin:-24px -28px 22px;padding:22px 28px 70px;border-bottom:5px solid #F5A623}
+.fm-12 .doc-tete svg{width:130px}.fm-12 .doc-ent{color:#eee;text-shadow:0 1px 4px #000;align-self:flex-end}
+.fm-12 .doc-titre h1{color:#E07B00;font-size:30pt;font-weight:900}
+.fm-12 .doc-cli{background:#f6f4f0;border:0!important;border-radius:12px!important}
+.fm-12 th{background:none;color:#111;border-bottom:2px solid #111;text-transform:uppercase;font-size:8.5pt}
+.fm-12 .tot div:last-child:not(.g){background:#111;color:#F5A623;padding:9px 12px;margin-top:6px}
+/* 13 Imprimante dessinée */
+.fm-13>.fm-bg{left:10%;right:10%;top:34%;height:420px;background:url(fm-prn-noir.svg) center/contain no-repeat;opacity:.07}
+.fm-13 .doc-tete{border-bottom:0}
+.fm-13 .doc-titre{border-top:3px solid #F5A623;border-bottom:1px solid #ddd;padding:12px 0}
+.fm-13 .doc-titre h1{font-size:26pt;font-weight:900}.fm-13 .doc-cli{border:0!important}
+.fm-13 th{background:none;color:#a35f00;text-transform:uppercase;font-size:8.5pt;border-bottom:1.5px solid #F5A623}
+.fm-13 .tot div:last-child:not(.g){color:#a35f00;font-weight:800}
+/* 14 Pied de page atelier */
+.doc.fm-14{padding-bottom:200px!important}
+.fm-14>.fm-pied{left:0;right:0;bottom:0;height:180px;background:url(fm-atelier.webp) center 30%/cover;border-bottom:12px solid;border-image:linear-gradient(90deg,#1EA0E6 25%,#E5007E 0 50%,#FFD400 0 75%,#111 0) 1}
+.fm-14 .doc-titre h1{font-size:30pt;font-weight:900}
+.fm-14 .doc-cli{background:#111;color:#fff;border:0!important;border-radius:12px!important}.fm-14 .doc-cli-l{color:#bbb!important}
+.fm-14 th{background:#f2f2f2;color:#111;text-transform:uppercase;font-size:8.5pt}
+.fm-14 .tot div:last-child:not(.g){background:#FFD400;padding:9px 12px;margin-top:6px;font-weight:800}
+/* 15 Silhouette orange */
+.fm-15>.fm-bg{right:-110px;top:110px;width:500px;height:375px;background:url(fm-prn-orange.svg) center/contain no-repeat;opacity:.14}
+.fm-15>.fm-bar{left:0;top:0;bottom:0;width:8px;background:#F5A623}
+.fm-15 .doc-tete{border-bottom:0}
+.fm-15 .doc-titre h1{color:#E07B00;font-size:32pt;font-weight:900}.fm-15 .doc-cli{border:0!important}
+.fm-15 th{background:none;color:#E07B00;text-transform:uppercase;font-size:8.5pt;border-bottom:2px solid #E07B00}.fm-15 td{border-bottom:1px solid #f3e6d2}
+.fm-15 .tot div:last-child:not(.g){background:#E07B00;color:#fff;padding:9px 14px;border-radius:999px;margin-top:6px}
+/* 16 Duotone orange */
+.fm-16 .doc-tete{background:#2a0f00 url(fm-atelier-duo.webp) center/cover no-repeat;color:#fff;margin:-24px -28px 22px;padding:22px 28px 56px;border-bottom:0}
+.fm-16 .doc-ent{color:#fff;text-shadow:0 1px 5px #000}
+.fm-16 .doc-titre h1{font-size:30pt;font-weight:900}
+.fm-16 th{background:#111;color:#F5A623}
+.fm-16 .tot div:last-child:not(.g){background:linear-gradient(90deg,#F5A623,#E5007E);color:#fff;padding:9px 12px;margin-top:6px}
+/* 17 Plan technique */
+.doc.fm-17{background:#f4f8fd url(fm-grille.svg) repeat;color:#0d3b7a}
+.fm-17>.fm-bg{right:30px;top:210px;width:260px;height:195px;background:url(fm-prn-bleu.svg) center/contain no-repeat;opacity:.35}
+.fm-17 .doc-tete{border-bottom:2px solid #1565c0}.fm-17 .doc-ent{color:#0d3b7a}
+.fm-17 .doc-titre h1{color:#0d3b7a;font-size:28pt;font-weight:900}
+.fm-17 .doc-cli{border:1.5px dashed #1565c0!important;background:#fff}
+.fm-17 table{background:#fff}.fm-17 th{background:#0d3b7a;color:#fff}.fm-17 td{border-bottom:1px solid #dbe6f4}
+.fm-17 .tot div:last-child:not(.g){background:#0d3b7a;color:#fff;padding:9px 12px;margin-top:6px}
+/* 18 Carte sur fond atelier */
+.doc.fm-18{padding:52px 56px 44px!important}
+.fm-18>.fm-fond{inset:0;background:#333 url(fm-atelier-flou.webp) center/cover}
+.fm-18>.fm-carte{inset:24px;background:#fffffff2;border-radius:24px}
+.fm-18 .doc-titre h1{font-size:28pt;font-weight:900}
+.fm-18 .doc-cli{background:#f6f4f0;border:0!important;border-radius:12px!important}
+.fm-18 th{background:none;color:#111;border-bottom:2px solid #111;text-transform:uppercase;font-size:8.5pt}
+.fm-18 .tot div:last-child:not(.g){background:#111;color:#fff;padding:9px 12px;border-radius:10px;margin-top:6px}
+.fm-18 .doc-pied{color:#555}
+/* 19 Photo en colonne */
+.doc.fm-19{padding-left:200px!important;min-height:1000px}
+.fm-19>.fm-col{left:0;top:0;bottom:0;width:170px;background:#111 url(fm-colonne.webp) center/cover}
+.fm-19 .doc-tete{border-bottom:0}
+.fm-19>.fm-logo{left:16px;top:24px;width:138px;z-index:2}
+.fm-19 .doc-titre h1{font-size:32pt;font-weight:900;text-transform:none}
+.fm-19 .doc-cli{border:0!important}.fm-19 .doc-cli-l{color:#E07B00!important;font-weight:800}
+.fm-19 th{background:none;color:#888;text-transform:uppercase;font-size:8.5pt;border-bottom:2px solid #111}
+.fm-19 .tot div:last-child:not(.g){background:#F5A623;padding:9px 12px;margin-top:6px;font-weight:800}
+/* 20 Gouttes d'encre */
+.fm-20>.fm-bg{left:15%;right:15%;top:40%;height:400px;background:url(fm-prn-noir.svg) center/contain no-repeat;opacity:.06}
+.fm-20>.fm-g1{right:36px;top:150px;width:90px;height:120px;opacity:.13}.fm-20>.fm-g2{right:140px;top:200px;width:56px;height:75px;opacity:.13}.fm-20>.fm-g3{left:24px;bottom:70px;width:100px;height:134px;opacity:.14}
+.fm-20>i svg{width:100%;height:100%;display:block}
+.fm-20 .doc-tete{border-bottom:0}
+.fm-20 .doc-titre h1{font-size:30pt;font-weight:900}
+.fm-20 .doc-titre h1:after{content:"";display:block;width:74px;height:10px;border-radius:3px;background:linear-gradient(90deg,#1EA0E6 0,#1EA0E6 14px,transparent 14px,transparent 20px,#E5007E 20px,#E5007E 34px,transparent 34px,transparent 40px,#FFD400 40px,#FFD400 54px,transparent 54px,transparent 60px,#111 60px,#111 74px);margin:6px 0 4px}
+.fm-20 .doc-cli{border:0!important;border-left:5px solid #E5007E!important;background:#fdf0f7;border-radius:0 10px 10px 0!important}
+.fm-20 th{background:#111;color:#fff}
+.fm-20 .tot div:last-child:not(.g){background:#1EA0E6;color:#fff;padding:9px 12px;margin-top:6px}
+/* aperçu et choix */
+.dp-m select{flex:1;min-width:0}
+.fmc-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.fmc{border:2px solid var(--bord,#e5e5e5);border-radius:12px;background:#fff;padding:6px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;font:inherit;font-size:12px;color:inherit}
+.fmc img{width:100%;aspect-ratio:794/1123;object-fit:cover;object-position:top;border-radius:6px;background:#f3f3f3;display:block}
+.fmc.on{border-color:#F5A623;box-shadow:0 0 0 3px #F5A62344}.fmc.on span{font-weight:800}
