@@ -1165,7 +1165,9 @@ function detailCommande(id) {
     (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + (p.reference ? ' · réf. ' + esc(p.reference) : '') + (p.annule ? ' · <b style="color:var(--rouge)">annulé</b>' : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + (p.preuve && p.preuve.id ? ' · <a href="' + lienDoc(p.preuve) + '" target="_blank" rel="noopener">preuve</a>' : '') + '</div></div><div style="display:flex;gap:4px">' + (num(p.montant) > 0 ? '<button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' : '') + (estAdmin() && num(p.montant) > 0 && !p.annule ? '<button class="btn-icone" data-annul-pay="' + p.id + '" aria-label="Annuler ce paiement" title="Annuler (avec motif)">' + I('x') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') +
       ((c.preuvesAttente || []).length ? '<div class="info" style="margin-top:10px"><b>En attente de vérification :</b>' + c.preuvesAttente.map(w => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span>' + fcfa(w.montant) + ' · ' + esc(w.mode) + (w.reference ? ' · réf. ' + esc(w.reference) : '') + '</span><span style="display:flex;gap:4px"><button class="btn btn-clair btn-petit" data-rej-w="' + esc(w.id) + '">Rejeter</button><button class="btn btn-vert btn-petit" data-conf-w="' + esc(w.id) + '">Confirmer</button></span></div>').join('') + '</div>' : '') : '');
   const pied = [];
-  if (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée' && !c.factureId)) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
+  /* une fois la facture émise, seul le PDG modifie la commande puis refait la facture */
+  if (c.factureId ? estPDG() : (estAdmin() || (role() === 'caissier' && c.statut !== 'livrée'))) pied.push('<button class="btn btn-clair btn-petit" data-a="modifier">' + I('modifier') + 'Modifier</button>');
+  if (c.factureId && estPDG() && !devis) pied.push('<button class="btn btn-clair btn-petit" data-a="refaire">' + I('actualiser') + 'Refaire la facture</button>');
   if (!devis && c.statut !== 'annulée') pied.push('<button class="btn btn-clair btn-petit" data-a="atelier">' + I('commandes') + 'Fiche atelier</button>');
   if (argent) pied.push('<button class="btn ' + (c.factureId || devis ? 'btn-noir' : 'btn-clair') + ' btn-petit" data-a="imprimer">' + I(c.factureId || devis ? 'telecharger' : 'imprimer') + (devis ? 'Devis · PDF, image, imprimer' : c.factureId ? 'Facture ' + esc(c.factureNumero || '') + ' · PDF, image, imprimer' : 'Émettre la facture') + '</button>');
   if (!devis && argent && c.factureId) pied.push('<button class="btn btn-clair btn-petit" data-a="avoir">Avoir</button>');
@@ -1209,6 +1211,7 @@ function detailCommande(id) {
           else if (await confirmer('Émettre la facture définitive de ' + c.numero + ' (' + fcfa(c.total) + ') ? Une fois émise, elle ne pourra plus être modifiée : une erreur se corrigera par un avoir.', 'Émettre la facture')) { const f = await emettreFacture(c); fermer(); if (f) imprimerFacture(f); }
         }
         else if (act === 'avoir') { const f = S.data.factures.find(x => x.id === c.factureId); if (f) { fermer(); formAvoir(f); } }
+        else if (act === 'refaire' && estPDG()) { const v = S.data.factures.find(x => x.id === c.factureId); if (await confirmer('Refaire la facture de ' + c.numero + ' à partir de la commande telle qu\'elle est maintenant (' + fcfa(c.total) + ') ? Une nouvelle facture numérotée remplace ' + (v ? v.numero : 'l\'ancienne') + ', qui reste dans les archives.', 'Refaire la facture')) { const f = await emettreFacture(c, true); fermer(); if (f) imprimerFacture(f); } }
         else if (act === 'livrer') { fermer(); formLivraison(c); }
         else if (act === 'atelier') imprimer('atelier', c);
         else if (act === 'wa') whatsapp(c);
@@ -2781,6 +2784,14 @@ function fabLier(tr, l) {
   $$('input[data-fc]', tr).forEach(x => x.onchange = () => { const p = x.dataset.fc; set(p, x.checked); const base = p.replace(/\.on$/, ''), o = get(base); if (o && x.checked && (o.pu === '' || o.pu == null)) { if (!o.fmt && /^mat\./.test(base)) o.fmt = 'A4'; fabPrixAuto(b, false); } refaire(); });
 }
 /* ---------- page « Grille des prix » (PDG) ---------- */
+/* La grille des prix en PDF (document interne, PDG) : fourchettes « de … à … », sans la réserve matériel */
+function grilleDoc() {
+  if (!estPDG()) return;
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>GRILLE DES PRIX</h1><div>Document interne · ' + dfmt(new Date()) + '</div></div><div style="text-align:right;font-size:10pt;color:#555">Fourchettes en francs CFA :<br>client ordinaire = haut, partenaire = bas.</div></div>' +
+    G_SECTIONS.map(sct => '<h3 class="cat-h">' + esc(sct.t) + ' <span style="font-weight:400;font-size:9pt;color:#666">· ' + esc(sct.u) + '</span></h3><table><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th class="num">' + esc(c[1]) + '</th>').join('') + '</tr></thead><tbody>' +
+      sct.rows.map(r => '<tr><td>' + esc(r[1]) + '</td>' + sct.cols.map(c => { const v = gCell(sct.k, r[0], c[0]); return '<td class="num">' + (v && (v[0] || v[1]) ? nfr(num(v[0])) + ' à ' + nfr(num(v[1])) : '—') + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>').join('') + '</div>';
+  docPret({ titre: 'Grille des prix', fichier: 'Grille des prix DG Imprimerie' });
+}
 PAGES.grille = function () {
   if (!estPDG()) return entete('Grille des prix', 'Réservée au PDG') + vide('bouclier', 'Accès réservé au PDG', 'Seul le PDG fixe les fourchettes de prix.');
   const G = grille(), R = G.reserve, pc = num(R.pct) || 25, debM = new Date(new Date().getFullYear(), new Date().getMonth(), 1), debA = new Date(new Date().getFullYear(), 0, 1);
@@ -2788,7 +2799,7 @@ PAGES.grille = function () {
   const fac = d => S.data.commandes.filter(c => c.type === 'commande' && c.statut !== 'annulée' && (toDate(c.createdAt) || new Date(0)) >= d).reduce((s, c) => s + num(c.total), 0);
   const base = d => R.base === 'facture' ? fac(d) : enc(d);
   const cell = (k, r, c, v) => '<td><span class="gp"><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|0" value="' + esc(v ? v[0] : '') + '"><i>à</i><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|1" value="' + esc(v ? v[1] : '') + '"></span></td>';
-  return entete('Grille des prix', 'Fourchettes de prix de chaque élément · réservée au PDG', btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok')) +
+  return entete('Grille des prix', 'Fourchettes de prix de chaque élément · réservée au PDG', btn('Grille · PDF', 'g-pdf', 'btn-clair', 'telecharger') + btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok')) +
     '<div class="carte carte-pad g-res"><h2>' + I('argent') + 'Réserve pour l\'achat du matériel</h2><div class="g-rg"><div><span class="muet">Ce mois</span><b>' + fcfa(base(debM) * pc / 100) + '</b></div><div><span class="muet">Depuis le 1er janvier</span><b>' + fcfa(base(debA) * pc / 100) + '</b></div>' +
     '<label><span>Taux (%)</span><input inputmode="decimal" id="g-pct" value="' + esc(pc) + '"></label><label><span>Calculée sur</span><select id="g-base"><option value="encaisse"' + (R.base !== 'facture' ? ' selected' : '') + '>l\'argent encaissé</option><option value="facture"' + (R.base === 'facture' ? ' selected' : '') + '>le montant facturé</option></select></label></div><p class="muet" style="margin:6px 0 0">Visible seulement par la direction, jamais sur les factures.</p></div>' +
     '<p class="muet ap-i">Chaque prix est une fourchette « de … à … ». Au comptoir, un client ordinaire reçoit le haut de la fourchette, un partenaire le bas (ou son accord) ; l\'employé peut toujours modifier, et un prix hors fourchette est signalé. Changez les prix ici quand le marché change.</p>' +
@@ -2813,17 +2824,43 @@ async function grilleEnregistrer() {
 /* ============ v68 : documents clients en PDF ou en image, envoi direct au client ============ */
 /* Le document est déjà composé dans #print-root : on l'affiche, puis on propose Imprimer, PDF, Image, WhatsApp. Tout se fait sur l'appareil, gratuitement. */
 const docNomFichier = t => String(t || 'Document DG Imprimerie').replace(/[^\p{L}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Document';
+/* Fenêtre d'un document : aperçu, format (PDF ou image : un appui choisit, deux appuis téléchargent), destinataire (client ou membre de l'équipe), envoi direct dans le format choisi. Le fichier envoyé n'est pas modifiable. */
+function docEquipe() { return S.data.users.filter(u => u.actif && u.id !== (S.user && S.user.uid)).map(u => ({ id: u.id, nom: u.nom, tel: ficheDe(u.id).tel || u.tel || '' })).sort((a, b) => String(a.nom).localeCompare(String(b.nom))); }
 function docPret(o) {
   if (window.__testAutoPrint) { setTimeout(() => window.print(), 150); return; } /* anciens essais automatiques : impression directe */
-  S.docO = o;
-  const w = lienWa(o.tel), apercu = '<div class="dp-ap"><div class="dp-pg">' + $('#print-root').innerHTML + '</div></div>';
+  S.docO = o; const fmt0 = S.docFmt === 'img' ? 'img' : 'pdf', EQ = docEquipe(), resp = o.resp ? EQ.find(u => norm(u.nom) === norm(o.resp)) : null;
+  const apercu = '<div class="dp-ap"><div class="dp-pg">' + $('#print-root').innerHTML + '</div></div>';
+  const dest = '<option value="cli">' + (o.client ? 'Le client · ' + esc(o.client) : 'Le client') + (o.tel ? ' (' + esc(o.tel) + ')' : '') + '</option>' + (EQ.length ? '<optgroup label="L\'équipe">' + EQ.map(u => '<option value="u:' + u.id + '"' + (resp && resp.id === u.id ? ' selected' : '') + '>' + esc(u.nom) + (resp && resp.id === u.id ? ' · chargé du travail' : '') + (u.tel ? ' (' + esc(u.tel) + ')' : ' · sans numéro') + '</option>').join('') + '</optgroup>' : '') + '<option value="autre">Une autre personne (choisir dans WhatsApp)</option>';
   modal({ titre: o.titre, large: true,
-    corps: '<p class="muet" style="margin-top:0">Imprimez ce document, ou envoyez-le au client en PDF ou en image.' + (o.tel ? '' : ' Aucun numéro de client : le fichier sera téléchargé.') + '</p>' +
-      '<div class="dp-b"><button class="btn btn-clair" data-dp="imp">' + I('imprimer') + 'Imprimer</button><button class="btn btn-clair" data-dp="pdf">' + I('telecharger') + 'PDF</button><button class="btn btn-clair" data-dp="img">' + I('image') + 'Image</button>' +
-      '<button class="btn btn-vert" data-dp="wa">' + I('message') + (w ? 'Envoyer au client' : 'Partager') + '</button></div>' + apercu,
+    corps: '<div class="dp-z"><div class="dp-f" role="radiogroup" aria-label="Format du fichier"><span class="dp-l">Format</span>' +
+      '<button type="button" class="dp-fmt' + (fmt0 === 'pdf' ? ' on' : '') + '" data-fmt="pdf" role="radio" aria-checked="' + (fmt0 === 'pdf') + '">' + I('facture') + '<b>PDF</b></button>' +
+      '<button type="button" class="dp-fmt' + (fmt0 === 'img' ? ' on' : '') + '" data-fmt="img" role="radio" aria-checked="' + (fmt0 === 'img') + '">' + I('image') + '<b>Image</b></button>' +
+      '<small class="muet">un appui : choisir · deux appuis : télécharger</small></div>' +
+      '<div class="dp-d"><span class="dp-l">Envoyer à</span><select id="dp-dest">' + dest + '</select></div>' +
+      '<div class="dp-b"><button class="btn btn-vert" data-dp="env">' + I('message') + '<span class="dp-envl">Envoyer en ' + (fmt0 === 'pdf' ? 'PDF' : 'image') + '</span></button><button class="btn btn-clair" data-dp="dl">' + I('telecharger') + 'Télécharger</button><button class="btn btn-clair" data-dp="imp">' + I('imprimer') + 'Imprimer</button></div>' +
+      '<p class="muet dp-n">Le fichier envoyé (PDF ou image) ne peut pas être modifié par celui qui le reçoit.' + (/^Facture/.test(o.titre) ? ' Seul le PDG peut refaire une facture.' : '') + '</p></div>' + apercu,
     pied: '<button class="btn btn-clair" data-ferme>Fermer</button>',
-    ouvert: el => { el.addEventListener('click', async e => { const b = e.target.closest('[data-dp]'); if (!b || b.disabled) return; b.disabled = true; const t0 = b.innerHTML; if (b.dataset.dp !== 'imp') b.innerHTML = 'Préparation…';
-      try { await docAction(b.dataset.dp, o); } catch (err) { if (!err || err.name !== 'AbortError') toast('Impossible : ' + ((err && err.message) || err), true); } finally { b.disabled = false; b.innerHTML = t0; } }); } });
+    ouvert: el => {
+      let fmt = fmt0, occupe = false;
+      const choisir = f => { fmt = f; S.docFmt = f; $$('.dp-fmt', el).forEach(b => { b.classList.toggle('on', b.dataset.fmt === f); b.setAttribute('aria-checked', b.dataset.fmt === f); }); $('.dp-envl', el).textContent = 'Envoyer en ' + (f === 'pdf' ? 'PDF' : 'image'); };
+      const lancer = async (b, fn) => { if (occupe) return; occupe = true; const t0 = b.innerHTML; b.disabled = true; b.innerHTML = 'Préparation…';
+        try { await fn(); } catch (err) { if (!err || err.name !== 'AbortError') toast('Impossible : ' + ((err && err.message) || err), true); } finally { occupe = false; b.disabled = false; b.innerHTML = t0; } };
+      $$('.dp-fmt', el).forEach(b => { b.onclick = () => choisir(b.dataset.fmt); b.ondblclick = e => { e.preventDefault(); choisir(b.dataset.fmt); lancer(b, () => docAction(b.dataset.fmt, o)); }; });
+      el.addEventListener('click', e => { const b = e.target.closest('[data-dp]'); if (!b || b.disabled) return;
+        if (b.dataset.dp === 'imp') return docAction('imp', o);
+        if (b.dataset.dp === 'dl') return lancer(b, () => docAction(fmt, o));
+        const v = $('#dp-dest', el).value, u = v.slice(0, 2) === 'u:' ? EQ.find(x => x.id === v.slice(2)) : null;
+        lancer(b, () => docEnvoyer(fmt, o, v === 'cli' ? { tel: o.tel, nom: o.client, client: true } : u ? { tel: u.tel, nom: u.nom } : { tel: '', nom: '' })); });
+    } });
+}
+/* envoi direct : le fichier part dans le format choisi ; sinon il est téléchargé et la discussion WhatsApp du destinataire s'ouvre */
+async function docEnvoyer(fmt, o, d) {
+  const nom = docNomFichier(o.fichier || o.titre), pdf = fmt !== 'img', blob = pdf ? await docPDF() : await docImage(), f = new File([blob], nom + (pdf ? '.pdf' : '.jpg'), { type: pdf ? 'application/pdf' : 'image/jpeg' });
+  const texte = d.client ? (o.texte || ('Bonjour' + (o.client ? ' ' + o.client : '') + ', voici votre document « ' + o.titre + ' » de ' + (ent().nom || 'DG Imprimerie') + '. Merci pour votre confiance.'))
+    : 'Bonjour' + (d.nom ? ' ' + d.nom.split(' ')[0] : '') + ', voici ' + o.titre + (o.resp && d.nom && norm(o.resp) === norm(d.nom) ? ' : vous êtes chargé(e) de ce travail.' : '.') + ' (envoyé par ' + (S.profil.nom || 'la direction') + ')';
+  if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: o.titre, text: texte });
+  else { docTelecharger(blob, f.name); const u = lienWa(d.tel); window.open((u || 'https://wa.me/') + '?text=' + encodeURIComponent(texte + (pdf ? ' (PDF joint)' : ' (image jointe)')), '_blank'); toast((pdf ? 'PDF' : 'Image') + ' téléchargé(e) : joignez-le dans la discussion WhatsApp qui vient de s\'ouvrir.'); }
+  journaliser('document', 'Document envoyé en ' + (pdf ? 'PDF' : 'image') + ' · ' + o.titre + (d.nom ? ' · à ' + d.nom : ''));
 }
 async function docCanvas() {
   await chargerScript('html2canvas.js', 'html2canvas');
@@ -2851,12 +2888,7 @@ async function docAction(a, o) {
   if (a === 'imp') { window.print(); return; }
   if (a === 'pdf') { docTelecharger(await docPDF(), nom + '.pdf'); toast('PDF enregistré : ' + nom + '.pdf'); journaliser('document', 'PDF exporté · ' + o.titre); return; }
   if (a === 'img') { docTelecharger(await docImage(), nom + '.jpg'); toast('Image enregistrée : ' + nom + '.jpg'); journaliser('document', 'Image exportée · ' + o.titre); return; }
-  if (a === 'wa') {
-    const blob = await docPDF(), f = new File([blob], nom + '.pdf', { type: 'application/pdf' }), texte = o.texte || ('Bonjour' + (o.client ? ' ' + o.client : '') + ', voici votre document « ' + o.titre + ' » de ' + (ent().nom || 'DG Imprimerie') + '. Merci pour votre confiance.');
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: o.titre, text: texte }); }
-    else { docTelecharger(blob, nom + '.pdf'); const u = lienWa(o.tel); window.open((u || 'https://wa.me/') + '?text=' + encodeURIComponent(texte + ' (PDF joint)'), '_blank'); toast('PDF téléchargé : joignez-le dans la discussion WhatsApp qui vient de s\'ouvrir.'); }
-    journaliser('document', 'Document envoyé au client · ' + o.titre + (o.client ? ' · ' + o.client : ''));
-  }
+  if (a === 'wa') return docEnvoyer('pdf', o, { tel: o.tel, nom: o.client, client: true });
 }
 
 /* ============ v66 : lien client (bon rempli en ligne), tableur Excel, relevé mensuel des partenaires ============ */
@@ -2991,11 +3023,24 @@ function cptRendreTyp() {
   const n = $('#cpt-nom'); if (n) { n.setAttribute('list', p ? 'dl-cpt-part' : 'dl-cpt-cli'); n.placeholder = p ? 'Nom du partenaire (école, entreprise…)' : 'Nom, école, entreprise…'; }
   const lb = n && n.closest('.champ') && n.closest('.champ').querySelector('label'); if (lb) lb.textContent = p ? 'Partenaire' : 'Nom du client';
 }
+/* « Que veut le client ? » : tous les travaux en tuiles ; un appui ajoute la ligne du bon (ou coche le service du catalogue) */
+const VEUT_IC = { nb: 'imprimer', coul: 'image', broche: 'livre', spirale: 'livre', thermique: 'livre', dosdur: 'livre', livret: 'catalogue', agrafe: 'copier', fin: 'reglages' };
+const VEUT_SOUS = { nb: 'pages × exemplaires', coul: 'pages × exemplaires', broche: 'contenu, couverture, collage, rognage', spirale: 'contenu, couverture, spirale', thermique: 'contenu, couverture, thermocollage', dosdur: 'contenu, cartons, toile, dorure', livret: 'A5 ou A4 plié, agrafé au milieu', agrafe: 'agrafe en coin', fin: 'plastification, rognage…' };
+function veutHtml() {
+  const k = S.cpt, n = t => k.lignes.filter(l => l.bon && l.bon.type === t).length;
+  const P0 = S.data.produits.filter(p => p.actif !== false && !['A', 'C', 'D'].includes(familleDe(p)));
+  const vend = {}; S.data.commandes.forEach(c => (c.lignes || []).forEach(x => { if (x.produitId) vend[x.produitId] = (vend[x.produitId] || 0) + 1; }));
+  const P = P0.sort((a, b) => (vend[b.id] || 0) - (vend[a.id] || 0) || String(a.nom).localeCompare(String(b.nom))).slice(0, 10);
+  return '<div class="veut">' + BON_TYPES.filter(t => t[0] !== 'autre').map(t => '<button type="button" class="veut-b' + (n(t[0]) ? ' on' : '') + '" data-act="cpt-veut" data-t="' + t[0] + '">' + I(VEUT_IC[t[0]] || 'catalogue') + '<span><b>' + esc(t[1]) + '</b><small>' + esc(VEUT_SOUS[t[0]] || '') + '</small></span>' + (n(t[0]) ? '<em>' + n(t[0]) + '</em>' : '') + '</button>').join('') +
+    P.map(p => { const on = k.lignes.some(l => l.produitId === p.id); return '<button type="button" class="veut-b veut-p' + (on ? ' on' : '') + '" data-act="cpt-coche" data-id="' + p.id + '">' + I(TK_IC[familleDe(p)] || 'catalogue') + '<span><b>' + esc(p.nom) + '</b><small>' + (num(p.prix) ? fcfa(p.prix) + ' / ' + esc(p.unite || 'unité') : 'prix à saisir') + '</small></span>' + (on ? '<em>✓</em>' : '') + '</button>'; }).join('') +
+    '<button type="button" class="veut-b veut-tous" data-act="cpt-veut-tous">' + I('loupe') + '<span><b>Tous les services</b><small>le catalogue complet, plus bas</small></span></button></div>';
+}
 function cptRendreBon() {
   const el = $('#cpt-bon'); if (!el) return;
   const k = S.cpt, cols = k.bon.cols || [], B = k.lignes.map((l, i) => [l, i]).filter(x => x[0].bon), R = bonResume(), p = cptPart();
   const opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
-  el.innerHTML = '<h2><span class="pas">2</span>Bon de commande <span class="muet" style="font-weight:500;font-size:13px">· une ligne par document, autant que nécessaire</span></h2>' +
+  el.innerHTML = '<h2><span class="pas">2</span>Que veut le client ? <span class="muet" style="font-weight:500;font-size:13px">· touchez chaque travail demandé : une ligne s\'ouvre avec son tableau sur mesure</span></h2>' + veutHtml() +
+    '<h3 class="bon-t">Bon de commande <span class="muet">· une ligne par document, autant que nécessaire</span></h3>' +
     '<div class="bon-w"><table class="bon"><thead><tr><th class="bn">N°</th><th>Document</th><th class="nm">Pages</th><th class="nm">Exemplaires</th><th>Type</th><th>Recto verso</th>' + cols.map((c, j) => '<th>' + esc(c) + ' <button type="button" class="bon-cx" data-act="cpt-bon-colx" data-k="' + j + '" aria-label="Retirer la colonne ' + esc(c) + '">' + I('x') + '</button></th>').join('') + '<th class="nm">' + 'Prix unitaire' + '</th><th class="nm">Montant</th><th></th></tr></thead><tbody>' +
     B.map(([l, i], n) => { const b = l.bon, imp = bonImp(b), fb = estFab(b);
       return '<tr data-bi="' + i + '"><td class="bn" data-l="N°">' + (n + 1) + '</td>' +
@@ -3347,19 +3392,25 @@ function formLivraison(c) {
 }
 
 /* ============ Factures et avoirs ============ */
-async function emettreFacture(c) {
-  if (c.factureId) return S.data.factures.find(f => f.id === c.factureId) || null;
+async function emettreFacture(c, refaire) {
+  const ancienne = c.factureId ? S.data.factures.find(f => f.id === c.factureId) || null : null;
+  if (c.factureId && !(refaire && estPDG())) return ancienne;
   const numero = await prochainNumero('facture'), ref = db.collection('factures').doc();
-  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', partenaire: !!c.partenaire, lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), detail: l.detail || null })),
+  const f = { type: 'facture', numero, commandeId: c.id, commandeNumero: c.numero, clientId: c.clientId || '', clientNom: c.clientNom, clientTel: c.clientTel || '', partenaire: !!c.partenaire, lignes: (c.lignes || []).map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), detail: l.detail || null, unite: l.unite || '', bon: bonFige(l.bon) })),
     remise: num(c.remise), total: num(c.total), technique: c.technique || {}, notes: c.notes || '', date: TS.now(), par: S.profil.nom, createdAt: now() };
+  if (refaire && ancienne) { f.remplace = ancienne.numero; f.remplaceId = ancienne.id; }
   const b = db.batch(); b.set(ref, f); b.update(db.collection('commandes').doc(c.id), { factureId: ref.id, factureNumero: numero, updatedAt: now() });
   ecrire(b.commit(), 'Facture ' + numero + ' émise');
   journaliser('facture', 'Facture ' + numero + ' · ' + c.clientNom + ' · ' + fcfa(c.total));
   return Object.assign({ id: ref.id }, f, { date: new Date() });
 }
+/* copie figée des données du bon pour la facture (document, pages, exemplaires, type, format) */
+const bonFige = b => b ? { doc: String(b.doc || ''), pages: String(b.pages || ''), ex: String(b.ex || ''), type: b.type || 'nb', rv: b.rv || 'non', fab: b.fab ? { fmt: b.fab.fmt || 'A4', coul: b.fab.coul || 'nb' } : null } : null;
 function imprimerFacture(f) {
   const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
-  imprimer('facture', Object.assign({}, f, { createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero, partenaire: f.partenaire != null ? f.partenaire : !!c.partenaire }));
+  /* factures émises avant la v72 : on retrouve pages et exemplaires dans la commande, ligne par ligne */
+  const L = (f.lignes || []).map((l, i) => { if (l.bon) return l; const k = (c.lignes || [])[i]; return k && k.bon && k.designation === l.designation ? Object.assign({}, l, { bon: bonFige(k.bon), unite: k.unite || l.unite }) : l; });
+  imprimer('facture', Object.assign({}, f, { lignes: L, createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero, partenaire: f.partenaire != null ? f.partenaire : !!c.partenaire }));
 }
 function formAvoir(f) {
   const deja = S.data.factures.filter(x => x.type === 'avoir' && x.factureId === f.id).reduce((s, x) => s + num(x.montant), 0), max = Math.max(0, num(f.total) - deja);
@@ -3408,7 +3459,7 @@ function listeFactures(l, t) {
   if (!l.length) return '<div class="carte">' + vide('commandes', t === 'avoirs' ? 'Aucun avoir' : 'Aucune facture', 'Les factures s\'émettent depuis la fiche d\'une commande.') + '</div>';
   return '<div class="carte tableau-wrap"><table class="tab tab-pile"><thead><tr><th>N°</th><th>Date</th><th>Client</th><th>Commande</th><th class="num">Montant</th><th>' + (t === 'avoirs' ? 'Motif' : 'Paiement') + '</th><th></th></tr></thead><tbody>' +
     l.map(x => { const c = S.data.commandes.find(y => y.id === x.commandeId); return '<tr><td class="fort">' + esc(x.numero) + '</td><td class="muet">' + dfmt(toDate(x.date)) + '</td><td>' + esc(x.clientNom) + '</td><td class="muet">' + esc(x.commandeNumero || '') + '</td><td class="num fort">' + (t === 'avoirs' ? '−' + fcfa(x.montant) : fcfa(x.total)) + '</td>' +
-      '<td>' + (t === 'avoirs' ? '<span class="muet">' + esc(x.motif) + '</span>' : (c ? etatPaiement(c) : '')) + '</td><td class="num" style="white-space:nowrap"><button class="btn-icone" data-act="fac-print" data-id="' + x.id + '" aria-label="Imprimer">' + I('imprimer') + '</button>' +
+      '<td>' + (t === 'avoirs' ? '<span class="muet">' + esc(x.motif) + '</span>' : (c && c.factureId && c.factureId !== x.id ? badge('Remplacée par ' + (c.factureNumero || 'une nouvelle facture'), 'b-gris') : c ? etatPaiement(c) : '')) + '</td><td class="num" style="white-space:nowrap"><button class="btn-icone" data-act="fac-print" data-id="' + x.id + '" aria-label="Imprimer">' + I('imprimer') + '</button>' +
       (t !== 'avoirs' && !estTerrain() ? '<button class="btn btn-clair btn-petit" data-act="fac-avoir" data-id="' + x.id + '">Avoir</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
 POST.facturation = c => { const q = $('#q-fac', c); if (q) q.oninput = () => { S.f.facQ = q.value; const t = S.f.facT; const l = S.data.factures.filter(x => (t === 'avoirs' ? x.type === 'avoir' : x.type === 'facture') && (!q.value || norm([x.numero, x.clientNom, x.commandeNumero].join(' ')).indexOf(norm(q.value)) >= 0)); $('#liste-fac').innerHTML = listeFactures(l, t); }; };
@@ -3470,11 +3521,20 @@ async function installerDepart() {
   });
   ecrire(b.commit(), 'Stock et services DG installés · saisissez maintenant vos achats pour calculer les coûts');
 }
+/* Catalogue des prix imprimable : tous les services actifs, rangés par famille, prix publics (jamais les prix de revient) */
+function catalogueDoc() {
+  const P = S.data.produits.filter(p => p.actif !== false), e = ent();
+  const fams = FAMILLES_PRS.map(f => [f, P.filter(p => familleDe(p) === f[0]).sort((a, b) => String(a.nom).localeCompare(String(b.nom)))]).filter(x => x[1].length);
+  $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>CATALOGUE DES PRIX</h1><div>À jour au ' + dfmt(new Date()) + '</div></div><div style="text-align:right;font-size:10pt;color:#555">Prix en francs CFA.<br>Devis gratuit sur demande.</div></div>' +
+    fams.map(x => '<h3 class="cat-h">' + esc(x[0][1]) + '</h3><table><thead><tr><th>Service</th><th>Unité</th><th class="num">Prix</th></tr></thead><tbody>' + x[1].map(p => '<tr><td>' + esc(p.nom) + '</td><td>' + esc(p.unite || 'unité') + '</td><td class="num">' + (num(p.prix) ? fcfa(p.prix) + (num(p.prixCouleur) ? '<div class="doc-sous">couleur : ' + fcfa(p.prixCouleur) + '</div>' : '') : 'sur devis') + '</td></tr>').join('') + '</tbody></table>').join('') +
+    '<p class="doc-legal">Prix indicatifs, susceptibles d\'évoluer avec le marché. Tarifs particuliers pour les partenaires et les grandes quantités.</p><div class="doc-pied">' + esc(e.pied || '') + '</div></div>';
+  docPret({ titre: 'Catalogue des prix · ' + (e.nom || 'DG Imprimerie'), fichier: 'Catalogue des prix ' + (e.nom || 'DG Imprimerie') });
+}
 PAGES.catalogue = function () {
   const q = norm(S.f.catQ), cats = {}, admin = estAdmin();
   S.data.produits.filter(p => !q || norm(p.nom + ' ' + p.categorie).indexOf(q) >= 0).forEach(p => { (cats[p.categorie || 'Divers'] = cats[p.categorie || 'Divers'] || []).push(p); });
   const noms = Object.keys(cats).sort(), sansRecette = !S.data.produits.some(aRecette);
-  return entete('Catalogue et tarifs', S.data.produits.length + ' service(s)', (estPDG() ? btn('Grille des prix', 'aller', 'btn-clair', 'argent', ' data-r="grille"') : '') + (admin ? (sansRecette ? btn('Installer les services DG', 'installer-depart', 'btn-noir', 'telecharger') : '') + btn('Nouveau service', 'nouveau-produit', 'btn-orange', 'plus') : '')) +
+  return entete('Catalogue et tarifs', S.data.produits.length + ' service(s)', btn('Catalogue des prix · PDF', 'cat-pdf', 'btn-clair', 'telecharger') + (estPDG() ? btn('Grille des prix', 'aller', 'btn-clair', 'argent', ' data-r="grille"') : '') + (admin ? (sansRecette ? btn('Installer les services DG', 'installer-depart', 'btn-noir', 'telecharger') : '') + btn('Nouveau service', 'nouveau-produit', 'btn-orange', 'plus') : '')) +
     (admin && sansRecette ? '<div class="info">Les services DG contiennent leurs <b>recettes</b> (papier, encre, finitions, temps de travail). Une fois vos prix d\'achat saisis dans Stock et achats, le coût de revient et le prix conseillé se calculent tout seuls.</div>' : '') +
     (S.data.produits.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-cat" type="search" placeholder="Rechercher un service…" value="' + esc(S.f.catQ) + '" aria-label="Rechercher"></label></div>' +
       noms.map(n => '<div class="carte" style="margin-bottom:14px"><div class="carte-pad" style="padding-bottom:4px"><h2 style="margin:0">' + esc(n) + '</h2></div><div class="tableau-wrap"><table class="tab tab-pile"><tbody>' +
@@ -3569,7 +3629,7 @@ PAGES.stock = function () {
     (gere && S.data.stock.length ? '<div class="grille g3" style="margin-bottom:16px">' + stat('Articles suivis', S.data.stock.length, 'papier, encre, consommables', 'stock', ['#E8F0FC', '#164f96']) + stat('En alerte', alertes, 'sous le seuil minimum', 'alerte', ['#FDECEC', '#a11f1f']) + stat('Valeur du stock', fcfa(valeur), 'au coût moyen d\'achat', 'argent', ['#E5F5EC', '#176b3b']) + '</div>' : '') +
     (S.data.stock.length ? '<div class="barre-outils"><label class="recherche">' + I('loupe') + '<input id="q-stock" type="search" placeholder="Rechercher un article…" value="' + esc(S.f.stockQ) + '" aria-label="Rechercher"></label><div class="st-v" role="group" aria-label="Affichage">' + [['images', 'Images', 'image'], ['liste', 'Liste', 'liste']].map(([k, lb, ic]) => '<button class="' + ((S.f.stockV || 'images') === k ? 'actif' : '') + '" data-act="st-v" data-k="' + k + '">' + I(ic) + lb + '</button>').join('') + '</div></div>' +
       ((S.f.stockV || 'images') === 'images' ? stockImages(l, gere) : '<div class="carte tableau-wrap" style="margin-bottom:16px"><table class="tab tab-pile"><thead><tr><th>Article</th><th class="num">Quantité</th>' + (gere ? '<th class="num">Prix unitaire</th>' : '') + '<th class="num">Seuil</th><th></th></tr></thead><tbody>' +
-      l.map(a => { const bas = num(a.quantite) <= num(a.seuil); return '<tr><td' + (estAdmin() ? ' class="clic" data-act="modifier-article" data-id="' + a.id + '"' : '') + '><div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc(a.categorie || '') + (a.qteLot ? ' · ' + esc(a.lot || 'lot') + ' de ' + fq(a.qteLot) + ' ' + esc(a.unite || '') : '') + '</div></td>' +
+      l.map(a => { const bas = num(a.quantite) <= num(a.seuil); return '<tr><td' + (estAdmin() ? ' class="clic" data-act="modifier-article" data-id="' + a.id + '"' : '') + '>' + (a.photo ? '<img class="st-ph" alt="" loading="lazy" referrerpolicy="no-referrer" src="' + imgDrive(a.photo, 120) + '">' : '') + '<div class="fort">' + esc(a.nom) + '</div><div class="muet">' + esc(a.categorie || '') + (a.qteLot ? ' · ' + esc(a.lot || 'lot') + ' de ' + fq(a.qteLot) + ' ' + esc(a.unite || '') : '') + '</div></td>' +
         '<td class="num">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '</td>' + (gere ? '<td class="num">' + (puArticle(a) ? fcfa(puArticle(a)) + '<div class="muet">par ' + esc(a.unite || 'unité') + '</div>' : badge('à saisir', 'b-orange')) + '</td>' : '') + '<td class="num muet">' + fq(num(a.seuil)) + '</td>' +
         '<td class="num" style="white-space:nowrap">' + (gere ? '<button class="btn btn-clair btn-petit" data-act="achat" data-id="' + a.id + '">' + I('entree') + 'Achat</button> ' : '') + '<button class="btn btn-clair btn-petit" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock">' + I('sortieStock') + 'Sortie</button></td></tr>'; }).join('') + '</tbody></table></div>') +
       '<div class="grille g2">' + (gere ? '<div class="carte carte-pad"><h2>Derniers achats</h2>' + (ach.length ? ach.map(x => '<div class="ligne-liste"><div><b>' + esc(x.articleNom) + '</b> <span class="muet">· ' + esc(x.fournisseur || '') + '</span><div class="muet">' + dcourt(toDate(x.createdAt)) + ' · ' + fq(x.quantite) + ' ' + esc(x.unite || '') + ' · ' + fcfa(x.prixUnitaire) + ' l\'unité</div></div><b>' + fcfa(x.montant) + '</b></div>').join('') : '<p class="muet" style="margin:0">Aucun achat enregistré.</p>') + '</div>' : '') +
@@ -3583,7 +3643,7 @@ function stockImages(l, gere) {
   return '<div class="st-g">' + l.map(a => { const bas = num(a.quantite) <= num(a.seuil), c = COUL_CAT_ART[a.categorie] || '#64748B';
     return '<div class="st-c' + (bas ? ' bas' : '') + '" style="--c:' + c + '"><button class="st-ph"' + (estAdmin() || role() === 'pao' ? ' data-act="st-photo" data-id="' + a.id + '" aria-label="Photo de ' + esc(a.nom) + '"' : ' tabindex="-1"') + '>' +
       (a.photo ? '<img alt="' + esc(a.nom) + '" loading="lazy" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(a.photo) + '&sz=w500">' : '<span class="st-sans">' + I('stock') + (estAdmin() || role() === 'pao' ? '<small>Ajouter une photo</small>' : '') + '</span>') + (bas ? '<em>Sous le seuil</em>' : '') + '</button>' +
-      '<div class="st-i"' + (estAdmin() ? ' data-act="modifier-article" data-id="' + a.id + '"' : '') + '><b>' + esc(a.nom) + '</b><small>' + esc(a.categorie || '') + (gere && puArticle(a) ? ' · ' + fcfa(puArticle(a)) + ' / ' + esc(a.unite || 'unité') : '') + '</small></div>' +
+      '<div class="st-i"' + (estAdmin() ? ' data-act="modifier-article" data-id="' + a.id + '"' : '') + '>' + (a.photo ? '<img class="st-ph" alt="" loading="lazy" referrerpolicy="no-referrer" src="' + imgDrive(a.photo, 120) + '">' : '') + '<b>' + esc(a.nom) + '</b><small>' + esc(a.categorie || '') + (gere && puArticle(a) ? ' · ' + fcfa(puArticle(a)) + ' / ' + esc(a.unite || 'unité') : '') + '</small></div>' +
       '<div class="st-b">' + badge(fq(num(a.quantite)) + ' ' + (a.unite || ''), bas ? 'b-rouge' : 'b-vert') + '<span>' + (gere ? '<button class="btn-icone" data-act="achat" data-id="' + a.id + '" aria-label="Achat" title="Achat">' + I('entree') + '</button>' : '') + '<button class="btn-icone" data-act="mvt" data-id="' + a.id + '" data-t="sortie" aria-label="Sortie de stock" title="Sortie">' + I('sortieStock') + '</button></span></div></div>'; }).join('') + '</div>';
 }
 /* Retire un fond uni : remplissage depuis les bords, puis l'article est centré sur un carré blanc avec une ombre douce */
@@ -3740,11 +3800,12 @@ function formPhotoArticle(a) {
         catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; toast('Erreur : ' + (e.message || e), true); } }; } });
 }
 POST.stock = c => { const q = $('#q-stock', c); if (q) q.oninput = () => { S.f.stockQ = q.value; const pos = q.selectionStart; page(); const n = $('#q-stock'); n.focus(); n.setSelectionRange(pos, pos); }; };
+const imgDrive = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 200);
 function formArticle(a) {
   const nouveau = !a; a = a || { unite: 'feuille', categorie: 'Papier', seuil: 0, quantite: 0, qteLot: 500, lot: 'rame' };
   modal({
     titre: nouveau ? 'Nouvel article de stock' : 'Modifier l\'article',
-    corps: '<form id="f-art">' + champ('Nom de l\'article', input('nom', a.nom, 'required placeholder="Ex. : Papier A4 80 g"')) +
+    corps: '<form id="f-art"><div class="prod-ph"><div class="prod-ph-v">' + (a.photo ? '<img alt="" referrerpolicy="no-referrer" src="' + imgDrive(a.photo, 300) + '">' : I('image')) + '</div><div><b>Photo de l\'article</b><span class="muet">Votre propre photo : elle aide à reconnaître l\'article dans le stock.</span><div class="actions" style="margin-top:6px"><label class="btn btn-clair btn-petit">' + I('image') + (a.photo ? 'Changer la photo' : 'Ajouter une photo') + '<input type="file" accept="image/*" name="photoF" hidden></label>' + (a.photo ? '<button type="button" class="btn btn-clair btn-petit" id="b-aph-x">' + I('x') + 'Retirer</button>' : '') + '</div></div></div>' + champ('Nom de l\'article', input('nom', a.nom, 'required placeholder="Ex. : Papier A4 80 g"')) +
       '<div class="ligne-champs">' + champ('Catégorie', select('categorie', CATS_ART, a.categorie || 'Autre')) + champ('Unité de consommation', input('unite', a.unite, 'placeholder="feuille, page, pochette…"')) + '</div>' +
       '<div class="ligne-champs">' + champ('Acheté par (nom du lot)', input('lot', a.lot || '', 'placeholder="rame, boîte, cartouche…"')) + champ('Unités par lot', input('qteLot', a.qteLot || '', 'inputmode="numeric" placeholder="500"')) + '</div>' +
       '<div class="ligne-champs">' + champ('Prix d\'un lot (F)', input('prixLot', a.prixLot || '', 'inputmode="numeric"')) + champ('Prix unitaire (F) · calculé', input('prixUnitaire', puArticle(a) ? Math.round(puArticle(a) * 100) / 100 : '', 'inputmode="decimal"')) + '</div>' +
@@ -3755,9 +3816,15 @@ function formArticle(a) {
       const f = $('#f-art', el), pu = f.querySelector('[name=prixUnitaire]');
       const calc = () => { const l = num(v(f, 'prixLot')), q = num(v(f, 'qteLot')); if (l > 0 && q > 0) pu.value = Math.round(l / q * 100) / 100; };
       f.querySelector('[name=prixLot]').oninput = calc; f.querySelector('[name=qteLot]').oninput = calc;
-      $('#b-art', el).onclick = () => {
+      let photoF = null, photoX = false;
+      f.photoF.onchange = () => { photoF = f.photoF.files[0] || null; if (!photoF) return; photoX = false; $('.prod-ph-v', el).innerHTML = '<img alt="" src="' + URL.createObjectURL(photoF) + '">'; };
+      if ($('#b-aph-x', el)) $('#b-aph-x', el).onclick = () => { photoX = true; photoF = null; $('.prod-ph-v', el).innerHTML = I('image'); };
+      $('#b-art', el).onclick = async () => {
         const d = { nom: v(f, 'nom'), categorie: v(f, 'categorie'), unite: v(f, 'unite'), lot: v(f, 'lot'), qteLot: num(v(f, 'qteLot')), prixLot: num(v(f, 'prixLot')), prixUnitaire: num(v(f, 'prixUnitaire')), seuil: num(v(f, 'seuil')), updatedAt: now() };
         if (!d.nom) return toast('Le nom est obligatoire.', true);
+        if (photoX) d.photo = null;
+        if (photoF) { const b = $('#b-art', el); b.disabled = true; b.textContent = 'Envoi de la photo…';
+          try { d.photo = await envoyerImageDrive(photoF, 'stock-' + d.nom, 'image'); } catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; return toast('Photo non envoyée : ' + (e.message || e), true); } }
         if (!nouveau) ecrire(db.collection('stock').doc(a.id).update(d)); else ecrire(db.collection('stock').add(Object.assign(d, { quantite: num(v(f, 'quantite')), createdAt: now() })));
         fermer(); toast('Article enregistré');
       };
@@ -6467,11 +6534,12 @@ function fondHtml(k) {
 }
 function enteteHtml() {
   const v = enteteAcc(), ph = S.user ? ficheDe(S.user.uid).photo : '';
-  return '<div class="acc-tete"><div class="hx hx-' + v + (imagesBandeau().length ? ' hx-photos' : '') + '">' + fondHtml(fondAcc()) + (v === 'h' ? dateHtml('h') : '') +
+  const hb = num(acc().hBande) ? Math.min(480, Math.max(200, num(acc().hBande))) : 0;
+  return '<div class="acc-tete"><div class="hx hx-' + v + (imagesBandeau().length ? ' hx-photos' : '') + '"' + (hb ? ' style="--hb:' + hb + 'px"' : '') + '>' + fondHtml(fondAcc()) + (v === 'h' ? dateHtml('h') : '') +
     '<div class="hx-id">' + (ph ? '<img class="hx-ph" alt="" referrerpolicy="no-referrer" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(ph) + '&sz=w400">' : '<span class="hx-ph">' + esc(initiales(S.profil.nom)) + '</span>') +
     '<div class="hx-nom"><p class="hx-bj">' + esc(salutLigne()) + '</p><h1>' + esc(nomComplet()) + '</h1><a class="hx-esp" href="#/moi">' + I(role() === 'pdg' ? 'bouclier' : 'equipe') + '<span>' + (role() === 'pdg' ? 'Espace PDG' : 'Mon espace') + '</span>' + I('chevron') + '</a></div>' +
     qrHeroHtml() + '<button class="btn-icone hx-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button></div>' +
-    dateHtml('l') + (v === 'r' ? dateHtml('r') : '') + '<div class="hx-dia">' + diapoHtml() + (v === 'e' ? dateHtml('e') : '') + '</div>' + (estPDG() ? '<button class="hx-add" data-act="band-img">' + I('image') + '<span>Ajouter des images</span></button>' : '') + '</div>' + filBandeHtml() + '</div>';
+    dateHtml('l') + (v === 'r' ? dateHtml('r') : '') + '<div class="hx-dia">' + diapoHtml() + (v === 'e' ? dateHtml('e') : '') + '</div>' + (estAdmin() ? '<button class="hx-add" data-act="band-img">' + I('image') + '<span>Ajouter des images</span></button>' : '') + '</div>' + filBandeHtml() + '</div>';
 }
 /* ============ Mon espace : le profil complet de la personne connectée ============ */
 PAGES.moi = function () {
@@ -6506,6 +6574,21 @@ document.addEventListener('click', e => {
   el.appendChild(o); setTimeout(() => o.remove(), 650);
   if (el.matches('.tk-b, .btn-orange, .btn-noir, .nav a, .aff-c, .coul-c')) { const c = document.createElement('span'); c.className = 'eclat'; el.appendChild(c); setTimeout(() => c.remove(), 700); }
 }, true);
+/* Tableau des lignes d'une facture ou d'un devis : pour les documents du bon, pages × exemplaires = quantité ; détail de fabrication sous la ligne */
+function docLignesHtml(L) {
+  const avecBon = L.some(l => l.bon), mt = l => l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu), lib = t => (BON_TYPES.find(x => x[0] === t) || ['', ''])[1], nc = avecBon ? 6 : 4;
+  const nomBon = l => { const b = l.bon, fb = estFab(b), f = b.fab || {}; return '<b dir="auto">' + esc(String(b.doc || '').trim() || 'Document') + '</b><div class="doc-sous">' + esc(fb ? lib(b.type) + ' · ' + (f.fmt || 'A4') + ' ' + (f.coul === 'coul' ? 'couleur' : 'N&B') : lib(b.type) + (bonImp(b) && b.rv === 'oui' ? ' · recto verso' : '')) + '</div>'; };
+  /* détail de fabrication : une sous-ligne par élément, « prix par exemplaire × exemplaires = montant » */
+  const det = l => !l.detail ? '' : l.detail.map(d => { const ex = Math.max(1, num(l.qte)); return '<tr class="doc-sub"><td>' + esc(d[0]) + '</td><td class="num" colspan="' + (nc - 1) + '">' + (d[2] === 'ex' ? fpu(d[1]) + ' × ' + nfr(ex) + ' ex. = ' + fcfa(Math.round(num(d[1]) * ex)) : 'forfait ' + fcfa(num(d[1]))) + '</td></tr>'; }).join('');
+  if (!avecBon) return '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + L.map(l => '<tr' + (l.detail ? ' class="doc-a-sub"' : '') + '><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' : esc(l.designation)) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det(l)).join('') + '</tbody></table>';
+  return '<table class="doc-bon"><thead><tr><th>Désignation</th><th class="num">Pages</th><th class="num">Ex.</th><th class="num">Quantité facturée</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + L.map(l => {
+    const cl = l.detail ? ' class="doc-a-sub"' : '';
+    if (!l.bon) return '<tr' + cl + '><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' : esc(l.designation)) + '</td><td class="num">—</td><td class="num">—</td><td class="num">' + nfr(num(l.qte)) + (l.unite ? ' ' + esc(l.unite) : '') + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det(l);
+    const b = l.bon, imp = bonImp(b), fb = estFab(b), pg = num(b.pages), ex = num(b.ex);
+    const q = imp ? nfr(pg * ex) + ' pages<div class="doc-sous">' + nfr(pg) + ' × ' + nfr(ex) + '</div>' : nfr(num(l.qte)) + (fb ? ' ex.' : '');
+    return '<tr' + cl + '><td>' + nomBon(l) + '</td><td class="num">' + (pg ? nfr(pg) : '—') + '</td><td class="num">' + (ex ? nfr(ex) : '—') + '</td><td class="num">' + q + '</td><td class="num">' + fpu(l.pu) + (imp ? '<div class="doc-sous">la page</div>' : fb ? '<div class="doc-sous">l\'exemplaire</div>' : '') + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det(l);
+  }).join('') + '</tbody></table>' + (L.some(l => l.bon && bonImp(l.bon) && (num(l.bon.pages) * num(l.bon.ex) * num(l.pu)) % 1) ? '<p class="doc-arr">Montants arrondis au franc près.</p>' : '');
+}
 /* ============ Documents imprimables ============ */
 function imprimer(type, c, p) {
   const e = ent();
@@ -6517,13 +6600,13 @@ function imprimer(type, c, p) {
   const tete = '<div class="doc-tete">' + logoSVG(false) + '<div class="doc-ent"><b style="font-size:13pt">' + esc(e.nom) + '</b><br>' + esc(e.adresse) + (e.tel ? '<br>Tél. : ' + esc(e.tel) : '') + (e.email ? '<br>' + esc(e.email) : '') + (e.rccm ? '<br>RCCM ' + esc(e.rccm) : '') + (e.ncc ? ' · NCC ' + esc(e.ncc) : '') + (e.regime ? '<br>' + esc(e.regime) : '') + '</div></div>';
   const ref = type === 'recu' ? 'Reçu n° R-' + String(p.id || '').slice(0, 6).toUpperCase() : 'N° ' + esc(c.numero);
   const date = type === 'recu' ? dhfmt(toDate(p.date)) : dfmt(toDate(c.createdAt) || new Date());
-  let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + '</div>' +
+  let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + (type === 'facture' && c.remplace ? '<div>Remplace la facture ' + esc(c.remplace) + '</div>' : '') + '</div>' +
     '<div style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div style="font-size:9pt;color:#666">CLIENT' + (c.partenaire && type !== 'recu' ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (c.partenaire && type !== 'recu' ? '<div style="font-size:9pt;color:#5b3cc4;margin-top:3px">Tarif convenu</div>' : '') + '</div></div>';
   if (type === 'recu') {
     corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
       '<div class="doc-sign"><div>Encaissé par : ' + esc(p.par || '') + '</div><div>Signature et cachet</div></div>';
   } else {
-    corps += '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + (c.lignes || []).map(l => '<tr><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' + l.detail.map(d => '<div class="doc-det"><span>' + esc(d[0]) + '</span><span>' + fcfa(d[1]) + (d[2] === 'ex' ? ' / ex.' : '') + '</span></div>').join('') : esc(l.designation)) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(l.montant != null ? l.montant : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + '</tbody></table>' +
+    corps += docLignesHtml(c.lignes || []) +
       '<div class="tot"><div><span>Sous-total</span><span>' + fcfa((c.lignes || []).reduce((s, l) => s + (l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu)), 0)) + '</span></div>' + (num(c.remise) ? '<div><span>Remise</span><span>−' + fcfa(c.remise) + '</span></div>' : '') + '<div class="g"><span>TOTAL</span><span>' + fcfa(c.total) + '</span></div>' +
       (type === 'facture' && num(c.avoirs) ? '<div><span>Avoirs</span><span>−' + fcfa(c.avoirs) + '</span></div>' : '') +
       (type === 'facture' ? '<div><span>Déjà payé</span><span>' + fcfa(c.paye) + '</span></div><div><b>Reste à payer</b><b>' + fcfa(reste(c)) + '</b></div>' : '') + '</div>' +
@@ -6536,7 +6619,7 @@ function imprimer(type, c, p) {
   const wave = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
   $('#print-root').innerHTML = '<div class="doc">' + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   const nomDoc = (type === 'devis' ? 'Devis ' + (c.numero || '') : type === 'recu' ? 'Reçu ' + ref.replace(/^Reçu n° /, '') : 'Facture ' + (c.numero || '')).trim();
-  docPret({ titre: nomDoc + ' · ' + (c.clientNom || ''), fichier: nomDoc + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom, texte: 'Bonjour ' + (c.clientNom || '') + ', voici ' + (type === 'devis' ? 'notre devis ' : type === 'recu' ? 'votre reçu de paiement ' : 'votre facture ') + nomDoc.replace(/^\S+ /, '') + ' de ' + (e.nom || 'DG Imprimerie') + (type === 'facture' && reste(c) > 0 ? '. Reste à payer : ' + fcfa(reste(c)) : '') + '. Merci pour votre confiance.' });
+  docPret({ titre: nomDoc + ' · ' + (c.clientNom || ''), fichier: nomDoc + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom, resp: ((S.data.commandes.find(x => x.id === c.commandeId) || c).responsable || ''), num: c.numero || '', texte: 'Bonjour ' + (c.clientNom || '') + ', voici ' + (type === 'devis' ? 'notre devis ' : type === 'recu' ? 'votre reçu de paiement ' : 'votre facture ') + nomDoc.replace(/^\S+ /, '') + ' de ' + (e.nom || 'DG Imprimerie') + (type === 'facture' && reste(c) > 0 ? '. Reste à payer : ' + fcfa(reste(c)) : '') + '. Merci pour votre confiance.' });
 }
 function imprimerLivraison(c, ev) {
   const lv = ev || (c.livraisons && c.livraisons.length ? c.livraisons[c.livraisons.length - 1] : null) || c.livraison || {};
@@ -6727,9 +6810,11 @@ const ACT = {
   'ptg-scan': () => { fermerTout(); ouvrirScan(); },
   'scan-gen': () => ouvrirScan(true),
   'deco-reglage': () => modal({ titre: 'Décor et images de l\'accueil', corps: '<p class="muet" style="margin-top:0">Le changement s\'applique tout de suite, pour toute l\'équipe.</p>' +
-      champ('Décor animé derrière l\'en-tête', select('fond', FONDS_ACC.map(m => ({ v: m[0], l: m[1] })), fondAcc())) + champ('Apparition des images du bandeau', select('trans', TRANS_ACC.map(m => ({ v: m[0], l: m[1] })), transAcc())),
+      champ('Décor animé derrière l\'en-tête', select('fond', FONDS_ACC.map(m => ({ v: m[0], l: m[1] })), fondAcc())) + champ('Apparition des images du bandeau', select('trans', TRANS_ACC.map(m => ({ v: m[0], l: m[1] })), transAcc())) +
+      champ('Hauteur de la bande sur ordinateur', '<b id="hb-v" class="hb-v">' + (num(acc().hBande) || 310) + ' px</b><input type="range" id="hb-r" min="200" max="480" step="10" value="' + (num(acc().hBande) || 310) + '" aria-label="Hauteur de la bande">') + '<p class="muet" style="margin:-4px 0 0;font-size:12.5px">Glissez : la bande change tout de suite derrière cette fenêtre. 310 px par défaut.</p>' + '<p style="margin:10px 0 0"><button type="button" class="btn btn-clair btn-petit" data-act="band-img">' + I('image') + 'Ajouter ou retirer des images</button></p>',
     pied: '<button class="btn btn-orange" data-ferme>Terminer</button>',
-    ouvert: el => { $$('select', el).forEach(x => { x.onchange = async () => { await sauverAccueil({ [x.name]: x.value }, 'Réglage enregistré'); journaliser('accueil', 'Accueil : ' + (x.name === 'fond' ? 'décor' : 'apparition des images') + ' changé'); page(); lancerDiapo(); }; }); } }),
+    ouvert: el => { const hr = $('#hb-r', el); let hbT; hr.oninput = () => { $('#hb-v', el).textContent = hr.value + ' px'; const h = $('.acc-tete .hx'); if (h) h.style.setProperty('--hb', hr.value + 'px'); clearTimeout(hbT); hbT = setTimeout(async () => { await sauverAccueil({ hBande: +hr.value }, 'Hauteur enregistrée'); journaliser('accueil', 'Accueil : hauteur de la bande ' + hr.value + ' px'); }, 600); };
+      $$('select', el).forEach(x => { x.onchange = async () => { await sauverAccueil({ [x.name]: x.value }, 'Réglage enregistré'); journaliser('accueil', 'Accueil : ' + (x.name === 'fond' ? 'décor' : 'apparition des images') + ' changé'); page(); lancerDiapo(); }; }); } }),
   'pin-oubli': () => modal({ titre: 'Refaire le mot de passe de l\'espace', corps: '<p class="muet" style="margin-top:0">Saisissez le mot de passe de connexion de votre compte. L\'ancien mot de passe de l\'espace sera effacé et vous en choisirez un nouveau (6 à 32 caractères).</p><form id="f-pin-oubli">' + champ('Mot de passe du compte', '<input name="mdp" type="password" autocomplete="current-password" required>') + '</form>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" data-ok>Continuer</button>',
     ouvert: el => { const f = $('#f-pin-oubli', el), go = async e => { if (e) e.preventDefault(); const m = v(f, 'mdp'); if (!m) return;
       try { await auth.currentUser.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, m)); await db.collection('secrets').doc(S.user.uid).set({ pinHash: null, pinSel: null, blocFin: 0 }, { merge: true }); S.secret = Object.assign({}, S.secret, { pinHash: null, pinSel: null, blocFin: 0 }); S.pinBloque = 0; pdgEssais(0); try { localStorage.removeItem('dg-pdg-bloc'); } catch (e2) {} journaliser('securite', 'Mot de passe de l\'Espace PDG effacé avec le mot de passe du compte (oubli)'); fermerTout(); page(); toast('Choisissez le nouveau mot de passe de l\'espace'); }
@@ -6835,7 +6920,7 @@ const ACT = {
     const k = S.cpt, deja = k.lignes.some(l => l.produitId === p.id);
     if (deja) { k.lignes = k.lignes.filter(l => l.produitId !== p.id); toast(p.nom + ' retiré'); }
     else { const l = cptLigneDe(p, cfgDefaut(p)); if (!l.montant) l.prixManuel = true; k.lignes.push(l); toast(p.nom + ' coché' + (l.montant ? '' : ' : indiquez le prix')); }
-    cptRendreServices(); cptRendrePanier();
+    cptRendreServices(); cptRendrePanier(); if ($('#cpt-bon .veut')) cptRendreBon();
   },
   'cpt-photo': () => cptJoindre(true),
   'cpt-joindre': () => cptJoindre(false),
@@ -6855,6 +6940,8 @@ const ACT = {
   'devis-brouillon': () => { const b = brouillonCpt(); if (b) S.cptVise = b.vise || 'devis'; location.hash = '#/comptoir'; },
   'cpt-libre': () => { const nl = bonNouvelle('autre'); nl.bon.ex = 1; cptInit().lignes.push(bonCalc(nl)); cptRendreBon(); cptRendrePanier(); const r = $$('#cpt-bon tr[data-bi]').pop(); if (r) { r.scrollIntoView({ block: 'center' }); const x = $('input[data-bf=doc]', r); if (x) x.focus(); } },
   'cpt-typ': d => { const k = cptInit(); if (k.typeCli === d.k) return; k.typeCli = d.k; k.lignes.forEach(l => { if (l.bon && !num(l.bon.pu)) { l.bon.pu = bonPrixDefaut(l.bon.type); bonCalc(l); } }); cptRendreTyp(); cptRendreClient(); cptRendreBon(); cptRendrePanier(); },
+  'cpt-veut': d => { const k = cptInit(); k.lignes.push(bonNouvelle(d.t)); cptRendreBon(); cptRendrePanier(); const r = $$('#cpt-bon tr[data-bi]').pop(); if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); const x = $('input[data-bf=doc]', r); if (x) x.focus({ preventScroll: true }); } toast((BON_TYPES.find(t => t[0] === d.t) || ['', 'Ligne'])[1] + ' : indiquez le document, les pages et les exemplaires'); },
+  'cpt-veut-tous': () => { const z0 = $('#cpt-services'), z = z0 && (z0.closest('section') || z0); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'cpt-bon-add': () => { const k = cptInit(), B = k.lignes.filter(l => l.bon), der = B[B.length - 1]; k.lignes.push(bonNouvelle(der ? der.bon.type : 'nb')); cptRendreBon(); cptRendrePanier(); const r = $$('#cpt-bon tr[data-bi]').pop(); if (r) { const x = $('input[data-bf=doc]', r); if (x) x.focus(); } },
   'cpt-bon-del': d => { cptInit().lignes.splice(+d.i, 1); cptRendreBon(); cptRendrePanier(); },
   'cpt-bon-col': () => bonColonne(),
@@ -6896,6 +6983,8 @@ const ACT = {
     ecrire(b.commit(), 'Catalogue de départ ajouté');
   },
   'nouvel-article': () => formArticle(),
+  'cat-pdf': () => catalogueDoc(),
+  'g-pdf': () => grilleDoc(),
   'modifier-article': d => formArticle(S.data.stock.find(a => a.id === d.id)),
   mvt: d => { const a = S.data.stock.find(x => x.id === d.id); if (a) formMouvement(a, d.t); },
   'nouvelle-depense': () => formDepense(),
