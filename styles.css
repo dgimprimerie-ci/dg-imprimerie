@@ -2768,3 +2768,41 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 /* v83 : QR de vérification des factures */
 .doc-qrs{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;break-inside:avoid}.doc-qrs .doc-wave{margin-top:0}
 .doc-verif{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #111;border-radius:8px;font-size:10pt;line-height:1.4;break-inside:avoid;width:fit-content;max-width:340px}.doc-verif img{width:26mm;height:26mm;image-rendering:pixelated}.doc-verif .ctl{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}
+/* v85 : QR de vérification en haut de la facture */
+.doc-vh{display:flex;align-items:center;gap:8px;border:1.5px solid #111;border-radius:10px;padding:6px 10px 6px 6px;background:#fff;max-width:250px;line-height:1.25}
+.doc-vh img{width:22mm;height:22mm;image-rendering:pixelated;flex:none}
+.doc-vh b{display:block;font-size:9.5pt}.doc-vh span{display:block;font-size:7.5pt;color:#555;margin:2px 0}.doc-vh code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8.5pt;font-weight:800;letter-spacing:.5px}
+.doc-tete .doc-vh{align-self:center;margin-left:auto;margin-right:4px}
+.doc-titre .doc-vh{align-self:center;margin:0 12px 0 auto}
+.dp-pg .doc-vh img{width:64px;height:64px}
+@media (max-width:760px){.dp-pg .doc-vh span{display:none}}
+/* v85 : outils du lecteur de QR code */
+.sc-o{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.sc-b{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:70px;padding:8px 10px;border-radius:12px;border:1px solid var(--bord,#ddd);background:var(--carte,#fff);color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.sc-b svg{width:22px;height:22px}.sc-b.on{background:#FFD400;border-color:#E0B800;color:#111}
+.sc-zoom{width:100%;margin-top:8px;accent-color:#F5A623}
+.sc-reg{margin-top:10px;border:1px solid var(--bord,#ddd);border-radius:12px;padding:10px 12px;background:var(--fond-2,#f7f5f1)}.sc-reg>b{display:block;margin-bottom:6px}
+.scan-z video.miroir{transform:scaleX(-1)}
+.sc-b[hidden],.sc-zoom[hidden]{display:none!important}
+.sc-reg .check{display:flex;align-items:center;gap:8px;margin:6px 0}
+.scan-res [data-fac-voir],.scan-res a.btn{display:flex;width:fit-content;margin:10px auto 0}
+/* v85 : en-tête aligné, 4 numéros, QR intégré */
+.doc-tete.dt-v{display:flex;align-items:stretch;gap:16px;justify-content:space-between}
+.dt-logo{flex:none;display:flex;align-items:center;justify-content:center;width:34mm}
+.doc-tete.dt-v .dt-logo svg{width:100%;height:100%;max-height:36mm;object-fit:contain}
+.dt-cadre{flex:1;display:flex;align-items:stretch;gap:12px;border:1.5px solid #111;border-radius:12px;padding:8px 12px;max-width:128mm;margin-left:auto;background:#fff;color:#111}
+.dt-info{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:right;line-height:1.3;font-size:9.5pt;min-width:0}
+.dt-nom{font-size:14pt;font-weight:900;letter-spacing:.3px}
+.dt-tels{display:grid;grid-template-columns:repeat(2,auto);justify-content:end;gap:1px 14px;margin:4px 0 2px;font-weight:700;font-size:9.5pt}
+.dt-tels i{font-style:normal;font-weight:600;color:#a35f00;margin-right:4px;font-size:8pt;text-transform:uppercase;letter-spacing:.3px}
+.dt-info small{color:#555;font-size:8pt}
+.dt-qr{flex:none;display:flex;align-items:center;gap:8px;padding-right:12px;border-right:1.5px dashed #bbb;max-width:58mm}
+.dt-cadre-d .dt-qr{padding:0 0 0 12px;border-right:0;border-left:1.5px dashed #bbb}
+.dt-qr img{width:24mm;height:24mm;image-rendering:pixelated;flex:none}
+.dt-qr b{display:block;font-size:9pt}.dt-qr span{display:block;font-size:7pt;color:#555;margin:2px 0;line-height:1.2}.dt-qr code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:8pt;font-weight:800}
+.dt-mil{align-self:center;margin:0 12px 0 auto}.dt-mil .dt-qr{border:1.5px solid #111;border-radius:12px;padding:6px 10px 6px 6px;background:#fff}
+@media (max-width:760px){.dp-pg .dt-logo{width:22mm}.dp-pg .dt-qr img{width:54px;height:54px}.dp-pg .dt-qr span{display:none}.dp-pg .dt-tels{grid-template-columns:auto}}
+.dt-tels{grid-template-columns:auto;gap:0}.dt-tels span{white-space:nowrap}
+.dt-milieu .dt-cadre,.dt-classique .dt-cadre{flex:0 0 auto}
+.dt-sansqr .dt-cadre{flex:0 0 auto}
+.fm-7 .dt-logo,.fm-19 .dt-logo{display:none}

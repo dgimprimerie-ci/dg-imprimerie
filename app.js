@@ -225,6 +225,7 @@ const P = {
   atelier: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
   livraison: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   facture: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  ampoule: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.3-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
   calcul: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/>'
 };
 const I = n => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[n] || '') + '</svg>';
@@ -641,7 +642,7 @@ function coque() {
     '<div class="tb-rech">' + I('loupe') + '<input type="search" class="tb-q" placeholder="Client, commande, devis, n°…" aria-label="Rechercher un client, une commande ou une page" autocomplete="off"><kbd>Ctrl K</kbd><div class="tb-res" hidden></div></div>' +
     '<button class="btn-icone tb-mini tb-actu" data-act="actualiser" aria-label="Actualiser l\'application" title="Actualiser">' + I('actualiser') + '</button><button class="btn-icone tb-mini" data-act="tb-langue" aria-label="Changer la langue" title="Langue"><b class="tb-lg no-tr">' + ({ fr: 'FR', ar: 'ع', en: 'EN' })[langue()] + '</b></button><button class="btn-icone tb-mini" data-act="tb-lum" aria-label="Changer la luminosité : clair ou sombre" title="Clair ou sombre">' + I('lune') + '</button><button class="btn-icone tb-cloche" data-act="notifs" aria-label="Notifications">' + I('cloche') + '<em class="tb-nb" hidden></em></button>' +
     (nouv.length ? '<div class="tb-nv"><button class="tb-nouv" data-act="tb-nouveau" aria-haspopup="true">' + I('plus') + '<span>Nouveau</span></button><div class="tb-nv-m" hidden>' + nouv.map(a => '<button data-act="tb-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span></button>').join('') + (peut('clients') ? '<button data-act="tb-client">' + I('clients') + '<span>Nouveau client</span></button>' : '') + '</div></div>' : '') + '</header>' +
-    '<main class="contenu" id="contenu"></main></div><aside class="pc-pan" id="pc-pan" aria-label="Rappels et travaux"></aside>' + (peut('commandes') || peut('pointage') ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
+    '<main class="contenu" id="contenu"></main></div><aside class="pc-pan" id="pc-pan" aria-label="Rappels et travaux"></aside>' + (scanCfg().bouton !== false && (peut('commandes') || peut('pointage')) ? '<button class="fab-qr" data-act="scan-gen" aria-label="Scanner un QR code : carte, commande ou facture" title="Scanner">' + I('scan') + '</button>' : '') +
     '<nav class="bottomnav" aria-label="Menu mobile">' +
     bas.map(id => { const n = NAV.find(x => x.id === id); return '<a href="#/' + id + '" data-nav="' + id + '">' + I(n.ic) + '<span>' + court[id] + '</span></a>'; }).join('') +
     '<a href="#/plus" data-nav="plus">' + I('points') + '<span>Plus</span></a></nav></div>';
@@ -2263,6 +2264,12 @@ function voirGraph(id) {
     pied: '<a class="btn btn-clair" href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(x.drive) + '" target="_blank" rel="noopener">' + I('telecharger') + 'Télécharger</a>' + (pr ? '<button class="btn btn-clair" data-act="gr-copier" data-k="' + x.code + '">' + I('copier') + 'Copier le prompt</button>' : '') +
       (bp && estAdmin() ? '<button class="btn btn-orange" data-act="gr-fond" data-id="' + esc(x.id) + '">' + I('equipe') + (G.fondCarte === x.drive ? 'Fond des cartes (actuel)' : 'Utiliser pour les cartes') + '</button>' : '') + (estAdmin() ? '<button class="btn btn-clair" data-act="gr-suppr" data-id="' + esc(x.id) + '">' + I('x') + 'Retirer</button>' : '') });
 }
+function carteScanParam() {
+  const C = scanCfg(), ck = (k, t) => '<label class="check"><input type="checkbox" data-scan-k="' + k + '"' + (C[k] ? ' checked' : '') + '> ' + t + '</label>';
+  return '<div class="carte carte-pad"><h2>Lecteur de QR code</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Lit les cartes professionnelles, les bons de commande, les factures (vérification), le QR Wave et les liens. Réglages propres à cet appareil.</p>' +
+    ck('bouton', 'Bouton du lecteur visible en bas à droite') + ck('son', 'Bip quand un code est lu') + ck('vib', 'Vibration quand un code est lu') + ck('lampe', 'Allumer la lampe à l\'ouverture') +
+    '<div class="actions" style="margin-top:10px">' + btn('Ouvrir le lecteur', 'scan-gen', 'btn-orange', 'qr') + '</div></div>';
+}
 function carteModeleFac() {
   const m = modeleFac();
   return '<div class="carte carte-pad"><h2>Modèle des factures, devis et reçus</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Choisissez le modèle utilisé par défaut. Au moment d\'envoyer un document, on peut encore en choisir un autre.</p>' +
@@ -2276,17 +2283,19 @@ PAGES.parametres = function () {
     champ('Nom', input('nom', e.nom, a ? '' : 'disabled')) + champ('Adresse', input('adresse', e.adresse, a ? '' : 'disabled')) +
     '<div class="ligne-champs">' + champ('Téléphone', input('tel', e.tel, (a ? '' : 'disabled ') + 'type="tel"')) + champ('E-mail', input('email', e.email, (a ? '' : 'disabled ') + 'type="email"')) + '</div>' +
     champ('RCCM / N° contribuable', input('rccm', e.rccm, a ? '' : 'disabled')) + champ('Message en bas des documents', input('pied', e.pied, a ? '' : 'disabled')) +
+    champ('Numéros sur les factures, devis et reçus (un par ligne · Libellé : numéro)', '<textarea name="tels" rows="3"' + (a ? '' : ' disabled') + '>' + esc(telsEnt().map(t => (t.l ? t.l + ' : ' : '') + t.n).join('\n')) + '</textarea>') +
+    champ('En-tête des factures', select('enteteFac', ENTETES_FAC.map(x => ({ v: x[0], l: x[1] })), enteteFac(), a ? '' : 'disabled')) +
     (a ? '<button type="submit" class="btn btn-orange">' + I('ok') + 'Enregistrer</button>' : '') + '</form></div>' +
     '<div style="display:flex;flex-direction:column;gap:16px"><div class="carte carte-pad"><h2>Mon compte</h2><div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="avatar" style="width:46px;height:46px;font-size:17px">' + esc(initiales(S.profil.nom)) + '</div><div><div class="fort">' + esc(S.profil.nom) + '</div><div class="muet">' + esc(S.profil.email || S.user.email) + ' · ' + esc(ROLES[S.profil.role]) + '</div></div></div>' +
     '<div class="actions">' + btn('Changer mon mot de passe', 'reset-mdp', 'btn-clair') + btn('Changer d\'utilisateur', 'changer-util', 'btn-clair') + btn('Se déconnecter', 'deconnexion', 'btn-noir', 'sortie') + '</div>' +
     '<label class="check" style="margin-top:14px"><input type="checkbox" data-aide-bascule' + (aideActive() ? ' checked' : '') + '> Afficher les points d\'aide « ? » à côté des mentions</label></div>' +
-    '<div class="carte carte-pad"><h2>Installer l\'application</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Sur PC (Chrome ou Edge) : icône d\'installation dans la barre d\'adresse. Sur Android : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ».</p>' +
+    carteScanParam() + '<div class="carte carte-pad"><h2>Installer l\'application</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Sur PC (Chrome ou Edge) : icône d\'installation dans la barre d\'adresse. Sur Android : menu ⋮ puis « Ajouter à l\'écran d\'accueil » ou « Installer l\'application ».</p>' +
     (S.installPrompt ? btn('Installer maintenant', 'installer', 'btn-orange', 'installer') : '') + '</div>' +
     (a ? '<div class="carte carte-pad"><h2>Calcul des prix</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Main-d\'œuvre ' + fcfa(tarif().tauxHoraire) + ' / h · frais généraux ' + fq(tarif().fraisPct) + ' % · marge ' + fq(tarif().margePct) + ' % · gâche ' + fq(tarif().gachePct) + ' % · arrondi ' + fcfa(tarif().arrondi) + '</p>' + '<div class="actions">' + btn('Modifier les paramètres de calcul', 'tarif', 'btn-clair', 'calcul') + btn('Remises spéciales et livraison', 'remises-zones', 'btn-clair', 'plus') + '</div></div>' : '') +
     (a ? '<div class="carte carte-pad"><h2>Sauvegarde</h2><p class="muet" style="margin-top:-6px;line-height:1.5">Téléchargez une copie complète de vos données (à faire chaque mois et à garder sur clé USB ou Google Drive).</p>' + btn('Télécharger la sauvegarde', 'sauvegarde', 'btn-clair', 'telecharger') + '</div>' : '') + '</div></div>';
 };
 /* Paramètres rangés en onglets : on ne cherche plus dans une longue page */
-const ONGLETS_PAR = [['imp', 'Imprimerie', ['Informations de l\'imprimerie', 'Modèle des factures', 'Paiement Wave Business', 'Calcul des prix']], ['compte', 'Mon compte', ['Mon compte']], ['appli', 'Application', ['Apparence de l\'écran', 'Installer l\'application']], ['donnees', 'Données', ['Sauvegarde']]];
+const ONGLETS_PAR = [['imp', 'Imprimerie', ['Informations de l\'imprimerie', 'Modèle des factures', 'Paiement Wave Business', 'Calcul des prix']], ['compte', 'Mon compte', ['Mon compte']], ['appli', 'Application', ['Apparence de l\'écran', 'Lecteur de QR code', 'Installer l\'application']], ['donnees', 'Données', ['Sauvegarde']]];
 function rangerParametres(c) {
   const cartes = $$('.carte', c).filter(x => !x.closest('.modal')), titre = x => { const h = x.querySelector('h2, b'); return h ? h.textContent.trim() : ''; };
   const ong = ONGLETS_PAR.filter(o => cartes.some(x => o[2].some(t => titre(x).indexOf(t) === 0)));
@@ -2305,13 +2314,14 @@ function rangerParametres(c) {
 }
 POST.parametres = c => {
   rangerParametres(c);
+  $$('[data-scan-k]', c).forEach(x => x.onchange = () => { scanSauver({ [x.dataset.scanK]: x.checked }); if (x.dataset.scanK === 'bouton') { const f = $('.fab-qr'); if (f) f.hidden = !x.checked; else if (x.checked) location.reload(); } toast('Réglage du lecteur enregistré'); });
   const f = $('#f-ent', c); if (!f || !estAdmin()) return;
   const fw = $('#f-wave', c), wf = $('#wave-fichier', c);
   if (wf) wf.onchange = async () => { const file = wf.files[0]; if (!file) return; try { const t = await lireQrImage(file); if (!t) return toast('Aucun QR code lu sur cette image. Essayez une image plus nette, bien cadrée.', true); fw.querySelector('[name=waveLien]').value = t; toast('QR code lu. Vérifiez le lien puis enregistrez.'); } catch (e) { toast('Image illisible.', true); } };
   if (fw) fw.onsubmit = async e => { e.preventDefault(); const l = v(fw, 'waveLien'); let ok = !l; try { const x = new URL(l); ok = x.protocol === 'https:' && /(^|\.)wave\.com$/i.test(x.hostname); } catch (err) { /* lien non valable */ }
     if (!ok) return toast('Ce lien n\'est pas un lien de paiement Wave (il doit commencer par https:// et finir par wave.com).', true);
     S.params = Object.assign({}, S.params, { waveLien: l }); await ecrire(db.collection('parametres').doc('entreprise').set({ waveLien: l }, { merge: true })); journaliser('prix', l ? 'QR code Wave Business enregistré' : 'QR code Wave Business retiré'); majWaveQr(); toast(l ? 'QR code Wave enregistré' : 'QR code Wave retiré'); page(); };
-  f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
+  f.onsubmit = e => { e.preventDefault(); const d = {}; ['nom', 'adresse', 'tel', 'email', 'rccm', 'pied', 'tels', 'enteteFac'].forEach(k => d[k] = v(f, k)); ecrire(db.collection('parametres').doc('entreprise').set(d, { merge: true })); S.params = Object.assign({}, S.params, d); toast('Informations enregistrées'); };
 };
 const tuilesAccueil = () => affActuel() !== 'tuiles' && !(pcAct() === 'mosaique' && document.documentElement.classList.contains('pc') && window.innerWidth > 900) ? '' : '<div class="menu-plus tuiles-accueil">' + NAV.filter(n => n.id !== 'tableau' && peut(n.id)).map(n => '<a href="#/' + n.id + '" style="--c:' + (COUL_NAV[n.id] || '') + '">' + I(n.ic) + '<span>' + n.lib + '</span></a>').join('') + '</div>';
 const RUBRIQUES = [
@@ -6533,6 +6543,34 @@ function formPointageManuel(u) {
   });
 }
 /* Lecture du QR code par la caméra : lecteur du navigateur s'il existe, sinon lecteur embarqué */
+/* v85 : réglages du lecteur de QR code (gardés sur cet appareil) */
+const SCAN_DEF = { cam: 'environment', son: true, vib: true, lampe: false, bouton: true };
+const scanCfg = () => { try { return Object.assign({}, SCAN_DEF, JSON.parse(localStorage.getItem('dg-scan') || '{}')); } catch (e) { return Object.assign({}, SCAN_DEF); } };
+const scanSauver = o => { try { localStorage.setItem('dg-scan', JSON.stringify(Object.assign(scanCfg(), o))); } catch (e) { /* rien */ } };
+async function scanCameras() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { return []; } }
+function scanSignal() { const C = scanCfg(); if (C.son) bip(); if (C.vib && navigator.vibrate) try { navigator.vibrate(90); } catch (e) { /* rien */ } }
+function scanOutils() {
+  const C = scanCfg(), ck = (k, t) => '<label class="check"><input type="checkbox" data-k="' + k + '"' + (C[k] ? ' checked' : '') + '> ' + t + '</label>';
+  return '<div class="sc-o"><button type="button" class="sc-b" data-sc="lampe" hidden>' + I('ampoule') + '<span>Lampe</span></button><button type="button" class="sc-b" data-sc="cam">' + I('actualiser') + '<span>Caméra</span></button><button type="button" class="sc-b" data-sc="photo">' + I('image') + '<span>Photo</span></button><button type="button" class="sc-b" data-sc="reg">' + I('reglages') + '<span>Réglages</span></button></div>' +
+    '<input type="range" id="sc-zoom" class="sc-zoom" aria-label="Zoom" hidden><input type="file" id="sc-photo" accept="image/*" hidden>' +
+    '<div id="sc-reg" class="sc-reg" hidden><b>Réglages du lecteur</b>' + champ('Caméra', '<select id="sc-cam"></select>') + ck('son', 'Bip quand un code est lu') + ck('vib', 'Vibration quand un code est lu') + ck('lampe', 'Allumer la lampe à l\'ouverture (si le téléphone en a une)') + ck('bouton', 'Bouton du lecteur toujours visible en bas à droite') +
+    '<p class="muet" style="margin:6px 0 0;font-size:12.5px">Réglages gardés sur cet appareil. La caméra se choisit aussi avec le bouton « Caméra ».</p></div>';
+}
+/* QR de vérification d'une facture lu dans l'application : on retrouve la facture d'origine */
+async function scanFacture(sc, z) {
+  z.className = 'scan-res info'; z.textContent = 'Recherche de la facture…';
+  const F = (S.data.factures || []).filter(x => x.type === 'facture');
+  for (const f of F) {
+    if (await secretFacture(f) !== sc) continue;
+    const c = S.data.commandes.find(x => x.id === f.commandeId), rem = c && c.factureId && c.factureId !== f.id;
+    z.className = 'scan-res ' + (rem ? 'info' : 'ok');
+    z.innerHTML = '<b>' + (rem ? '⚠ Facture remplacée' : '✓ Facture authentique') + '</b>' + esc(f.numero + ' · ' + (f.clientNom || '') + ' · ' + fcfa(f.total) + ' · ' + dfmt(toDate(f.date))) + (rem ? '<br>Remplacée par ' + esc(c.factureNumero || 'une nouvelle facture') : '') +
+      '<button class="btn btn-clair btn-petit" style="margin-top:8px" data-fac-voir="' + f.id + '">' + I('facture') + 'Voir la facture</button>';
+    const b = z.querySelector('[data-fac-voir]'); if (b) b.onclick = () => { fermerTout(); imprimerFacture(f); };
+    return;
+  }
+  z.className = 'scan-res ko'; z.innerHTML = '<b>Facture non reconnue</b>Ce code ne correspond à aucune facture de l\'application.' + (F.length ? '' : ' (Les factures ne sont pas visibles avec ce compte.)');
+}
 function ouvrirScan(gen) {
   let flux = null, arret = false, lecteur = null; const vue = {};
   /* camera = true : la carte est lue par la caméra. Une carte qui reste devant l'objectif n'est comptée qu'une fois :
@@ -6540,11 +6578,15 @@ function ouvrirScan(gen) {
   const traiterGen = (texte, el, camera) => {
     const t = String(texte || '').trim(), z = $('#scan-res', el); if (!t || !z) return;
     if (camera) { const k = vue[t] || 0; vue[t] = Date.now(); if (Date.now() - k < 3000) return; }
-    if (/^https:\/\/[^/]*wave\.com\//i.test(t)) { z.className = 'scan-res info'; z.innerHTML = '<b>QR de paiement Wave</b>Ce code sert au client pour payer.'; return; }
+    scanSignal();
+    if (/^https:\/\/[^/]*wave\.com\//i.test(t)) { z.className = 'scan-res info'; z.innerHTML = '<b>QR de paiement Wave</b>Ce code sert au client pour payer' + (lienWave() && t.indexOf(lienWave().replace(/\/$/, '')) === 0 ? ' : c\'est bien le QR Wave de l\'imprimerie.' : '. Attention : ce n\'est pas le QR Wave enregistré pour l\'imprimerie.'); return; }
+    const vf = /#verif=([A-Za-z0-9-]{12,16})/.exec(t) || (/^[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}-?[A-HJ-NP-Z2-9]{4}$/i.test(t) ? [0, t] : null);
+    if (vf) { scanFacture(vf[1].toUpperCase().replace(/[^A-Z0-9]/g, ''), z); return; }
     const m = t.replace(/^DGI\|/, '').toUpperCase(), uid = Object.keys(ptg().fiches || {}).find(k => (ptg().fiches[k] || {}).mat === m), u = uid && S.data.users.find(x => x.id === uid);
     if (u) { const f = ficheDe(uid), p = pointageDe(uid, jourTravail()); z.className = 'scan-res ' + (u.actif !== false ? 'ok' : 'ko'); z.innerHTML = '<b>' + esc(u.nom) + '</b>' + esc((f.poste || ROLES[u.role] || '') + ' · ' + m + ' · ' + (u.actif === false ? 'compte désactivé' : p && p.arrivee ? 'présent depuis ' + hm(toDate(p.arrivee)) : 'pas encore pointé aujourd\'hui')) + (peut('pointage') && estAdmin() ? '<button class="btn btn-clair btn-petit" data-act="ptg-scan" style="margin-top:8px">' + I('horloge') + 'Pointer cette carte</button>' : ''); return; }
     const n = norm(t.replace(/^DGC\|/, '')), c = S.data.commandes.find(x => norm(x.numero) === n || x.id === t.replace(/^DGC\|/, ''));
     if (c && peut('commandes')) { arret = true; fermerTout(); detailCommande(c.id); return; }
+    if (/^https?:\/\//i.test(t)) { z.className = 'scan-res info'; z.innerHTML = '<b>Lien</b><span style="word-break:break-all">' + esc(t.slice(0, 120)) + '</span><a class="btn btn-clair btn-petit" style="margin-top:8px" target="_blank" rel="noopener" href="' + esc(t) + '">' + I('chevron') + 'Ouvrir le lien</a>'; return; }
     z.className = 'scan-res ko'; z.textContent = 'Code inconnu : ' + t.slice(0, 60);
   };
   const traiter = async (texte, el, camera) => {
@@ -6558,18 +6600,38 @@ function ouvrirScan(gen) {
   };
   modal({
     titre: gen ? 'Scanner un QR code' : 'Scanner une carte',
-    corps: '<div class="scan-z"><video id="scan-v" playsinline muted></video><div class="scan-cadre"></div></div><div id="scan-res" class="scan-res info" role="status">' + (gen ? 'Carte professionnelle, bon de commande ou facture : présentez le QR code devant la caméra.' : 'Présentez le QR code de la carte devant la caméra.') + '</div>' +
+    corps: '<div class="scan-z"><video id="scan-v" playsinline muted></video><div class="scan-cadre"></div></div>' + scanOutils() + '<div id="scan-res" class="scan-res info" role="status">' + (gen ? 'Carte professionnelle, bon de commande ou facture : présentez le QR code devant la caméra.' : 'Présentez le QR code de la carte devant la caméra.') + '</div>' +
       '<form id="f-scan" class="scan-f"><input name="mat" placeholder="' + (gen ? 'ou tapez un n° de commande ou un matricule' : 'ou tapez le matricule (DG-001)') + '" autocomplete="off" aria-label="' + (gen ? 'Numéro ou matricule' : 'Matricule') + '"><button class="btn btn-clair" type="submit">' + (gen ? 'Chercher' : 'Pointer') + '</button></form>',
     pied: '<button class="btn btn-orange" data-ferme>Terminer</button>',
     ouvert: async el => {
-      const vid = $('#scan-v', el), fs = $('#f-scan', el), z = $('#scan-res', el);
+      const vid = $('#scan-v', el), fs = $('#f-scan', el), z = $('#scan-res', el), C = scanCfg();
+      const demarrer = async () => {
+        if (flux) flux.getTracks().forEach(t => t.stop());
+        const cam = scanCfg().cam, vc = cam && cam !== 'environment' && cam !== 'user' ? { deviceId: { exact: cam } } : { facingMode: cam || 'environment' };
+        flux = await navigator.mediaDevices.getUserMedia({ video: Object.assign(vc, { width: { ideal: 1280 } }), audio: false });
+        if (arret) { flux.getTracks().forEach(t => t.stop()); return false; }
+        vid.srcObject = flux; await vid.play(); vid.classList.toggle('miroir', cam === 'user');
+        const tr = flux.getVideoTracks()[0], cap = tr && tr.getCapabilities ? tr.getCapabilities() : {};
+        const bl = $('[data-sc=lampe]', el); if (bl) { bl.hidden = !cap.torch; if (cap.torch && scanCfg().lampe) tr.applyConstraints({ advanced: [{ torch: true }] }).catch(() => {}); bl.classList.toggle('on', !!(cap.torch && scanCfg().lampe)); }
+        const zr = $('#sc-zoom', el); if (zr) { if (cap.zoom) { zr.hidden = false; zr.min = cap.zoom.min; zr.max = cap.zoom.max; zr.step = cap.zoom.step || 0.1; zr.value = (tr.getSettings().zoom) || cap.zoom.min; zr.oninput = () => tr.applyConstraints({ advanced: [{ zoom: num(zr.value) }] }).catch(() => {}); } else zr.hidden = true; }
+        return true;
+      };
+      el.addEventListener('click', async e => {
+        const b = e.target.closest('[data-sc]'); if (!b) return; const k = b.dataset.sc;
+        if (k === 'lampe') { const tr = flux && flux.getVideoTracks()[0]; const on = !scanCfg().lampe; scanSauver({ lampe: on }); b.classList.toggle('on', on); if (tr) tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => toast('Lampe non disponible sur cet appareil.', true)); }
+        if (k === 'cam') { const L = await scanCameras(), cur = scanCfg().cam || 'environment'; let nx; if (L.length > 1) { const i = L.findIndex(d => d.deviceId === cur); nx = L[(i + 1) % L.length].deviceId; } else nx = cur === 'user' ? 'environment' : 'user'; scanSauver({ cam: nx }); try { await demarrer(); } catch (er) { toast('Cette caméra ne s\'ouvre pas.', true); } }
+        if (k === 'photo') { const f = $('#sc-photo', el); if (f) f.click(); }
+        if (k === 'reg') { const r = $('#sc-reg', el); r.hidden = !r.hidden; if (!r.hidden) { const sel = $('#sc-cam', el), L = await scanCameras(), cur = scanCfg().cam || 'environment'; sel.innerHTML = '<option value="environment">Caméra arrière (conseillé)</option><option value="user">Caméra avant</option>' + L.map((d, i) => '<option value="' + esc(d.deviceId) + '">' + esc(d.label || 'Caméra ' + (i + 1)) + '</option>').join(''); sel.value = cur; } }
+      });
+      const reg = $('#sc-reg', el);
+      if (reg) { reg.addEventListener('change', async e => { const x = e.target; if (x.id === 'sc-cam') { scanSauver({ cam: x.value }); try { await demarrer(); } catch (er) { toast('Cette caméra ne s\'ouvre pas.', true); } } else if (x.dataset.k) scanSauver({ [x.dataset.k]: x.checked }); }); }
+      const ph = $('#sc-photo', el); if (ph) ph.onchange = async () => { const f = ph.files[0]; ph.value = ''; if (!f) return; z.className = 'scan-res info'; z.textContent = 'Lecture de la photo…'; try { const t = await lireQrImage(f); if (t) traiter(t, el, false); else { z.className = 'scan-res ko'; z.textContent = 'Aucun QR code trouvé sur la photo. Prenez-la de plus près, bien nette.'; } } catch (er) { z.className = 'scan-res ko'; z.textContent = 'Photo illisible.'; } };
+      void C;
       fs.onsubmit = e => { e.preventDefault(); const m = v(fs, 'mat'); if (m) { traiter(m, el, false); fs.querySelector('[name=mat]').value = ''; } };
       const obs = new MutationObserver(() => { if (!el.isConnected) { arret = true; obs.disconnect(); if (flux) flux.getTracks().forEach(t => t.stop()); } }); obs.observe($('#modal-root'), { childList: true });
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('sans caméra');
-        flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
-        if (arret) { flux.getTracks().forEach(t => t.stop()); return; }
-        vid.srcObject = flux; await vid.play();
+        if (!await demarrer()) return;
         if ('BarcodeDetector' in window) { try { lecteur = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { lecteur = null; } }
         if (!lecteur) await chargerScript('jsqr.js', 'jsQR');
         const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
@@ -6584,7 +6646,7 @@ function ouvrirScan(gen) {
           setTimeout(tour, 220);
         };
         tour();
-      } catch (e) { $('.scan-z', el).style.display = 'none'; z.textContent = gen ? 'Caméra indisponible ou refusée. Tapez le n° de la commande ou le matricule de la carte.' : 'Caméra indisponible ou refusée. Tapez le matricule inscrit sur la carte.'; }
+      } catch (e) { $('.scan-z', el).style.display = 'none'; const so = $('.sc-o', el); if (so) so.querySelectorAll('[data-sc=lampe],[data-sc=cam],#sc-zoom').forEach(x => { x.hidden = true; }); z.innerHTML = (e && e.name === 'NotAllowedError' ? '<b>Caméra refusée</b>Pour l\'activer : touchez le cadenas à côté de l\'adresse (ou les réglages du site), puis autorisez « Caméra », et rouvrez le lecteur. En attendant, ' : '') + (gen ? 'Caméra indisponible ou refusée. Tapez le n° de la commande ou le matricule de la carte.' : 'Caméra indisponible ou refusée. Tapez le matricule inscrit sur la carte.'); }
     }
   });
 }
@@ -7054,6 +7116,10 @@ function carteFicheMoi() {
 /* v81 : banque de 20 modèles pour factures, devis et reçus (0 = modèle classique) */
 const FM_NOMS = ['Classique', 'Premium noir et or', 'Encres CMJN', 'Épuré moderne', 'Ticket de caisse', 'Sécurité bancaire', 'Prestige doré', 'Colonne latérale', 'Motif africain', 'Stickers et badges', 'Bleu nuit', 'Machines en filigrane', 'En-tête atelier', 'Imprimante dessinée', 'Pied de page atelier', 'Silhouette orange', 'Duotone orange', 'Plan technique', 'Carte sur fond atelier', 'Photo en colonne', 'Gouttes d\'encre'];
 const FM_SOMBRE = [1, 6, 10, 12, 16, 19];
+const ENTETES_FAC = [['cadre-g', 'Cadre avec QR à gauche'], ['cadre-d', 'Cadre avec QR à droite'], ['milieu', 'QR entre « Facture » et le client'], ['classique', 'Ancien en-tête']];
+const enteteFac = () => { const v = S.params && S.params.enteteFac; return ENTETES_FAC.some(x => x[0] === v) ? v : 'cadre-g'; };
+const TELS_DEF = [{ l: 'Direction', n: '07 48 83 01 52' }, { l: 'Administration', n: '05 46 59 25 01' }, { l: 'WhatsApp', n: '05 05 37 69 06' }];
+const telsEnt = () => { const e = ent(), L = String(e.tels || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => { const m = x.split(/\s*:\s*/); return m.length > 1 ? { l: m[0], n: m.slice(1).join(':') } : { l: '', n: x }; }); return L.length ? L : TELS_DEF; };
 const modeleFac = () => { const n = num(S.params && S.params.facModele); return n >= 0 && n < FM_NOMS.length ? n : 0; };
 const GOUTTE = col => '<svg viewBox="0 0 120 160"><path d="M60 0 C60 50 0 70 0 110 A60 50 0 0 0 120 110 C120 70 60 50 60 0z" fill="' + col + '"/></svg>';
 function FM_DECO(n, c, type) {
@@ -7098,11 +7164,21 @@ function imprimer(type, c, p) {
       (type === 'facture' ? bandeSig({ etabli: c.par || S.profil.nom, cachet: 'caisse', dg: true, client: 'Le client', clientNom: c.clientNom }) : bandeSig({ etabli: c.createdByNom || c.par || S.profil.nom, cachet: 'admin', dg: false, client: 'Le client (bon pour accord)', clientNom: c.clientNom }));
   }
   const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
-  const verifB = type === 'facture' && c.__verif ? '<div class="doc-verif"><img alt="Code de vérification de la facture" src="' + c.__verif.img + '"><div><b>Facture authentique ?</b><br>Scannez ce code : la page officielle de ' + esc(e.nom || 'DG Imprimerie') + ' confirme la facture et son montant.<br>Code : <b class="ctl">' + esc(c.__verif.s.replace(/(.{4})(?=.)/g, '$1-')) + '</b></div></div>' : '';
+  const vPos = (S.params && S.params.verifPos) === 'titre' ? 'titre' : 'tete';
+  const verifH = type === 'facture' && c.__verif ? '<div class="doc-vh doc-vh-' + vPos + '"><img alt="Code de vérification de la facture" src="' + c.__verif.img + '"><div><b>Facture authentique ?</b><span>Scannez ce code pour vérifier la facture et son montant</span><code>' + esc(c.__verif.s.replace(/(.{4})(?=.)/g, '$1-')) + '</code></div></div>' : '';
+  const verifB = false ? '<div class="doc-verif"><img alt="Code de vérification de la facture" src="' + c.__verif.img + '"><div><b>Facture authentique ?</b><br>Scannez ce code : la page officielle de ' + esc(e.nom || 'DG Imprimerie') + ' confirme la facture et son montant.<br>Code : <b class="ctl">' + esc(c.__verif.s.replace(/(.{4})(?=.)/g, '$1-')) + '</b></div></div>' : '';
   const wave0 = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
   const wave = verifB || wave0 ? '<div class="doc-qrs pdf-bloc">' + verifB + wave0 + '</div>' : '';
   const micro = fm ? '<div class="fm-micro" aria-hidden="true">' + esc(((e.nom || 'DG Imprimerie') + ' · ' + (type === 'recu' ? ref.replace(/^Reçu n° /, '') + ' · ' + fcfa(p.montant) : (c.numero || '') + ' · ' + fcfa(c.total)) + ' · ' + (c.clientNom || '') + ' · ').toUpperCase().repeat(30)) + '</div>' : '';
-  $('#print-root').innerHTML = '<div class="doc' + (fm ? ' fm fm-' + fm : '') + '">' + (fm ? FM_DECO(fm, c, type) : '') + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + micro + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
+  /* v85 : en-tête aligné (logo à la hauteur du cadre des coordonnées), 4 numéros, QR de vérification intégré */
+  const eStyle = enteteFac(), nv = eStyle !== 'classique';
+  const qrBloc = type === 'facture' && c.__verif ? '<div class="dt-qr"><img alt="Code de vérification de la facture" src="' + c.__verif.img + '"><div><b>Facture authentique ?</b><span>Scannez pour vérifier la facture et son montant</span><code>' + esc(c.__verif.s.replace(/(.{4})(?=.)/g, '$1-')) + '</code></div></div>' : '';
+  const infos = '<div class="dt-info"><b class="dt-nom">' + esc(e.nom) + '</b><span>' + esc(e.adresse) + '</span><div class="dt-tels">' + telsEnt().map(t => '<span>' + (t.l ? '<i>' + esc(t.l) + '</i>' : '') + esc(t.n) + '</span>').join('') + '</div>' + ([e.email, e.rccm ? 'RCCM ' + e.rccm : '', e.ncc ? 'NCC ' + e.ncc : ''].filter(Boolean).length ? '<small>' + esc([e.email, e.rccm ? 'RCCM ' + e.rccm : '', e.ncc ? 'NCC ' + e.ncc : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>';
+  const teteN = '<div class="doc-tete dt-v dt-' + eStyle + (qrBloc ? '' : ' dt-sansqr') + '"><div class="dt-logo">' + logoSVG(FM_SOMBRE.indexOf(fm) >= 0) + '</div>' +
+    (eStyle === 'milieu' || !qrBloc ? '<div class="dt-cadre">' + infos + '</div>' : '<div class="dt-cadre">' + (eStyle === 'cadre-d' ? infos + qrBloc : qrBloc + infos) + '</div>') + '</div>';
+  const teteV = nv ? teteN : verifH && vPos === 'tete' ? tete.replace('<div class="doc-ent">', verifH + '<div class="doc-ent">') : tete;
+  const corpsV = nv ? (eStyle === 'milieu' && qrBloc ? corps.replace('<div class="doc-cli"', '<div class="dt-mil">' + qrBloc + '</div><div class="doc-cli"') : corps) : verifH && vPos === 'titre' ? corps.replace('<div class="doc-cli"', verifH + '<div class="doc-cli"') : corps;
+  $('#print-root').innerHTML = '<div class="doc' + (fm ? ' fm fm-' + fm : '') + '">' + (fm ? FM_DECO(fm, c, type) : '') + teteV + corpsV + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + micro + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   if (c.__rendu) return;
   const nomDoc = (type === 'devis' ? 'Devis ' + (c.numero || '') : type === 'recu' ? 'Reçu ' + ref.replace(/^Reçu n° /, '') : 'Facture ' + (c.numero || '')).trim();
   docPret({ titre: nomDoc + ' · ' + (c.clientNom || ''), fichier: nomDoc + ' ' + (c.clientNom || ''), tel: c.clientTel, client: c.clientNom, resp: ((S.data.commandes.find(x => x.id === c.commandeId) || c).responsable || ''), num: c.numero || '', modele: { n: fm, refaire: n => imprimer(type, Object.assign({}, c, { __fm: n, __rendu: true }), p) }, texte: 'Bonjour ' + (c.clientNom || '') + ', voici ' + (type === 'devis' ? 'notre devis ' : type === 'recu' ? 'votre reçu de paiement ' : 'votre facture ') + nomDoc.replace(/^\S+ /, '') + ' de ' + (e.nom || 'DG Imprimerie') + (type === 'facture' && reste(c) > 0 ? '. Reste à payer : ' + fcfa(reste(c)) : '') + '. Merci pour votre confiance.' });
