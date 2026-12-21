@@ -544,7 +544,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('vitrine').onSnapshot(d => { S.vitrine = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.vitPub = null; S.vitPret = false; setTimeout(() => { S.vitPret = true; vitrineSuivre(); }, 10000);
-  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '', w: d.exists ? String(d.data().w || '') : '', au: d.exists ? String(d.data().au || '') : '', ab: d.exists ? String(d.data().ab || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
+  S.unsub.push(db.collection('vitrine').doc('public').onSnapshot(d => { S.vitPub = { ok: true, j: d.exists ? String(d.data().j || '') : '', x: d.exists ? String(d.data().x || '') : '', y: d.exists ? String(d.data().y || '') : '', z: d.exists ? String(d.data().z || '') : '', w: d.exists ? String(d.data().w || '') : '', au: d.exists ? String(d.data().au || '') : '', ab: d.exists ? String(d.data().ab || '') : '', v: d.exists ? String(d.data().v || '') : '' }; rafraichir(); }, () => { S.vitPub = { ok: false, j: '' }; rafraichir(); }));
   S.unsub.push(db.collection('parametres').doc('signatures').onSnapshot(d => { S.signatures = d.exists ? d.data() : {}; }, () => {}));
   if (S.user) db.collection('lectures').doc(S.user.uid).get().then(d => { S.maSig = d.exists ? String(d.data().signature || '') : ''; }).catch(() => {});
   S.unsub.push(db.collection('parametres').doc('tarif').onSnapshot(d => { S.tarif = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
@@ -3464,11 +3464,12 @@ async function emettreFacture(c, refaire) {
 }
 /* copie figée des données du bon pour la facture (document, pages, exemplaires, type, format) */
 const bonFige = b => b ? { doc: String(b.doc || ''), pages: String(b.pages || ''), ex: String(b.ex || ''), type: b.type || 'nb', rv: b.rv || 'non', fab: b.fab ? { fmt: b.fab.fmt || 'A4', coul: b.fab.coul || 'nb' } : null } : null;
-function imprimerFacture(f) {
+async function imprimerFacture(f) {
   const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
+  let verif = null; try { const sc = await secretFacture(f); verif = { s: sc, img: await qrImage(vitUrl() + '#verif=' + sc, 300) }; } catch (e) { /* sans code de vérification */ }
   /* factures émises avant la v72 : on retrouve pages et exemplaires dans la commande, ligne par ligne */
   const L = (f.lignes || []).map((l, i) => { if (l.bon) return l; const k = (c.lignes || [])[i]; return k && k.bon && k.designation === l.designation ? Object.assign({}, l, { bon: bonFige(k.bon), unite: k.unite || l.unite }) : l; });
-  imprimer('facture', Object.assign({}, f, { lignes: L, createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero, partenaire: f.partenaire != null ? f.partenaire : !!c.partenaire }));
+  imprimer('facture', Object.assign({}, f, { __verif: verif, lignes: L, createdAt: f.date, paye: num(c.paye), avoirs: num(c.avoirs), refCommande: f.commandeNumero, partenaire: f.partenaire != null ? f.partenaire : !!c.partenaire }));
 }
 function formAvoir(f) {
   const deja = S.data.factures.filter(x => x.type === 'avoir' && x.factureId === f.id).reduce((s, x) => s + num(x.montant), 0), max = Math.max(0, num(f.total) - deja);
@@ -6228,11 +6229,36 @@ async function publierVitrine(manuel) {
   try { await db.collection('vitrine').doc('public').set({ j, x, y, z, w, maj: new Date().toISOString() }, { merge: true }); S.vitPub = { ok: true, j, x, y, z, w }; if (manuel) toast('Vitrine mise à jour'); return true; }
   catch (e) { S.vitPub = { ok: false, j: '' }; if (manuel) toast('La vitrine n\'est pas encore ouverte au public (autorisation à activer).', true); return false; }
 }
+/* v83 : vérification des factures par QR code. Le code secret n'est imprimé que sur la facture ;
+   la vitrine publique ne contient que des empreintes : sans le papier, impossible de retrouver un montant, un client ou un numéro. */
+const B32V = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function secretFacture(f) { const h = await sha('DGV2|' + f.id + '|' + f.numero); let r = ''; for (let i = 0; i < 12; i++) r += B32V[parseInt(h.substr(i * 2, 2), 16) % 32]; return r; }
+const nomCle = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+async function entreeVerif(f, remplacee) {
+  const s = await secretFacture(f), k = (await sha('K|' + s)).slice(0, 10), ks = await sha('E|' + s);
+  const b = new TextEncoder().encode((String(f.numero || '').replace(/^FAC-/, '') + '|' + isoJour(toDate(f.date) || new Date())).slice(0, 32));
+  let e = ''; for (let i = 0; i < b.length; i++) e += (b[i] ^ parseInt(ks.substr(i * 2, 2), 16)).toString(16).padStart(2, '0');
+  const a = (await sha('A|' + s + '|' + Math.round(num(f.total)))).slice(0, 8), n = (await sha('N|' + s + '|' + nomCle(f.clientNom))).slice(0, 6);
+  return [k, e, a, n, remplacee ? 1 : 0].join('|');
+}
+async function verifTexte() {
+  const F = (S.data.factures || []).filter(x => x.type === 'facture' && x.numero).sort((a, b) => (toDate(b.date) || 0) - (toDate(a.date) || 0)).slice(0, 1000), C = S.verifCache || (S.verifCache = {}), L = [];
+  for (const f of F) { const c = S.data.commandes.find(x => x.id === f.commandeId), r = !!(c && c.factureId && c.factureId !== f.id), cle = f.id + '|' + f.total + '|' + r; if (!C[cle]) C[cle] = await entreeVerif(f, r); L.push(C[cle]); }
+  return L.join('\n');
+}
+async function publierVerif() {
+  if (!estAdmin() || !S.vitPub || S.vitPub.ok !== true || S.verifEnCours || !window.crypto || !crypto.subtle) return;
+  S.verifEnCours = true;
+  try { const v = await verifTexte(); if (v !== (S.vitPub.v || '')) { await db.collection('vitrine').doc('public').set({ v, vm: new Date().toISOString() }, { merge: true }); S.vitPub = Object.assign({}, S.vitPub, { v }); } }
+  catch (e) { console.warn('vérification des factures', e); } finally { S.verifEnCours = false; }
+}
 let vitMinuterie = 0;
 /* Après une modification faite par un responsable, la vitrine se met à jour toute seule (jamais pendant le chargement des données) */
 function vitrineSuivre() {
   if (!estAdmin() || !S.vitPub || S.vitPub.ok !== true || !S.vitPret) return;
   clearTimeout(vitMinuterie); vitMinuterie = setTimeout(() => {
+    publierVerif();
     if (!S.data.produits.length || vitAJour()) return;
     /* Garde-fou : si deux versions de l'application se réécrivent l'une l'autre, on s'arrête après 5 publications en 2 minutes */
     const t = Date.now(); S.vitEcr = (S.vitEcr || []).filter(x => t - x < 120000);
@@ -7072,7 +7098,9 @@ function imprimer(type, c, p) {
       (type === 'facture' ? bandeSig({ etabli: c.par || S.profil.nom, cachet: 'caisse', dg: true, client: 'Le client', clientNom: c.clientNom }) : bandeSig({ etabli: c.createdByNom || c.par || S.profil.nom, cachet: 'admin', dg: false, client: 'Le client (bon pour accord)', clientNom: c.clientNom }));
   }
   const legal = type === 'facture' || type === 'devis' ? [e.mentionFiscale, e.banque ? 'Banque : ' + e.banque : ''].filter(Boolean).map(esc).join(' · ') : '';
-  const wave = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
+  const verifB = type === 'facture' && c.__verif ? '<div class="doc-verif"><img alt="Code de vérification de la facture" src="' + c.__verif.img + '"><div><b>Facture authentique ?</b><br>Scannez ce code : la page officielle de ' + esc(e.nom || 'DG Imprimerie') + ' confirme la facture et son montant.<br>Code : <b class="ctl">' + esc(c.__verif.s.replace(/(.{4})(?=.)/g, '$1-')) + '</b></div></div>' : '';
+  const wave0 = (type === 'facture' || type === 'devis') && lienWave() && S.waveQrImg ? '<div class="doc-wave"><img alt="QR code Wave Business" src="' + S.waveQrImg + '"><div><b>Payez par Wave</b><br>Ouvrez Wave, appuyez sur « Scanner » et visez ce code.<br>' + esc(e.nom) + ' · Wave Business</div></div>' : '';
+  const wave = verifB || wave0 ? '<div class="doc-qrs pdf-bloc">' + verifB + wave0 + '</div>' : '';
   const micro = fm ? '<div class="fm-micro" aria-hidden="true">' + esc(((e.nom || 'DG Imprimerie') + ' · ' + (type === 'recu' ? ref.replace(/^Reçu n° /, '') + ' · ' + fcfa(p.montant) : (c.numero || '') + ' · ' + fcfa(c.total)) + ' · ' + (c.clientNom || '') + ' · ').toUpperCase().repeat(30)) + '</div>' : '';
   $('#print-root').innerHTML = '<div class="doc' + (fm ? ' fm fm-' + fm : '') + '">' + (fm ? FM_DECO(fm, c, type) : '') + tete + corps + wave + (legal ? '<p class="doc-legal">' + legal + '</p>' : '') + micro + '<div class="doc-pied">' + esc(e.pied) + '</div></div>';
   if (c.__rendu) return;

@@ -325,6 +325,9 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
 .bl-g{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:6px;margin-top:6px;align-items:end}.bl-g label{display:flex;flex-direction:column;gap:2px;margin:0;font-weight:600}.bl-g small{font-size:11px;color:#777}
 .bl-rv{grid-column:1/-1;flex-direction:row!important;align-items:center;gap:6px!important}.bl-rv input{width:auto}
 .bl-x{position:absolute;top:8px;right:8px;border:0;background:none;color:#aaa;font-size:16px;cursor:pointer}
+.vf-ok,.vf-ko,.vf-av{border-radius:14px;padding:14px 16px;margin:12px 0;font-size:15px;line-height:1.45}
+.vf-ok{background:#E8F5E9;color:#1b5e20;border:1.5px solid #2e7d32}.vf-ko{background:#FDECEC;color:#8e1515;border:1.5px solid #c62828}.vf-av{background:#FFF4E0;color:#7a4500;border:1.5px solid #F5A623}
+.vf-ok b,.vf-ko b,.vf-av b{display:block;font-size:17px;margin-bottom:2px}.vf-code{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -460,7 +463,7 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     if (!L.some(function (x) { return x[0] === onglet; })) onglet = L[0][0];
     document.body.setAttribute('data-vue', onglet); diapo(); tuiles(); menuBas(L);
     $('#onglets').innerHTML = L.map(function (x) { return '<button role="tab" data-o="' + x[0] + '" aria-selected="' + (onglet === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('');
-    $('#pied').innerHTML = '<p><b>' + esc(D.nom || 'DG Imprimerie') + '</b></p>' + (D.adresse ? '<p>' + esc(D.adresse) + '</p>' : '') + (D.tel ? '<p>WhatsApp : ' + esc(D.tel) + '</p>' : '') + (D.horaires ? '<p>' + esc(D.horaires) + '</p>' : '') + reseaux();
+    $('#pied').innerHTML = '<p><b>' + esc(D.nom || 'DG Imprimerie') + '</b></p>' + (D.adresse ? '<p>' + esc(D.adresse) + '</p>' : '') + (D.tel ? '<p>WhatsApp : ' + esc(D.tel) + '</p>' : '') + (D.horaires ? '<p>' + esc(D.horaires) + '</p>' : '') + reseaux() + '<p><a href="#verif" style="color:inherit;font-weight:800">Vérifier l\'authenticité d\'une facture</a></p>';
   }
   /* ----- Accueil vivant : images qui défilent, messages de bienvenue, touches d'action, menu du bas ----- */
   var IC = { accueil: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>', prix: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -579,7 +582,8 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
   function vueSuivi() {
     return '<div class="rub"><h2>' + esc(T('suivi')) + '</h2></div><form class="sim" id="f-sv"><label for="sv-n">' + esc(T('svNum')) + '</label><input id="sv-n" name="n" maxlength="24" autocapitalize="characters" autocomplete="off" required>' +
       '<label for="sv-t">' + esc(T('svTel')) + '</label><input id="sv-t" name="t" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required>' +
-      '<button class="cmd" type="submit">' + esc(T('svVoir')) + '</button><div id="sv-r" role="status"></div><small>' + esc(T('svNote')) + '</small></form>';
+      '<button class="cmd" type="submit">' + esc(T('svVoir')) + '</button><div id="sv-r" role="status"></div><small>' + esc(T('svNote')) + '</small></form>' +
+      '<p style="text-align:center;margin:14px 0"><a href="#verif" style="font-weight:800">Vérifier l\'authenticité d\'une facture ›</a></p>';
   }
   function suivre(f) {
     var e = (D.sv || {})[cleSuivi(f.n.value, String(f.t.value || '').replace(/\D/g, ''))], z = $('#sv-r');
@@ -777,7 +781,7 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     cadre();
     $('#vue').innerHTML = onglet === 'prix' ? vuePrix() : onglet === 'livres' ? vueLivres() : onglet === 'travaux' ? vueTravaux() : onglet === 'ecoles' ? vueEcoles() : onglet === 'projet' ? vueProjet() : onglet === 'simul' ? vueSimul() : onglet === 'suivi' ? vueSuivi() : onglet === 'commande' ? vueCommande() : onglet === 'bon' ? vueBon() : onglet === 'boutique' ? vueBoutique() : vueAccueil();
   }
-  function fermerVis() { $('#vis-racine').innerHTML = ''; document.body.style.overflow = ''; if (/^#t=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+  function fermerVis() { $('#vis-racine').innerHTML = ''; document.body.style.overflow = ''; if (/^#(t=|verif)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
   function ouvrir(id) {
     var x = (D.travaux || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
     var c = wa(bonjour() + 'je souhaite commander : ' + x.t + '.\n' + ici(x.id));
@@ -808,8 +812,48 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { bulle(T('copie')); }, function () { bulle(u); });
     else bulle(u);
   }
+  /* Vérification d'une facture : le code secret vient du QR imprimé sur la facture ; la vitrine ne contient que des empreintes */
+  var B32V = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function sha(t) { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+  function nomCle(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  var VF = { liste: null };
+  function verifOuvrir(code) {
+    var tel = (D && D.tel) || '07 48 83 01 52';
+    $('#vis-racine').innerHTML = '<div class="vis" role="dialog" aria-modal="true" aria-label="Vérifier une facture"><div class="vis-c dv"><button class="vis-x" data-x aria-label="Fermer">×</button><form class="vis-t" id="f-vf"><h2>Vérifier une facture</h2>' +
+      '<p style="margin:0 0 8px">Scannez le code QR de la facture, ou tapez le code imprimé à côté (12 caractères).</p><label for="vf-c">Code de la facture</label><input id="vf-c" class="vf-code" maxlength="20" autocomplete="off" value="' + esc(code) + '" placeholder="XXXX-XXXX-XXXX">' +
+      '<button class="cmd" type="submit">Vérifier</button><div id="vf-r" aria-live="polite"></div><small>Rien n\'est enregistré. Le nom du client et le montant ne sont jamais affichés : c\'est vous qui les comparez avec la facture. Question ? ' + esc(tel) + '</small></form></div></div>';
+    document.body.style.overflow = 'hidden';
+    var f = $('#f-vf'), r = $('#vf-r');
+    f.onsubmit = function (e) {
+      e.preventDefault(); var s = String($('#vf-c').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (s.length !== 12 || s.split('').some(function (ch) { return B32V.indexOf(ch) < 0; })) { r.innerHTML = '<div class="vf-ko"><b>Code incorrect</b>Le code compte 12 caractères (lettres et chiffres), par exemple ABCD-EFGH-JKLM.</div>'; return; }
+      r.innerHTML = '<p>Vérification…</p>';
+      (VF.liste ? Promise.resolve(VF.liste) : fetch(SOURCE + '?mask.fieldPaths=v', { cache: 'no-store' }).then(function (x) { return x.json(); }).then(function (doc) { VF.liste = String(((doc.fields || {}).v || {}).stringValue || '').split('\n'); return VF.liste; }))
+        .then(function (L) { return sha('K|' + s).then(function (k) { k = k.slice(0, 10); var e2 = L.filter(function (x) { return x.indexOf(k + '|') === 0; })[0]; return e2 ? sha('E|' + s).then(function (ks) { return { p: e2.split('|'), ks: ks }; }) : null; }); })
+        .then(function (o) {
+          if (!o) { r.innerHTML = '<div class="vf-ko"><b>Facture non reconnue</b>Ce code ne correspond à aucune facture de ' + esc((D && D.nom) || 'DG Imprimerie') + '. Si la facture date d\'aujourd\'hui, réessayez dans quelques heures. Sinon, elle n\'est peut-être pas authentique : appelez le ' + esc(tel) + '.</div>'; return; }
+          var e3 = o.p[1], t = '';
+          for (var i = 0; i < e3.length / 2; i++) t += String.fromCharCode(parseInt(e3.substr(i * 2, 2), 16) ^ parseInt(o.ks.substr(i * 2, 2), 16));
+          var q = t.split('|'), d = String(q[1] || '').split('-').reverse().join('/');
+          r.innerHTML = '<div class="vf-ok"><b>✓ Facture authentique</b>N° FAC-' + esc(q[0]) + ' · émise le ' + esc(d) + ' par ' + esc((D && D.nom) || 'DG Imprimerie') + '.</div>' +
+            (o.p[4] === '1' ? '<div class="vf-av"><b>⚠ Facture remplacée</b>Une nouvelle facture a été faite à la place de celle-ci. Demandez la facture la plus récente.</div>' : '') +
+            '<label for="vf-m">Contrôlez le montant : tapez le TOTAL écrit sur la facture</label><input id="vf-m" inputmode="numeric" placeholder="Ex. : 10 426"><label for="vf-n">Nom du client sur la facture (facultatif)</label><input id="vf-n" autocomplete="off"><button class="sec" type="button" id="vf-b">Contrôler</button><div id="vf-r2" aria-live="polite"></div>';
+          $('#vf-b').onclick = function () {
+            var m = String($('#vf-m').value || '').replace(/[^0-9]/g, ''), n = $('#vf-n').value, r2 = $('#vf-r2');
+            if (!m) { r2.innerHTML = '<div class="vf-av">Tapez le total indiqué sur la facture.</div>'; return; }
+            Promise.all([sha('A|' + s + '|' + parseInt(m, 10)), n.trim() ? sha('N|' + s + '|' + nomCle(n)) : Promise.resolve('')]).then(function (h) {
+              var okM = h[0].slice(0, 8) === o.p[2], okN = !n.trim() || h[1].slice(0, 6) === o.p[3];
+              r2.innerHTML = okM && okN ? '<div class="vf-ok"><b>✓ Montant conforme' + (n.trim() ? ' et nom conforme' : '') + '</b>La facture n\'a pas été modifiée.</div>'
+                : '<div class="vf-ko"><b>✗ ' + (!okM ? 'Le montant ne correspond pas' : 'Le nom ne correspond pas') + '</b>La facture a peut-être été modifiée. Vérifiez la saisie, sinon appelez le ' + esc(tel) + '.</div>';
+            });
+          };
+        }).catch(function () { r.innerHTML = '<div class="vf-ko"><b>Vérification impossible</b>Pas de connexion internet. Réessayez.</div>'; });
+    };
+    if (code) f.onsubmit(new Event('submit')); else $('#vf-c').focus();
+  }
   function selonAdresse() {
-    var h = location.hash, m = /^#t=(.+)$/.exec(h);
+    var h = location.hash, m = /^#t=(.+)$/.exec(h), mv = /^#verif(?:=(.*))?$/.exec(h);
+    if (mv) { vue(); verifOuvrir(decodeURIComponent(mv[1] || '')); return; }
     if (m) { onglet = 'travaux'; vue(); ouvrir(decodeURIComponent(m[1])); return; }
     if (['#prix', '#livres', '#travaux', '#ecoles', '#projet', '#simul', '#suivi', '#commande', '#boutique', '#accueil'].indexOf(h) >= 0) onglet = h.slice(1);
     var mb = /^#bon(?:\?(.*))?$/.exec(h); if (mb) { onglet = 'bon'; try { var qs = new URLSearchParams(mb[1] || ''); BON.nom = String(qs.get('n') || '').slice(0, 60); } catch (x) { /* rien */ } }

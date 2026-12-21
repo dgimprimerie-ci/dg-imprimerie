@@ -2765,3 +2765,6 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .fja4-rem{border:1px solid #bbb;border-radius:8px;min-height:60px;padding:8px 10px;margin-top:12px;font-weight:700}
 .fja4-sig{display:flex;justify-content:space-between;margin-top:26px;gap:20px}.fja4-sig div{flex:1;border-top:1px solid #111;padding-top:4px;text-align:center;font-size:9.5pt}
 .saut-page{break-after:page;page-break-after:always;height:0}
+/* v83 : QR de vérification des factures */
+.doc-qrs{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;break-inside:avoid}.doc-qrs .doc-wave{margin-top:0}
+.doc-verif{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #111;border-radius:8px;font-size:10pt;line-height:1.4;break-inside:avoid;width:fit-content;max-width:340px}.doc-verif img{width:26mm;height:26mm;image-rendering:pixelated}.doc-verif .ctl{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}
