@@ -6586,6 +6586,12 @@ function ouvrirScan(gen) {
     if (u) { const f = ficheDe(uid), p = pointageDe(uid, jourTravail()); z.className = 'scan-res ' + (u.actif !== false ? 'ok' : 'ko'); z.innerHTML = '<b>' + esc(u.nom) + '</b>' + esc((f.poste || ROLES[u.role] || '') + ' · ' + m + ' · ' + (u.actif === false ? 'compte désactivé' : p && p.arrivee ? 'présent depuis ' + hm(toDate(p.arrivee)) : 'pas encore pointé aujourd\'hui')) + (peut('pointage') && estAdmin() ? '<button class="btn btn-clair btn-petit" data-act="ptg-scan" style="margin-top:8px">' + I('horloge') + 'Pointer cette carte</button>' : ''); return; }
     const n = norm(t.replace(/^DGC\|/, '')), c = S.data.commandes.find(x => norm(x.numero) === n || x.id === t.replace(/^DGC\|/, ''));
     if (c && peut('commandes')) { arret = true; fermerTout(); detailCommande(c.id); return; }
+    /* v86 : lien de l'imprimerie (espace visiteur, catalogue…) : ouverture directe, sans bouton à toucher */
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    if (t.indexOf(base) === 0 || /^https:\/\/dgimprimerie-ci\.github\.io\/dg-imprimerie\//i.test(t)) {
+      z.className = 'scan-res ok'; z.innerHTML = '<b>' + (/\/v(\.html)?([?#]|$)|vitrine\.html/.test(t) ? 'Espace visiteur' : 'Lien de l\'imprimerie') + '</b>Ouverture…';
+      setTimeout(() => location.assign(t), 450); return;
+    }
     if (/^https?:\/\//i.test(t)) { z.className = 'scan-res info'; z.innerHTML = '<b>Lien</b><span style="word-break:break-all">' + esc(t.slice(0, 120)) + '</span><a class="btn btn-clair btn-petit" style="margin-top:8px" target="_blank" rel="noopener" href="' + esc(t) + '">' + I('chevron') + 'Ouvrir le lien</a>'; return; }
     z.className = 'scan-res ko'; z.textContent = 'Code inconnu : ' + t.slice(0, 60);
   };
