@@ -12,6 +12,7 @@
 <meta property="og:image" content="https://dgimprimerie-ci.github.io/dg-imprimerie/dg-icone-512.png">
 <link rel="icon" href="dg-icone-192.png">
 <link rel="apple-touch-icon" href="dg-icone-180.png">
+<link rel="manifest" href="vitrine.webmanifest">
 <style>
 @font-face{font-family:Archivo;font-weight:400;font-display:swap;src:url(archivo-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Archivo;font-weight:600;font-display:swap;src:url(archivo-latin-600-normal.woff2) format("woff2")}
@@ -334,6 +335,11 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
 .rech-r h3{font-size:15px;margin:18px 0 8px;color:#a35f00;text-transform:uppercase;letter-spacing:.5px}
 .rech-v{background:#fff6e6;border-radius:16px;padding:16px;text-align:center}
 .rech input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.en-rech #tu,.en-rech #onglets{display:none}
+.ins{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:40;max-width:520px;margin:0 auto;background:#fff;color:#111;border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,.28);padding:14px;display:flex;gap:12px;align-items:center;animation:insIn .35s ease;border:2px solid #F5A623}
+.ins img{width:52px;height:52px;border-radius:14px;flex:none}.ins b{display:block;font-size:15.5px;line-height:1.25}.ins p{margin:3px 0 0;font-size:13px;color:#555;line-height:1.35}
+.ins-a{display:flex;gap:8px;margin-top:10px}.ins-a button{border:0;border-radius:12px;font:inherit;font-weight:800;font-size:14px;padding:9px 14px;cursor:pointer}.ins-ok{background:#111;color:#fff}.ins-no{background:#f1f1f1;color:#111}
+.ins-ios b{display:inline;font-size:inherit}.ins-ios{margin-top:8px;font-size:13px;background:#fff6e6;border-radius:10px;padding:8px 10px;line-height:1.45}
+@keyframes insIn{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -889,6 +895,30 @@ html[dir=rtl] .au-mini{left:auto;right:12px}
     i.onkeydown = function (e) { if (e.key === 'Escape') { i.value = ''; rechercher(''); } };
     x.onclick = function () { i.value = ''; rechercher(''); i.focus(); };
   })();
+  /* Proposition « garder DG Imprimerie sur l'écran d'accueil » (une fois tous les 10 jours, jamais dans l'appli installée) */
+  var INS = { ev: null, vu: false };
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INS.ev = e; });
+  function insProposer() {
+    if (INS.vu || document.querySelector('.ins') || document.querySelector('.vis')) return;
+    var deja = 0; try { deja = +localStorage.getItem('dg-vit-ins') || 0; } catch (e) {}
+    if ((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone || Date.now() - deja < 10 * 864e5) return;
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!INS.ev && !ios && !/android/i.test(navigator.userAgent)) return;
+    INS.vu = true;
+    var d = document.createElement('div'); d.className = 'ins'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Ajouter à l\'écran d\'accueil');
+    d.innerHTML = '<img src="dg-icone-192.png" alt=""><div style="flex:1"><b>Gardez DG Imprimerie sur votre téléphone</b><p>Une icône sur votre écran d\'accueil : la prochaine fois, plus besoin de scanner.</p><div class="ins-a"><button class="ins-ok" type="button">Ajouter</button><button class="ins-no" type="button">Plus tard</button></div><div class="ins-ios" hidden></div></div>';
+    document.body.appendChild(d);
+    var fin = function () { try { localStorage.setItem('dg-vit-ins', String(Date.now())); } catch (e) {} d.remove(); };
+    d.querySelector('.ins-no').onclick = fin;
+    d.querySelector('.ins-ok').onclick = function () {
+      if (INS.ev) { INS.ev.prompt(); INS.ev.userChoice.then(fin, fin); INS.ev = null; return; }
+      var t = d.querySelector('.ins-ios'); t.hidden = false;
+      t.innerHTML = ios ? 'Touchez le bouton <b>Partager</b> (carré avec une flèche) en bas de l\'écran, puis <b>« Sur l\'écran d\'accueil »</b>.' : 'Touchez les <b>trois points ⋮</b> en haut à droite, puis <b>« Ajouter à l\'écran d\'accueil »</b>.';
+      this.textContent = 'Compris'; this.onclick = fin;
+    };
+  }
+  setTimeout(insProposer, 25000);
+  window.addEventListener('scroll', function sc() { if (scrollY > innerHeight * 1.5) { window.removeEventListener('scroll', sc); setTimeout(insProposer, 1500); } }, { passive: true });
   function selonAdresse() {
     var h = location.hash, m = /^#t=(.+)$/.exec(h), mv = /^#verif(?:=(.*))?$/.exec(h);
     if (mv) { vue(); verifOuvrir(decodeURIComponent(mv[1] || '')); return; }
