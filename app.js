@@ -6588,8 +6588,8 @@ function ouvrirScan(gen) {
     if (c && peut('commandes')) { arret = true; fermerTout(); detailCommande(c.id); return; }
     /* v86 : lien de l'imprimerie (espace visiteur, catalogue…) : ouverture directe, sans bouton à toucher */
     const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-    if (t.indexOf(base) === 0 || /^https:\/\/dgimprimerie-ci\.github\.io\/dg-imprimerie\//i.test(t)) {
-      z.className = 'scan-res ok'; z.innerHTML = '<b>' + (/\/v(\.html)?([?#]|$)|vitrine\.html/.test(t) ? 'Espace visiteur' : 'Lien de l\'imprimerie') + '</b>Ouverture…';
+    if (t.indexOf(base) === 0 || /^https?:\/\/dgimprimerie-ci\.github\.io(\/|$)/i.test(t)) {
+      z.className = 'scan-res ok'; z.innerHTML = '<b>' + (/\/v(\.html)?([?#]|$)|vitrine\.html|^https?:\/\/dgimprimerie-ci\.github\.io\/?([?#].*)?$/i.test(t) ? 'Espace visiteur' : 'Lien de l\'imprimerie') + '</b>Ouverture…';
       setTimeout(() => location.assign(t), 450); return;
     }
     if (/^https?:\/\//i.test(t)) { z.className = 'scan-res info'; z.innerHTML = '<b>Lien</b><span style="word-break:break-all">' + esc(t.slice(0, 120)) + '</span><a class="btn btn-clair btn-petit" style="margin-top:8px" target="_blank" rel="noopener" href="' + esc(t) + '">' + I('chevron') + 'Ouvrir le lien</a>'; return; }
