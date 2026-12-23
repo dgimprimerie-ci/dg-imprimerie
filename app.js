@@ -535,6 +535,7 @@ function ecouter() {
   });
   S.unsub.push(db.collection('parametres').doc('entreprise').onSnapshot(d => { S.params = d.exists ? d.data() : {}; majWaveQr(); rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('grille').onSnapshot(d => { S.grille = d.exists ? d.data() : null; }, () => {}));
+  S.unsub.push(db.collection('parametres').doc('fonds').onSnapshot(d => { S.fondsP = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('securite').onSnapshot(d => { S.secu = d.exists ? d.data() : {}; if (S.route === 'pdg' && S.pdgOk && !enSaisie()) page(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('graphique').onSnapshot(d => { S.graphique = d.exists ? d.data() : { items: [] }; rafraichir(); }, () => {}));
@@ -868,7 +869,7 @@ function bilanHtml() {
   const auj = debutJour(new Date()), mois = debutMois(new Date()), il7 = new Date(auj.getTime() - 6 * 864e5);
   const enc = S.data.paiements.filter(p => datePay(p) >= auj).reduce((s, p) => s + num(p.montant), 0);
   const ca = actives().filter(c => toDate(c.createdAt) >= auj).reduce((s, c) => s + num(c.total), 0);
-  const so = soldesComptes(), dispo = COMPTES.reduce((s, c) => s + so[c].solde, 0), det = COMPTES.filter(c => so[c].solde).map(c => (c === 'Caisse espèces' ? 'Espèces' : c) + ' ' + fcfa(so[c].solde).replace(/\sF$/, ''));
+  const so = soldesComptes(), fm = voitFonds() && fondsLive() ? Math.max(0, fondsMat().solde) : 0, dispo = COMPTES.reduce((s, c) => s + so[c].solde, 0) - fm, det = (fm ? ['hors fonds du matériel ' + fcfa(fm).replace(/\sF$/, '')] : []).concat(COMPTES.filter(c => so[c].solde).map(c => (c === 'Caisse espèces' ? 'Espèces' : c) + ' ' + fcfa(so[c].solde).replace(/\sF$/, '')));
   const imp = actives().filter(c => reste(c) > 0), rst = imp.reduce((s, c) => s + reste(c), 0), fact = actives().reduce((s, c) => s + num(c.total), 0);
   const depJ = S.data.depenses.filter(d => dateDep(d) >= auj).reduce((s, d) => s + num(d.montant), 0), depM = S.data.depenses.filter(d => dateDep(d) >= mois).reduce((s, d) => s + num(d.montant), 0), dep7 = S.data.depenses.filter(d => dateDep(d) >= il7).reduce((s, d) => s + num(d.montant), 0);
   const e = dispo < 0 ? ['def', 'Caisse en déficit'] : !dispo ? ['vide', 'Caisse vide'] : dispo < dep7 ? ['tendue', 'Caisse tendue'] : ['ok', 'Caisse saine'];
@@ -896,6 +897,7 @@ function anneauCommandes(cours) {
     '<div class="anneau-l">' + G.map(g => '<div><i style="background:' + g[2] + '"></i><span>' + g[0] + '</span><b>' + g[1] + '</b></div>').join('') + '</div></div>';
 }
 PAGES.tableau = function () {
+  try { fondsResume(); } catch (e) { /* rien */ }
   const auj = debutJour(new Date()), mois = debutMois(new Date());
   const pay = S.data.paiements;
   const jour = pay.filter(p => toDate(p.date) >= auj).reduce((s, p) => s + num(p.montant), 0);
@@ -920,7 +922,7 @@ PAGES.tableau = function () {
   const TK = touchesHtml();
   return '<div class="acc-m acc-m-' + M + '"><div class="acc-haut">' + enteteHtml() + coteAccHtml(AL) + '</div>' +
     (A.length ? '<div class="acc-act n' + A.length + '">' + A.map(a => '<button class="acc-b ' + a.c + '" data-act="acc-action" data-k="' + a.k + '">' + I(a.ic) + '<span>' + a.lib + '</span>' + (a.plus ? '<i aria-hidden="true">+</i>' : '') + '</button>').join('') + '</div>' : '') +
-    carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') + semaineHtml() +
+    carteDemandes() + (acc().chiffres !== false ? bilanHtml() : '') + fondsAccueilHtml() + semaineHtml() +
     (RP => '<div class="acc-duo' + (RP ? '' : ' solo') + '"><div class="acc-bloc">' + suiviHtml(cours, duJour, AL, M) + '</div>' + RP + '</div>')(rappelsCarteHtml()) + TK +
     tuilesAccueil() + murHtml() + railHtml() +
     cartePromotion() + encadreAbonnements(true) + '<div class="grille acc-trav">' +
@@ -1168,7 +1170,7 @@ function detailCommande(id) {
     (c.notes ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Notes :</b> ' + esc(c.notes) + '</div>' : '') +
     ((c.livraisons || []).length ? '<div class="info" style="background:var(--pale2);color:var(--texte)"><b>Remises :</b>' + c.livraisons.map(x => '<div>' + esc(x.bl || '') + ' · ' + dhfmt(new Date(x.le)) + ' · ' + x.lignes.map(y => fq(y.qte) + ' ' + esc(y.designation)).join(', ') + ' · reçu par ' + esc(x.recuPar) + (x.signature ? ' · signé' : '') + '</div>').join('') + '</div>' : '') +
     '<details class="cpt-sec hi-dos"><summary><b>Historique du dossier</b><span>' + evenements([c]).length + ' opération(s)</span></summary><div class="cpt-sec-c hi-l">' + (evenements([c]).map(e => evtHtml(e, false)).join('') || '<p class="muet">Aucune opération.</p>') + '</div></details>' +
-    (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + (p.reference ? ' · réf. ' + esc(p.reference) : '') + (p.annule ? ' · <b style="color:var(--rouge)">annulé</b>' : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + (p.preuve && p.preuve.id ? ' · <a href="' + lienDoc(p.preuve) + '" target="_blank" rel="noopener">preuve</a>' : '') + '</div></div><div style="display:flex;gap:4px">' + (num(p.montant) > 0 ? '<button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' : '') + (estAdmin() && num(p.montant) > 0 && !p.annule ? '<button class="btn-icone" data-annul-pay="' + p.id + '" aria-label="Annuler ce paiement" title="Annuler (avec motif)">' + I('x') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') +
+    fondsCmdHtml(c) + (!devis && argent ? '<h3 style="font-size:15px;margin:6px 0 8px">Paiements</h3>' + (pays.length ? pays.map(p => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + fcfa(p.montant) + '</b> <span class="muet">· ' + esc(p.mode) + (p.note ? ' · ' + esc(p.note) : '') + (p.reference ? ' · réf. ' + esc(p.reference) : '') + (p.annule ? ' · <b style="color:var(--rouge)">annulé</b>' : '') + '</span><div class="muet">' + dhfmt(toDate(p.date)) + ' · ' + esc(p.par || '') + (p.preuve && p.preuve.id ? ' · <a href="' + lienDoc(p.preuve) + '" target="_blank" rel="noopener">preuve</a>' : '') + '</div></div><div style="display:flex;gap:4px">' + (num(p.montant) > 0 ? '<button class="btn-icone" data-recu="' + p.id + '" aria-label="Imprimer le reçu" title="Reçu">' + I('imprimer') + '</button>' : '') + (estAdmin() && num(p.montant) > 0 && !p.annule ? '<button class="btn-icone" data-annul-pay="' + p.id + '" aria-label="Annuler ce paiement" title="Annuler (avec motif)">' + I('x') + '</button>' : '') + '</div></div>').join('') : '<p class="muet" style="margin:0 0 10px">Aucun paiement enregistré.</p>') +
       ((c.preuvesAttente || []).length ? '<div class="info" style="margin-top:10px"><b>En attente de vérification :</b>' + c.preuvesAttente.map(w => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px"><span>' + fcfa(w.montant) + ' · ' + esc(w.mode) + (w.reference ? ' · réf. ' + esc(w.reference) : '') + '</span><span style="display:flex;gap:4px"><button class="btn btn-clair btn-petit" data-rej-w="' + esc(w.id) + '">Rejeter</button><button class="btn btn-vert btn-petit" data-conf-w="' + esc(w.id) + '">Confirmer</button></span></div>').join('') + '</div>' : '') : '');
   const pied = [];
   /* une fois la facture émise, seul le PDG modifie la commande puis refait la facture */
@@ -1541,6 +1543,7 @@ function periode(p) {
   return new Date(2000, 0, 1);
 }
 PAGES.caisse = function () {
+  try { fondsResume(); } catch (e) { /* rien */ }
   const d0 = periode(S.f.caisseP);
   const pay = S.data.paiements.filter(p => toDate(p.date) >= d0), dep = S.data.depenses.filter(p => toDate(p.date) >= d0);
   const ent = pay.reduce((s, p) => s + num(p.montant), 0), sor = dep.reduce((s, p) => s + num(p.montant), 0);
@@ -1550,7 +1553,7 @@ PAGES.caisse = function () {
   const clo = S.data.clotures.slice(0, 7);
   return entete('Caisse & dépenses', 'Encaissements et sorties d\'argent', btn('Clôture du jour', 'cloture', 'btn-noir', 'ok') + btn('Nouvelle dépense', 'nouvelle-depense', 'btn-orange', 'plus')) +
     '<div class="puces" style="margin-bottom:14px">' + [['jour', 'Aujourd\'hui'], ['semaine', '7 derniers jours'], ['mois', 'Ce mois'], ['tout', 'Tout']].map(x => '<button class="puce' + (S.f.caisseP === x[0] ? ' actif' : '') + '" data-act="caisse-p" data-k="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
-    '<div class="grille g3" style="margin-bottom:16px">' + stat('Entrées', fcfa(ent), pay.length + ' paiement(s)', 'entree', ['#E5F5EC', '#176b3b']) + stat('Sorties (dépenses)', fcfa(sor), dep.length + ' dépense(s)', 'sortieStock', ['#FDECEC', '#a11f1f']) +
+    fondsCaisseHtml() + '<div class="grille g3" style="margin-bottom:16px">' + stat('Entrées', fcfa(ent), pay.length + ' paiement(s)', 'entree', ['#E5F5EC', '#176b3b']) + stat('Sorties (dépenses)', fcfa(sor), dep.length + ' dépense(s)', 'sortieStock', ['#FDECEC', '#a11f1f']) +
     stat('Solde', '<span style="color:' + (ent - sor >= 0 ? 'var(--vert)' : 'var(--rouge)') + '">' + fcfa(ent - sor) + '</span>', 'entrées − sorties', 'caisse', ['#FFF4E0', '#8a4f00']) + '</div>' +
     (Object.keys(parMode).length ? '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Par mode de paiement</h2><div class="puces">' + Object.keys(parMode).sort((a, b) => parMode[b] - parMode[a]).map(m => '<span class="badge b-gris" style="font-size:13px;padding:7px 12px">' + esc(m) + ' : ' + fcfa(parMode[m]) + '</span>').join('') + '</div></div>' : '') +
     (clo.length ? '<div class="carte carte-pad" style="margin-bottom:16px"><h2>Dernières clôtures de caisse</h2>' + clo.map(k => '<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #F0EDE8"><div><b>' + dfmt(new Date(k.jour + 'T00:00')) + '</b> <span class="muet">· par ' + esc(k.par) + '</span><div class="muet">Encaissé ' + fcfa(k.totalEntrees) + ' · dépensé ' + fcfa(k.totalDepenses) + (k.note ? ' · ' + esc(k.note) : '') + '</div></div><div style="display:flex;gap:6px;align-items:center">' + badge(k.ecart === 0 ? 'Juste' : 'Écart ' + (k.ecart > 0 ? '+' : '') + fcfa(k.ecart), k.ecart === 0 ? 'b-vert' : 'b-rouge') + '<button class="btn-icone" data-act="imprimer-cloture" data-id="' + k.id + '" aria-label="Imprimer la clôture">' + I('imprimer') + '</button></div></div>').join('') + '</div>' : '') +
@@ -2842,7 +2845,7 @@ function fabCalc(l) {
     .concat(fins.map(k => [gLib('fin', k).replace(/^./, c => c.toUpperCase()), num(f.fin[k].pu), 'ex']))
     .concat(exts.map(k => [extLib(k), num(f.ext[k].pu), 'ex']))
     .concat(concs.map(k => [gLib('conc', k) + ' (' + (NIV.find(n => n[0] === (f.conc[k].niv || 's')) || NIV[0])[1] + (concParPage(k) ? ', ' + fq(pages) + ' p.' : ', forfait') + ')', num(f.conc[k].pu) * (concParPage(k) ? Math.max(1, pages) : 1), 'f']));
-  l.carac = ''; return l;
+  l.conso = bonConso(b); l.carac = ''; return l;
 }
 function fabSommes(l) {
   const b = l.bon, f = b.fab, pages = num(b.pages), on = o => Object.keys(o).filter(k => o[k].on);
@@ -2931,7 +2934,7 @@ PAGES.grille = function () {
     '<div class="g-nav"><label class="recherche">' + I('loupe') + '<input id="g-q" type="search" placeholder="Chercher un élément (pelliculage, 180 g, spirale…)" aria-label="Chercher un élément de la grille"></label><div class="puces">' + SX.map(x => '<button type="button" class="puce" data-act="g-aller" data-k="' + esc(x.k) + '">' + esc(titreCourt(x.t)) + ' <em>' + x.rows.length + '</em></button>').join('') + '</div></div>' +
     SX.map(sct => '<div class="carte carte-pad g-sec" id="g-s-' + esc(sct.k) + '" data-sec="' + esc(sct.k) + '"><div class="g-h"><h2>' + esc(sct.t) + (sct.perso ? ' <span class="badge b-violet">ajoutée</span>' : '') + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + esc(sct.u) + '</span></h2>' + (sct.perso ? btn('Supprimer la grille', 'g-sup-sec', 'btn-clair btn-petit', 'x', ' data-k="' + esc(sct.k) + '"') : '') + '</div>' +
       (sct.rows.length ? '<div class="g-w"><table class="g-t"><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th>' + esc(c[1]) + '</th>').join('') + (sct.fixe ? '' : '<th class="g-x"></th>') + '</tr></thead><tbody>' +
-      sct.rows.map(r => '<tr data-lib="' + esc(norm(r[1])) + '"><td class="g-l">' + esc(r[1]) + (r[2] ? ' <span class="g-nv">ajouté</span>' : '') + '</td>' + sct.cols.map(c => cell(sct.k, r[0], c[0], gCell(sct.k, r[0], c[0]))).join('') + (sct.fixe ? '' : '<td class="g-x"><button type="button" class="btn-icone" data-act="g-sup" data-s="' + esc(sct.k) + '" data-r="' + esc(r[0]) + '" aria-label="Supprimer ' + esc(r[1]) + '" title="Supprimer (avec motif)">' + I('x') + '</button></td>') + '</tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucun élément pour l\'instant.</p>') +
+      sct.rows.map(r => '<tr data-lib="' + esc(norm(r[1])) + '"><td class="g-l">' + esc(r[1]) + (r[2] ? ' <span class="g-nv">ajouté</span>' : '') + (sct.k === 'conc' ? '' : (n => '<button type="button" class="g-mat' + (n ? ' on' : '') + '" data-act="g-mat" data-s="' + esc(sct.k) + '" data-r="' + esc(r[0]) + '">' + I('stock') + (n ? n + ' matière' + (n > 1 ? 's' : '') : 'Matières') + '</button>')((sct.k === 'int' ? matListe('int|' + r[0] + '|nb').concat(matListe('int|' + r[0] + '|coul')) : matListe(sct.k + '|' + r[0])).filter(m => m && article(m.a)).map(m => m.a).filter((x, i, t) => t.indexOf(x) === i).length)) + '</td>' + sct.cols.map(c => cell(sct.k, r[0], c[0], gCell(sct.k, r[0], c[0]))).join('') + (sct.fixe ? '' : '<td class="g-x"><button type="button" class="btn-icone" data-act="g-sup" data-s="' + esc(sct.k) + '" data-r="' + esc(r[0]) + '" aria-label="Supprimer ' + esc(r[1]) + '" title="Supprimer (avec motif)">' + I('x') + '</button></td>') + '</tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucun élément pour l\'instant.</p>') +
       (sct.fixe ? '<p class="muet g-fixe">' + I('bouclier') + ' Lignes de base du calcul : on change leurs prix, mais on ne les supprime pas.</p>' : '<div class="g-aj">' + btn('Ajouter un élément', 'g-ajout', 'btn-clair btn-petit', 'plus', ' data-s="' + esc(sct.k) + '"') + '</div>') + '</div>').join('') +
     (nSup ? '<div class="carte carte-pad g-sup"><h2>' + I('x') + 'Éléments supprimés <span class="muet" style="font-weight:500;font-size:13px">· ' + nSup + '</span></h2>' + Object.keys(SUP).map(id => { const x = SUP[id]; return '<div class="g-supl"><div><b>' + esc(x.l || id) + '</b><span class="muet"> · ' + esc(x.s || '') + '</span><div class="muet">Motif : ' + esc(x.motif || '') + ' · ' + esc(x.par || '') + (x.le ? ', ' + dhfmt(new Date(x.le)) : '') + '</div></div>' + btn('Restaurer', 'g-rest', 'btn-clair btn-petit', 'actualiser', ' data-id="' + esc(id) + '"') + '</div>'; }).join('') + '</div>' : '') +
     '<div class="actions" style="justify-content:flex-end">' + btn('Revenir aux valeurs de départ', 'g-depart', 'btn-clair', 'actualiser') + btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok') + '</div>';
@@ -3017,6 +3020,140 @@ async function grilleRestaurer(id) {
   delete g.suppr[id]; await grilleEcrire(g, (x.l || 'Élément') + ' restauré', 'Grille des prix : ' + (x.l || id) + ' restauré');
 }
 
+
+/* ============ v92 : matières consommées par chaque commande et fonds du matériel ============ */
+/* Chaque élément de la grille est relié à des articles du stock (grille.mats). Clés : « int|A4|nb » (intérieur, par page imprimée ou par feuille), « couv|p180 », « ass|collage », « mat|carton », « fin|brillant », « <grille ajoutée>|<élément> » (par exemplaire). */
+const nArt = a => norm((a && a.nom) || '');
+function matDefaut(key) {
+  const A = S.data.stock || [], [sec, row, col] = key.split('|'), fmtDe = a => (/\ba3\b/.test(nArt(a)) ? 'A3' : /\ba5\b/.test(nArt(a)) ? 'A5' : /\ba4\b/.test(nArt(a)) ? 'A4' : '');
+  const un = (test, q, extra) => { const a = A.find(test); return a ? [Object.assign({ a: a.id, q: q, auto: 1 }, extra || {})] : []; };
+  const has = (a, ...w) => w.every(x => nArt(a).indexOf(x) >= 0), any = (a, ...w) => w.some(x => nArt(a).indexOf(x) >= 0);
+  if (sec === 'int') {
+    const pap = A.find(a => any(a, 'papier', 'rame') && !any(a, 'photo', 'carton', 'autocollant', 'garde', 'kraft') && (fmtDe(a) === row || (!fmtDe(a) && row === 'A4')))
+      || (row === 'A5' ? A.find(a => any(a, 'papier', 'rame') && !any(a, 'photo', 'carton') && fmtDe(a) !== 'A3') : null);
+    const enc = col === 'coul' ? A.find(a => any(a, 'couleur', 'cyan', 'magenta', 'jaune')) : A.find(a => any(a, 'toner', 'encre', 'noir') && !any(a, 'couleur', 'cyan', 'magenta', 'jaune'));
+    return (pap ? [{ a: pap.id, q: row === 'A5' && fmtDe(pap) !== 'A5' ? 0.5 : 1, u: 'feuille', auto: 1 }] : []).concat(enc ? [{ a: enc.id, q: row === 'A3' ? 2 : 1, u: 'face', auto: 1 }] : []);
+  }
+  if (sec === 'couv') { const g = (row.match(/\d+/) || [''])[0]; return un(a => (row === 'carton' ? any(a, 'carton', 'bristol') : (g && nArt(a).indexOf(g) >= 0 && any(a, 'photo', 'papier', 'carton'))), 1, { f: '' }); }
+  if (sec === 'ass') return { collage: un(a => any(a, 'colle'), 1), spirale: un(a => any(a, 'spirale'), 1), thermique: un(a => any(a, 'thermique'), 1), coin: un(a => any(a, 'agrafe'), 1), cheval: un(a => any(a, 'agrafe'), 2) }[row] || [];
+  if (sec === 'mat') return { carton: un(a => any(a, 'carton') && !any(a, 'photo'), 1), autocollant: un(a => any(a, 'autocollant'), 1), garde: un(a => any(a, 'garde'), 1) }[row] || [];
+  if (sec === 'fin') return { brillant: un(a => any(a, 'pellic', 'film') && any(a, 'brill'), 1), mat: un(a => any(a, 'pellic', 'film') && has(a, 'mat'), 1), plastif: un(a => any(a, 'plastif', 'pochette'), 1) }[row] || [];
+  return [];
+}
+const matListe = key => { const G = (S.grille || {}).mats || {}; return G[key] !== undefined ? (G[key] || []) : matDefaut(key); };
+const matAuto = key => { const G = (S.grille || {}).mats || {}; return G[key] === undefined; };
+/* consommation d'une ligne du bon (impression simple ou fiche de fabrication) : { articleId: quantité } */
+function bonConso(b) {
+  const c = {}, pages = Math.max(0, num(b.pages)), ex = Math.max(0, num(b.ex)), fe = feuilles(pages, b.rv === 'oui');
+  const add = (key, fmt, parEx) => matListe(key).forEach(m => { if (!m || !article(m.a) || !(num(m.q) > 0)) return; if (m.f && fmt && m.f !== fmt) return; const n = parEx ? ex : m.u === 'face' ? pages * ex : fe * ex; c[m.a] = Math.round(((c[m.a] || 0) + num(m.q) * n) * 100) / 100; });
+  if (b.type === 'nb' || b.type === 'coul') { add('int|A4|' + b.type, 'A4'); return c; }
+  const f = b.fab; if (!f) return c;
+  add('int|' + f.fmt + '|' + f.coul, f.fmt);
+  if (f.couv && f.couv.on) add('couv|' + f.couv.pap, f.couv.fmt, true);
+  const T = fabDe(b); if (T) add('ass|' + T[2], f.fmt, true);
+  Object.keys(f.mat || {}).filter(k => f.mat[k].on).forEach(k => add('mat|' + k, f.mat[k].fmt, true));
+  Object.keys(f.fin || {}).filter(k => f.fin[k].on).forEach(k => add('fin|' + k, f.fmt, true));
+  Object.keys(f.ext || {}).filter(k => f.ext[k].on).forEach(id => add(id, f.fmt, true));
+  return c;
+}
+/* coût matière d'une ligne, figé à l'enregistrement : articles × prix de revient (achat + transport) ; sinon estimation (taux de la grille) pour l'impression et la reliure */
+function coutMatDe(l, montant) {
+  const ids = Object.keys(l.conso || {}).filter(id => article(id) && num(l.conso[id]) > 0);
+  if (ids.length) { const d = ids.map(id => { const a = article(id); return [id, a.nom, Math.round(num(l.conso[id]) * 100) / 100, a.unite || '', Math.round(puArticle(a) * 100) / 100]; }); return { m: Math.round(d.reduce((t, x) => t + x[2] * x[4], 0)), d, est: false }; }
+  const fam = l.famille || familleDe(l), pct = num((grille().reserve || {}).pct) || 25;
+  if ((fam === 'A' || fam === 'C') && num(montant) > 0 && !/^Livraison · |^Frais supplémentaires$/.test(l.designation || '')) return { m: Math.round(num(montant) * pct / 100), d: [], est: true };
+  return { m: 0, d: [], est: false };
+}
+const uPl = (u, q) => { u = String(u || ''); return num(q) >= 2 && u.length > 2 && !/[sx]$/.test(u) ? u.replace(/^(\S+)/, '$1s') : u; };
+const matCmd = c => (c.lignes || []).reduce((t, l) => t + num(l.coutMat), 0);
+const voitFonds = () => estAssocie() ? !!(droitA('finances') || droitA('stock')) : (!estTerrain() && peut('caisse'));
+const fondsLive = () => !estAssocie() || !!droitA('finances');
+/* le fonds : part matière de chaque paiement (au prorata), moins les achats payés par le fonds, plus les ajustements de la direction */
+function fondsMat() {
+  const cmd = {}, mv = [];
+  S.data.commandes.forEach(c => { if (c.matV && c.type === 'commande') { const t = matCmd(c); if (t > 0 && num(c.total) > 0) cmd[c.id] = { c, t, cum: 0 }; } });
+  S.data.paiements.filter(p => cmd[p.commandeId]).sort((a, b) => (datePay(a) || 0) - (datePay(b) || 0)).forEach(p => {
+    const x = cmd[p.commandeId], pc = Math.round(x.t * 100 / num(x.c.total)); let part = Math.round(num(p.montant) * x.t / num(x.c.total));
+    part = part > 0 ? Math.min(part, x.t - x.cum) : Math.max(part, -x.cum); x.cum += part;
+    if (part) mv.push({ d: datePay(p) || new Date(), m: part, t: (num(p.montant) < 0 ? 'Annulation' : (p.note || 'Paiement')) + ' · ' + x.c.numero, s: 'matériel ' + nfr(x.t) + ' F (' + pc + ' % du prix) · ' + (x.c.clientNom || ''), id: x.c.id });
+  });
+  S.data.depenses.filter(d => d.fondsMat).forEach(d => mv.push({ d: dateDep(d) || new Date(), m: -num(d.montant), t: d.libelle || 'Achat de stock', s: 'payé par le fonds', sortie: true }));
+  ((S.fondsP || {}).ajust || []).forEach(a => mv.push({ d: new Date(a.le), m: num(a.m), t: 'Ajustement · ' + (a.motif || ''), s: a.par || '', aj: true }));
+  mv.sort((a, b) => b.d - a.d);
+  const auj = debutJour(new Date()), mois = debutMois(new Date()), R = fondsRacheter();
+  const solde = mv.reduce((t, x) => t + x.m, 0), entM = mv.filter(x => x.d >= mois && x.m > 0 && !x.aj).reduce((t, x) => t + x.m, 0), sortM = -mv.filter(x => x.d >= mois && x.sortie).reduce((t, x) => t + x.m, 0), entJ = mv.filter(x => x.d >= auj && x.m > 0 && !x.aj).reduce((t, x) => t + x.m, 0);
+  return { solde, entM, sortM, entJ, mv, R, aRach: R.reduce((t, x) => t + x.cout, 0), couv: R.length ? Math.min(100, Math.round(Math.max(0, solde) * 100 / Math.max(1, R.reduce((t, x) => t + x.cout, 0)))) : 100 };
+}
+/* articles arrivés au seuil : coût estimé pour revenir à deux fois le seuil (au moins un lot) */
+function fondsRacheter() {
+  return (S.data.stock || []).filter(a => num(a.seuil) > 0 && num(a.quantite) <= num(a.seuil)).map(a => {
+    const ql = Math.max(1, num(a.qteLot) || 1), besoin = Math.max(ql, 2 * num(a.seuil) - Math.max(0, num(a.quantite))), lots = Math.ceil(besoin / ql);
+    return { a, lots, cout: Math.round(lots * (num(a.prixLot) || puArticle(a) * ql)) };
+  }).sort((x, y) => y.cout - x.cout);
+}
+/* résumé lisible par tous (y compris les associés sans accès aux paiements) : écrit par la direction quand il change */
+let fondsT = 0;
+function fondsResume() {
+  if (!estAdmin() || !S.data.commandes.length && !S.data.depenses.length) return;
+  const F = fondsMat(), r = { solde: F.solde, entM: F.entM, sortM: F.sortM, entJ: F.entJ, aRach: F.aRach, couv: F.couv, nR: F.R.length, mois: isoJour(new Date()).slice(0, 7) }, av = (S.fondsP || {}).resume || {};
+  if (['solde', 'entM', 'sortM', 'aRach', 'couv', 'nR', 'mois'].every(k => av[k] === r[k])) return;
+  clearTimeout(fondsT); fondsT = setTimeout(() => { db.collection('parametres').doc('fonds').set({ resume: Object.assign(r, { le: new Date().toISOString() }) }, { merge: true }).catch(() => {}); }, 4000);
+}
+const fondsVue = () => fondsLive() ? fondsMat() : Object.assign({ mv: [], R: [] }, (S.fondsP || {}).resume || { solde: 0, entM: 0, sortM: 0, entJ: 0, aRach: 0, couv: 100, nR: 0 });
+const anneauF = pc => '<span class="fm-ring" style="--p:' + Math.max(0, Math.min(100, pc)) + '"><i>' + Math.max(0, Math.min(100, pc)) + ' %</i></span>';
+/* carte de l'accueil */
+function fondsAccueilHtml() {
+  if (!voitFonds()) return '';
+  const F = fondsVue(), nR = F.R ? F.R.length : num(F.nR);
+  return '<a class="fm-carte" href="' + (peut('caisse') ? '#/caisse' : '#/moi') + '">' + anneauF(F.couv) + '<span class="fm-t"><small>Fonds du matériel' + (estAssocie() ? ' · lecture seule' : '') + '</small><b>' + fcfa(F.solde) + '</b>' +
+    (estAssocie() ? '<small>réservé au renouvellement du stock · ce mois : +' + nfr(F.entM) + ' F, −' + nfr(F.sortM) + ' F</small>' : '<small>' + (F.entJ ? '+ ' + fcfa(F.entJ) + ' mis de côté aujourd\'hui' : 'réservé au renouvellement du stock') + '</small>') +
+    (nR ? '<em>' + nR + ' article(s) à racheter · ≈ ' + fcfa(F.aRach) + '</em>' : '<em>aucun article au seuil</em>') + '</span></a>';
+}
+/* bloc de la page Caisse */
+function fondsCaisseHtml() {
+  if (!voitFonds()) return '';
+  const F = fondsVue(), R = F.R || [];
+  return '<div class="fm-z"><div class="fm-carte fm-big">' + anneauF(F.couv) + '<span class="fm-t"><small>Fonds du matériel · réservé au renouvellement du stock</small><b>' + fcfa(F.solde) + '</b><small>couvre ' + F.couv + ' % du stock à racheter · ce mois : + ' + fcfa(F.entM) + ' mis de côté, − ' + fcfa(F.sortM) + ' utilisés</small></span>' + (estAdmin() ? '<button class="btn btn-clair btn-petit fm-aj" data-act="fonds-ajuster">' + I('reglages') + 'Ajuster</button>' : '') + '</div>' +
+    '<div class="grille g2 fm-g"><div class="carte carte-pad"><h2>Mouvements du fonds</h2>' + (F.mv.length ? F.mv.slice(0, 12).map(x => '<div class="fm-mv"><span><b>' + esc(x.t) + '</b><small>' + dhfmt(x.d) + (x.s ? ' · ' + esc(x.s) : '') + '</small></span><b class="' + (x.m >= 0 ? 'p' : 'n') + '">' + (x.m >= 0 ? '+ ' : '− ') + fcfa(Math.abs(x.m)) + '</b></div>').join('') : '<p class="muet" style="margin:0">' + (fondsLive() ? 'Aucun mouvement pour l\'instant : chaque paiement d\'une commande enregistrée à partir d\'aujourd\'hui y versera la part de son matériel.' : 'Le détail des mouvements est réservé aux personnes qui ont accès aux finances.') + '</p>') + '</div>' +
+    '<div class="carte carte-pad"><h2>À racheter avec le fonds</h2>' + (R.length ? R.slice(0, 8).map(x => '<div class="fm-mv"><span><b>' + esc(x.a.nom) + '</b><small>' + fq(num(x.a.quantite)) + ' ' + esc(uPl(x.a.unite || '', num(x.a.quantite))) + ' en stock · seuil ' + fq(num(x.a.seuil)) + ' · ' + x.lots + ' lot(s)</small></span><b>≈ ' + fcfa(x.cout) + '</b></div>').join('') + (peut('stock') && !estAssocie() ? '<div class="actions" style="margin-top:10px">' + btn('Acheter du stock avec le fonds', 'aller', 'btn-orange', 'stock', ' data-r="stock"') + '</div>' : '') : '<p class="muet" style="margin:0">Aucun article n\'a atteint son seuil.</p>') + '</div></div></div>';
+}
+/* détail dans la fiche d'une commande (direction et associés ayant accès aux finances) */
+function fondsCmdHtml(c) {
+  if (!c.matV || !(estAdmin() || (estAssocie() && droitA('finances')))) return '';
+  const L = (c.lignes || []).filter(l => num(l.coutMat) > 0); if (!L.length) return '';
+  const t = matCmd(c), F = fondsLive() ? fondsMat() : null, verse = F ? F.mv.filter(x => x.id === c.id).reduce((s, x) => s + x.m, 0) : 0;
+  const rows = [], par = {}; L.forEach(l => { if ((l.coutMatD || []).length) l.coutMatD.forEach(d => { const k = d[0] + '|' + d[4], x = par[k] = par[k] || { nom: d[1], q: 0, u: d[3], pu: d[4] }; x.q += num(d[2]); }); else rows.push([l.designation + ' (estimation ' + (num((grille().reserve || {}).pct) || 25) + ' %, pas de matière reliée)', '', num(l.coutMat)]); });
+  Object.keys(par).reverse().forEach(k => { const x = par[k]; rows.unshift([x.nom, nfr(Math.round(x.q * 100) / 100) + ' ' + uPl(x.u, x.q) + ' × ' + fpu(x.pu), Math.round(x.q * x.pu)]); });
+  return '<details class="cpt-sec fm-cmd" open><summary><b>Matériel consommé</b><span>' + fcfa(t) + ' à mettre de côté</span></summary><div class="cpt-sec-c">' + rows.map(r => '<div class="fm-mv"><span><b>' + esc(r[0]) + '</b>' + (r[1] ? '<small>' + esc(r[1]) + '</small>' : '') + '</span><b>' + fcfa(r[2]) + '</b></div>').join('') +
+    '<div class="fm-tot"><span>À mettre de côté pour le matériel</span><b>' + fcfa(t) + '</b></div>' + (F ? '<div class="fm-mv"><span>Déjà versé au fonds (avec les paiements)</span><b class="p">' + fcfa(verse) + '</b></div>' : '') + '</div></details>';
+}
+function fondsAjuster() {
+  if (!estAdmin()) return;
+  modal({ titre: 'Ajuster le fonds du matériel', corps: '<form id="f-fa"><p class="muet" style="margin-top:0">Par exemple pour y mettre l\'argent déjà réservé au stock avant aujourd\'hui (montant positif), ou en retirer avec votre accord (montant négatif).</p>' + champ('Montant (F) · négatif pour retirer', input('m', '', 'inputmode="numeric" required placeholder="Ex. : 50000 ou -10000"')) + champ('Motif (obligatoire)', input('motif', '', 'required placeholder="Ex. : réserve existante au 23/12"')) + '</form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-fa">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => { $('#b-fa', el).onclick = async () => { const f = $('#f-fa', el), m = Math.round(num(String(v(f, 'm')).replace(/\s/g, ''))), mo = v(f, 'motif').trim(); if (!m) return toast('Indiquez un montant.', true); if (mo.length < 4) return toast('Indiquez un motif clair.', true);
+      await ecrire(db.collection('parametres').doc('fonds').set({ ajust: FV.arrayUnion({ m, motif: mo, par: S.profil.nom, le: new Date().toISOString() }) }, { merge: true }), 'Fonds du matériel ajusté');
+      journaliser('paiement', 'Fonds du matériel : ajustement ' + (m > 0 ? '+' : '') + fcfa(m) + ' · ' + mo); fermer(); }; } });
+}
+/* grille : relier un élément à ses matières du stock */
+function matModal(sec, row) {
+  const A = (S.data.stock || []).slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  const keys = sec === 'int' ? [[sec + '|' + row + '|nb', 'Noir et blanc'], [sec + '|' + row + '|coul', 'Couleur']] : [[sec + '|' + row, '']];
+  const sc = gSections().find(x => x.k === sec), r = sc && sc.rows.find(y => y[0] === row), lib = r ? r[1] : row;
+  const L = {}; keys.forEach(k => { L[k[0]] = JSON.parse(JSON.stringify(matListe(k[0]))); });
+  const ligne = (k, m, i) => '<div class="mt-l" data-k="' + k + '" data-i="' + i + '"><select data-mt="a"><option value="">— article —</option>' + A.map(a => '<option value="' + a.id + '"' + (a.id === m.a ? ' selected' : '') + '>' + esc(a.nom) + ' · ' + fpu(puArticle(a)) + '/' + esc(a.unite || 'u.') + '</option>').join('') + '</select><input data-mt="q" inputmode="decimal" value="' + esc(m.q) + '" aria-label="Quantité">' +
+    (sec === 'int' ? '<select data-mt="u"><option value="feuille"' + (m.u !== 'face' ? ' selected' : '') + '>par feuille</option><option value="face"' + (m.u === 'face' ? ' selected' : '') + '>par page imprimée</option></select>' : '<span class="muet">par exemplaire</span>') +
+    '<button type="button" class="btn-icone" data-mt-x aria-label="Retirer">' + I('x') + '</button></div>';
+  const corps = () => (A.length ? '' : '<div class="erreur">Aucun article dans le Stock : créez d\'abord vos articles (papier, colle, film…) avec leur prix d\'achat et le transport.</div>') + keys.map(k => '<div class="mt-b"><h3>' + (k[1] ? esc(k[1]) : 'Matières utilisées') + (matAuto(k[0]) && L[k[0]].length ? ' <span class="badge b-bleu">proposé automatiquement</span>' : '') + '</h3>' + (L[k[0]].map((m, i) => ligne(k[0], m, i)).join('') || '<p class="muet" style="margin:4px 0">Aucune matière.</p>') + '<button type="button" class="lien" data-mt-add="' + k[0] + '">+ Ajouter une matière</button></div>').join('') +
+    '<p class="muet" style="font-size:12.5px;margin:8px 0 0">' + (sec === 'int' ? 'Intérieur : « par feuille » (papier) ou « par page imprimée » (encre, toner). Le recto verso est compté automatiquement.' : 'Quantité utilisée pour un exemplaire (ex. : 1 feuille de couverture, 10 g de colle).') + '</p>';
+  modal({ titre: 'Matières · ' + lib, corps: '<div id="mt-z">' + corps() + '</div>', pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-mt">' + I('ok') + 'Enregistrer</button>',
+    ouvert: (el, fermer) => {
+      const z = $('#mt-z', el), lire = () => { $$('.mt-l', z).forEach(d => { const m = L[d.dataset.k][+d.dataset.i]; m.a = $('[data-mt=a]', d).value; m.q = num($('[data-mt=q]', d).value); const u = $('[data-mt=u]', d); if (u) m.u = u.value; delete m.auto; }); };
+      z.addEventListener('click', e => { const ad = e.target.closest('[data-mt-add]'), x = e.target.closest('[data-mt-x]'); if (!ad && !x) return; lire(); if (ad) L[ad.dataset.mtAdd].push({ a: '', q: 1, u: sec === 'int' ? 'feuille' : undefined }); if (x) { const d = x.closest('.mt-l'); L[d.dataset.k].splice(+d.dataset.i, 1); } z.innerHTML = corps(); });
+      $('#b-mt', el).onclick = async () => { lire(); const g = grilleLire(); g.mats = g.mats || {}; keys.forEach(k => { g.mats[k[0]] = L[k[0]].filter(m => m.a && num(m.q) > 0).map(m => Object.assign({ a: m.a, q: num(m.q) }, m.u ? { u: m.u } : {}, m.f ? { f: m.f } : {})); });
+        fermer(); await grilleEcrire(g, 'Matières de « ' + lib + ' » enregistrées', 'Grille des prix : matières de « ' + lib + ' » reliées au stock'); };
+    } });
+}
 /* ============ v68 : documents clients en PDF ou en image, envoi direct au client ============ */
 /* Le document est déjà composé dans #print-root : on l'affiche, puis on propose Imprimer, PDF, Image, WhatsApp. Tout se fait sur l'appareil, gratuitement. */
 const docNomFichier = t => String(t || 'Document DG Imprimerie').replace(/[^\p{L}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Document';
@@ -3215,7 +3352,7 @@ function bonCalc(l) {
   l.unite = imp ? 'page' : 'unité'; l.famille = imp ? 'A' : b.type === 'fin' ? 'C' : 'G';
   const ext = ((S.cpt && S.cpt.bon && S.cpt.bon.cols) || []).map(c => b.x && String(b.x[c] || '').trim() ? c + ' : ' + String(b.x[c]).trim() : '').filter(Boolean);
   l.designation = (String(b.doc || '').trim() || 'Document') + (imp ? ' · ' + (b.type === 'coul' ? 'Couleur' : 'N&B') + (b.rv === 'oui' ? ' recto verso' : '') + ' · ' + fq(pages) + ' p. × ' + fq(ex) + ' ex.' : '') + (ext.length ? ' · ' + ext.join(' · ') : '');
-  l.carac = ''; return l;
+  if (imp) l.conso = bonConso(b); else delete l.conso; l.carac = ''; return l;
 }
 function bonNouvelle(type) { type = type || 'nb'; const imp = type === 'nb' || type === 'coul' || FAB_TYPES.some(t => t[0] === type); return bonCalc({ bon: { doc: '', pages: '', ex: '', type, rv: imp ? 'oui' : 'non', pu: bonPrixDefaut(type), x: {} } }); }
 const bonHors = b => bonImp(b) && num(b.pu) > 0 && (cptPart() ? (num(b.pu) < PART_MIN() || num(b.pu) > PART_MAX()) : gHors('int', 'A4', b.type, b.pu));
@@ -3469,7 +3606,7 @@ async function cptEnregistrer(type) {
   const part = k.typeCli === 'part';
   if (cli) { clientId = cli.id; const mj = {}; if (tel && tel !== cli.tel) Object.assign(mj, { tel, whatsapp: tel }); if (part && !cli.partenaire) mj.partenaire = true; if (Object.keys(mj).length) b.update(db.collection('clients').doc(clientId), mj); }
   else { const r = db.collection('clients').doc(); clientId = r.id; b.set(r, Object.assign({ nom, tel, whatsapp: tel, type: 'particulier', remisePct: 0, entreprise: '', adresse: '', createdAt: now() }, part ? { partenaire: true, accord: {} } : {})); }
-  const lignes = k.lignes.map(l => ({ designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), bon: l.bon || null, detail: l.detail || null, remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
+  const lignes = k.lignes.map(l => Object.assign((cm => ({ coutMat: cm.m, coutMatD: cm.d, coutMatEst: cm.est }))(coutMatDe(l, Math.round(montantLigne(l)))), { designation: l.designation, qte: num(l.qte), pu: num(l.pu), montant: Math.round(montantLigne(l)), produitId: l.produitId || '', config: l.config || null, cout: num(l.cout), conso: l.conso || {}, technique: l.technique || null, famille: l.famille || familleDe(l), unite: l.unite || '', carac: String(l.carac || '').trim(), bon: l.bon || null, detail: l.detail || null, remiseL: num(l.remiseL), puBrut: num(l.remiseL) ? Math.round(num(l.brut) / Math.max(1e-9, num(l.qte) || 1) * 100) / 100 : num(l.pu), statut: 'à préparer' }));
   const TT = cptTotaux();
   if (TT.z && (TT.liv > 0 || TT.offerte)) lignes.push({ designation: 'Livraison · ' + TT.z.nom + (TT.offerte ? ' (offerte)' : ''), qte: 1, pu: TT.liv, montant: TT.liv, produitId: '', config: null, cout: 0, conso: {}, technique: null });
   if (TT.frais) lignes.push({ designation: 'Frais supplémentaires', qte: 1, pu: TT.frais, montant: TT.frais, produitId: '', config: null, cout: 0, conso: {}, technique: null, famille: 'G' });
@@ -3479,7 +3616,7 @@ async function cptEnregistrer(type) {
   if (acompte > total) { toast('L\'acompte (' + fcfa(acompte) + ') dépasse le total (' + fcfa(total) + ').', true); return; }
   const numero = await prochainNumero(type), ref = db.collection('commandes').doc();
   const valJ = devis ? (num(k.validite) || num(tarif().validiteDevis) || 15) : 0;
-  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, partenaire: part, bonCols: (k.bon.cols || []).slice(), lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: devis ? '' : atlRempli(k).resp, atelier: devis ? null : { format: atlRempli(k).format, reliure: atlRempli(k).reliure }, assigne: !devis && atlRempli(k).resp ? { par: S.profil.nom, le: new Date().toISOString() } : null, origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
+  b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, partenaire: part, bonCols: (k.bon.cols || []).slice(), lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: devis ? '' : atlRempli(k).resp, atelier: devis ? null : { format: atlRempli(k).format, reliure: atlRempli(k).reliure }, assigne: !devis && atlRempli(k).resp ? { par: S.profil.nom, le: new Date().toISOString() } : null, origine: 'comptoir', matV: 1, priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
     validiteJours: valJ, dateValidite: devis ? isoJour(new Date(Date.now() + valJ * 864e5)) : '', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
     horsFourchette: motifHors ? { motif: motifHors, par: S.profil.nom, le: new Date().toISOString() } : null, historique: [H(devis ? 'devis' : 'commandes', devis ? 'Devis créé' : 'Commande créée', Object.assign({ statut: devis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] }, motifHors ? { motif: 'Prix hors fourchette : ' + motifHors } : {}))], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
   tracer(devis ? 'devis' : 'commandes', devis ? 'Création du devis' : 'Création de la commande', numero, [{ champ: 'Client', avant: '', apres: nom }, { champ: 'Montant', avant: '', apres: fcfa(total) }].concat(acompte ? [{ champ: 'Acompte', avant: '', apres: fcfa(acompte) + ' ' + k.mode }] : []));
@@ -4076,7 +4213,7 @@ function formAchat(a0) {
       '<div class="ligne-champs">' + champ('Unités par lot', input('qteLot', a.qteLot || '', 'inputmode="numeric"')) + champ('Transport et frais (F)', input('frais', '', 'inputmode="numeric" placeholder="0"')) + '</div>' +
       champ('Fournisseur', input('fournisseur', '', 'list="dl-fourn" placeholder="Nom du fournisseur"')) +
       '<div class="apercu" id="ach-res"></div>' +
-      '<label class="check"><input type="checkbox" name="initial"> Stock de départ (déjà payé avant de commencer avec l\'application)</label><label class="check"><input type="checkbox" name="paye" checked> Payé maintenant (enregistrer la dépense en caisse)</label><div class="ligne-champs" style="margin-top:8px">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div></form>',
+      '<label class="check"><input type="checkbox" name="initial"> Stock de départ (déjà payé avant de commencer avec l\'application)</label><label class="check"><input type="checkbox" name="paye" checked> Payé maintenant (enregistrer la dépense en caisse)</label><label class="check"><input type="checkbox" name="fondsMat" checked> Payé avec le fonds du matériel</label><div class="ligne-champs" style="margin-top:8px">' + champ('Mode de paiement', select('mode', MODES, 'Espèces')) + '</div></form>',
     pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-ach">' + I('ok') + 'Enregistrer l\'achat</button>',
     ouvert: (el, fermer) => {
       const f = $('#f-ach', el), sel = f.querySelector('[name=articleId]');
@@ -4096,7 +4233,7 @@ function formAchat(a0) {
         b.set(ra, { articleId: r.x.id, articleNom: r.x.nom, unite: r.x.unite || '', fournisseur, nbLots: r.n, prixLot: r.pl, qteLot: r.ql, frais: r.fr, quantite: r.qte, montant: r.montant, prixUnitaire: Math.round(r.pu * 100) / 100, paye, initial, par: S.profil.nom, createdAt: now() });
         b.update(db.collection('stock').doc(r.x.id), { quantite: FV.increment(r.qte), prixUnitaire: Math.round(r.cmup * 100) / 100, prixLot: r.pl, qteLot: r.ql, fournisseur, updatedAt: now() });
         b.set(db.collection('mouvements').doc(), { articleId: r.x.id, articleNom: r.x.nom, type: 'entree', qte: r.qte, motif: (initial ? 'Stock de départ' : 'Achat') + (fournisseur ? ' · ' + fournisseur : ''), par: S.profil.nom, createdAt: now() });
-        if (paye && !initial) b.set(db.collection('depenses').doc(), { libelle: 'Achat · ' + fq(r.n) + ' × ' + r.x.nom, montant: r.montant, categorie: r.x.categorie === 'Encre & toner' ? 'Encre & toner' : 'Papier & consommables', mode: v(f, 'mode'), date: TS.now(), achatId: ra.id, par: S.profil.nom, createdAt: now() });
+        if (paye && !initial) b.set(db.collection('depenses').doc(), { fondsMat: !!(f.querySelector('[name=fondsMat]') || {}).checked, libelle: 'Achat · ' + fq(r.n) + ' × ' + r.x.nom, montant: r.montant, categorie: r.x.categorie === 'Encre & toner' ? 'Encre & toner' : 'Papier & consommables', mode: v(f, 'mode'), date: TS.now(), achatId: ra.id, par: S.profil.nom, createdAt: now() });
         ecrire(b.commit()); fermer(); toast('Achat enregistré · nouveau prix unitaire ' + fcfa(r.cmup));
       };
     }
@@ -7707,7 +7844,7 @@ const ACT = {
   'cpt-bon-col': () => bonColonne(),
   'cpt-fab-t': d => { const l = cptInit().lignes[+d.i]; if (l && l.bon) { l.bon.ferme = !l.bon.ferme; cptRendreBon(); } },
   'g-save': () => grilleEnregistrer(),
-  'g-ajout': d => grilleAjout(d.s), 'g-nsec': () => grilleNouvelle(), 'g-sup': d => grilleSupprimer(d.s, d.r), 'g-sup-sec': d => grilleSupprimerSec(d.k), 'g-rest': d => grilleRestaurer(d.id),
+  'g-ajout': d => grilleAjout(d.s), 'g-mat': d => matModal(d.s, d.r), 'fonds-ajuster': () => fondsAjuster(), 'g-nsec': () => grilleNouvelle(), 'g-sup': d => grilleSupprimer(d.s, d.r), 'g-sup-sec': d => grilleSupprimerSec(d.k), 'g-rest': d => grilleRestaurer(d.id),
   'g-aller': d => { const x = $('#g-s-' + d.k); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   'g-depart': async () => { if (await confirmer('Remettre les prix de la grille aux valeurs de départ ? Les éléments ajoutés et les suppressions sont gardés ; les prix enregistrés seront remplacés après « Enregistrer ».', 'Remettre')) { const g = S.grille || {}, k = { extra: g.extra || {}, sections: g.sections || [], suppr: g.suppr || {} }; (g.sections || []).forEach(x => { k[x.k] = g[x.k] || {}; }); Object.keys(k.extra).forEach(sk => { if (G_BASE.indexOf(sk) >= 0) { k[sk] = {}; k.extra[sk].forEach(r => { if (g[sk] && g[sk][r.k]) k[sk][r.k] = g[sk][r.k]; }); } }); S.grille = k; page(); toast('Valeurs de départ affichées : touchez « Enregistrer la grille » pour les garder.'); } },
   'cpt-bon-colx': d => { const k = cptInit(), c = k.bon.cols[+d.k]; k.bon.cols.splice(+d.k, 1); k.lignes.forEach(l => { if (l.bon && l.bon.x) { delete l.bon.x[c]; bonCalc(l); } }); cptRendreBon(); cptRendrePanier(); },

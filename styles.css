@@ -2835,3 +2835,18 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .fm-4 .doc-titre .doc-cli{max-width:none;margin-left:0}
 .doc-titre:has(.dt-mil){flex-wrap:wrap;align-items:center}.doc-titre:has(.dt-mil)>div:first-child{flex:0 0 auto}
 .dt-mil{flex:1 1 210px;min-width:200px;max-width:330px;margin:0 auto}.dt-mil .dt-qr{max-width:100%}.dt-mil .dt-qr>div{min-width:0}
+/* v92 : fonds du matériel */
+.fm-carte{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#164f96,#1e66c0);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 16px;text-decoration:none;position:relative}
+.fm-carte .fm-t{display:flex;flex-direction:column;gap:2px;min-width:0}.fm-carte small{color:#d6e4ff;font-size:12px;line-height:1.35}.fm-carte b{font-size:23px;font-weight:900;color:#fff}
+.fm-carte em{font-style:normal;font-size:12px;background:#ffffff26;border-radius:8px;padding:2px 8px;align-self:flex-start;margin-top:4px}
+.fm-ring{--p:0;flex:none;width:76px;height:76px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),#ffffff33 0);display:grid;place-items:center}
+.fm-ring i{width:58px;height:58px;border-radius:50%;background:#1a5aab;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px;color:#fff}
+.fm-big{margin-bottom:14px}.fm-aj{position:absolute;right:12px;top:12px;background:#ffffffe6!important}
+.fm-g{margin-bottom:16px}.fm-mv{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--bord)}.fm-mv:last-child{border-bottom:0}
+.fm-mv span{display:flex;flex-direction:column;min-width:0}.fm-mv small{color:var(--muet);font-size:12px}.fm-mv>b{white-space:nowrap}.fm-mv .p,.fm-mv b.p{color:var(--vert,#1E8E4E)}.fm-mv b.n{color:var(--rouge,#b11)}
+.fm-tot{display:flex;justify-content:space-between;gap:10px;background:#111;color:#fff;border-radius:12px;padding:10px 12px;margin:8px 0}.fm-tot b{color:#F5A623}
+.g-mat{display:inline-flex;align-items:center;gap:4px;margin-left:6px;border:1px dashed var(--bord);background:transparent;border-radius:8px;padding:2px 7px;font:inherit;font-size:11.5px;font-weight:700;color:var(--muet);cursor:pointer;vertical-align:middle}
+.g-mat svg{width:13px;height:13px}.g-mat.on{border-style:solid;border-color:#164f96;color:#164f96;background:#E8F0FC}
+.mt-b{margin-bottom:14px}.mt-b h3{font-size:14px;margin:0 0 6px}.mt-l{display:grid;grid-template-columns:minmax(0,1fr) 70px auto 36px;gap:6px;align-items:center;margin-bottom:6px}
+.mt-l select,.mt-l input{font:inherit;font-size:13px;padding:7px;border:1.5px solid var(--bord);border-radius:9px;background:var(--carte);color:inherit;min-width:0}
+@media (max-width:600px){.mt-l{grid-template-columns:minmax(0,1fr) 64px 36px}.mt-l select[data-mt=u],.mt-l>span.muet{grid-column:1/-1}}
