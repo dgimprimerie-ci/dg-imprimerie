@@ -6948,7 +6948,7 @@ function enteteHtml() {
 /* ============ v77 : cachets et signatures ============ */
 /* Cachets : PDG (rouge, modèle P1), administration (violet, A1), caisse (bleu, C1). Signatures : dessinées au doigt ou photo nettoyée.
    Celles du PDG et des administrateurs sont dans parametres/signatures (lisibles par toute l'équipe) ; celles des autres dans leur fiche « lectures ». */
-const CACHET = { pdg: 'cachet-pdg.webp?4', admin: 'cachet-admin.webp?4', caisse: 'cachet-caisse.webp?4' };
+const CACHET = { pdg: 'cachet-pdg.webp?4', admin: 'cachet-admin.webp?4', caisse: 'cachet-caisse.webp?5' };
 const sigOk = u => /^data:image\/(png|webp);base64,/.test(String(u || ''));
 const uidDe = nom => { const u = (S.data.users || []).find(x => norm(x.nom) === norm(nom || '')); return u ? u.id : ''; };
 const pdgUid = () => { const u = (S.data.users || []).find(x => x.role === 'pdg'); return u ? u.id : (role() === 'pdg' && S.user ? S.user.uid : ''); };
