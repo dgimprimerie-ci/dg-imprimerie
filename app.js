@@ -1688,7 +1688,7 @@ function formEmploye(x) {
 const lienAppli = () => location.origin + location.pathname;
 function messageInstall(x) {
   const prenom = String(x.nom || '').trim().split(/\s+/)[0] || '';
-  return 'Bonjour' + (prenom ? ' ' + prenom : '') + ',\nvoici l\'application de ' + ent().nom + '.\n\n1. Ouvrez ce lien : ' + lienAppli() + '\n2. Identifiant : ' + identDe(x.email) + '\n3. Mot de passe : remis par la direction.\n\nAprès la connexion, touchez « Installer » pour avoir l\'icône de l\'application sur votre téléphone.';
+  return 'Bonjour' + (prenom ? ' ' + prenom : '') + ',\nvoici ' + (x.assoc ? 'votre accès d\'associé à l\'application' : 'l\'application') + ' de ' + ent().nom + '.\n\n1. Ouvrez ce lien : ' + lienAppli() + '\n2. Identifiant : ' + identDe(x.email) + '\n3. Mot de passe : remis par la direction.' + (x.assoc ? ' Changez-le dès la première connexion (Paramètres → Changer mon mot de passe).' : '') + '\n\nAprès la connexion, touchez « Installer » pour avoir l\'icône de l\'application sur votre téléphone.' + (x.assoc ? '\nVos accès et votre compte d\'associé sont dans « Mon espace ».' : '');
 }
 function lienInstall(x, cree) {
   const msg = messageInstall(x);
@@ -1696,7 +1696,7 @@ function lienInstall(x, cree) {
     titre: cree ? 'Compte créé' : 'Lien d\'installation',
     corps: '<div class="li-kv"><span>Nom</span><b>' + esc(x.nom) + '</b></div><div class="li-kv"><span>Identifiant</span><b class="no-tr">' + esc(identDe(x.email)) + '</b></div>' +
       (cree ? '<div class="li-kv"><span>Mot de passe</span><b>celui que vous venez de saisir</b></div>' : '') +
-      champ('Numéro WhatsApp de l\'employé (facultatif)', input('liTel', '', 'type="tel" inputmode="tel" placeholder="07 00 00 00 00"')) +
+      champ('Numéro WhatsApp ' + (x.assoc ? 'de l\'associé' : 'de l\'employé') + ' (facultatif)', input('liTel', x.tel || '', 'type="tel" inputmode="tel" placeholder="07 00 00 00 00"')) +
       '<p class="muet" style="margin:-6px 0 10px;font-size:12.5px">Sans numéro, WhatsApp vous laissera choisir le contact.</p>' +
       '<pre class="li-msg no-tr">' + esc(msg) + '</pre>' +
       '<p class="li-note">' + I('bouclier') + 'Le mot de passe n\'est pas écrit dans le message : remettez-le de vive voix.</p>',
@@ -4538,9 +4538,10 @@ function formAssocie(x) {
       '<div class="ligne-champs">' + champ('Part des bénéfices (%)', input('partPct', x.partPct || '', 'inputmode="decimal" placeholder="Ex. : 20"')) + champ('Apport (facultatif)', input('part', x.part, 'placeholder="Ex. : 2 000 000 F"')) + champ('Fin d\'accès (facultatif)', input('fin', fin, 'type="date"')) + '</div>' +
       '<p class="lbl">Droits par module</p><div class="droits">' + MODULES_ASSOC.map(m => '<div class="droit"><span>' + esc(m.lib) + '</span><div class="seg">' + [['', 'Aucun'], ['lire', 'Lecture'], ['ecrire', 'Écriture']].map(([k, l]) => '<label><input type="radio" name="d_' + m.k + '" value="' + k + '"' + (niv(m.k) === k ? ' checked' : '') + '><span>' + l + '</span></label>').join('') + '</div></div>').join('') + '</div>' +
       champ('Accès', select('actif', [{ v: '1', l: 'Actif' }, { v: '0', l: 'Suspendu (ne peut plus se connecter)' }], x.actif ? '1' : '0')) + '</form>',
-    pied: (!nouveau ? '<button class="btn btn-clair" id="b-assoc-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-assoc">' + I('ok') + (nouveau ? 'Créer l\'accès' : 'Enregistrer') + '</button>',
+    pied: (!nouveau ? '<button class="btn btn-clair" id="b-assoc-rev" style="margin-right:auto">' + I('sortie') + 'Déconnecter ses appareils</button><button class="btn btn-vert" id="b-assoc-li">' + I('message') + 'Envoyer ses accès</button>' : '') + '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-assoc">' + I('ok') + (nouveau ? 'Créer l\'accès' : 'Enregistrer') + '</button>',
     ouvert: (el, fermer) => {
-      const rev = $('#b-assoc-rev', el);
+      const rev = $('#b-assoc-rev', el), li = $('#b-assoc-li', el);
+      if (li) li.onclick = () => { fermer(); setTimeout(() => lienInstall({ nom: x.nom, email: x.email, tel: x.tel, assoc: true }, false), 60); };
       if (rev) rev.onclick = async () => { if (await confirmer('Déconnecter ' + x.nom + ' de tous ses appareils ? Il devra se reconnecter.', 'Déconnecter')) { await ecrire(db.collection('associes').doc(x.id).update({ revoque: tSec(), updatedAt: now() }), 'Appareils de ' + x.nom + ' déconnectés'); journaliser('droits', 'Associé ' + x.nom + ' : appareils déconnectés'); } };
       $('#b-assoc', el).onclick = async () => {
         const f = $('#f-assoc', el), droits = {};
@@ -4559,7 +4560,7 @@ function formAssocie(x) {
           const sec = firebase.apps.find(a => a.name === 'secondaire') || firebase.initializeApp(window.FIREBASE_CONFIG, 'secondaire');
           const cred = await sec.auth().createUserWithEmailAndPassword(email, mdp); await sec.auth().signOut();
           await db.collection('associes').doc(cred.user.uid).set(Object.assign(d, { email, createdAt: now() }));
-          journaliser('droits', 'Nouvel associé ' + d.nom + ' : ' + resume); fermer(); toast('Accès de ' + d.nom + ' créé');
+          journaliser('droits', 'Nouvel associé ' + d.nom + ' : ' + resume); fermer(); toast('Accès de ' + d.nom + ' créé'); setTimeout(() => lienInstall({ nom: d.nom, email, tel: d.tel, assoc: true }, true), 60);
         } catch (err) { b.disabled = false; toast((err.code || '').indexOf('email-already') >= 0 ? 'Cette adresse e-mail a déjà un compte.' : 'Erreur : ' + (err.message || err.code), true); }
       };
     }
