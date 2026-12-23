@@ -2736,7 +2736,24 @@ const G_DEPART = {
   conc: { couv: { s: [2000, 3000], m: [3000, 5000], c: [5000, 10000] }, mep: { s: [100, 200], m: [200, 300], c: [300, 500] }, saisie: { s: [100, 150], m: [150, 250], c: [250, 400] } },
   reserve: { pct: 25, base: 'encaisse' }
 };
-const grille = () => { const g = S.grille || {}, d = JSON.parse(JSON.stringify(G_DEPART)); ['int', 'couv', 'ass', 'mat', 'fin', 'conc'].forEach(k => { if (g[k]) Object.keys(g[k]).forEach(r => { d[k][r] = Object.assign({}, d[k][r], g[k][r]); }); }); if (g.reserve) d.reserve = Object.assign(d.reserve, g.reserve); return d; };
+const G_BASE = ['int', 'couv', 'ass', 'mat', 'fin', 'conc'], G_FIXES = { int: 1, ass: 1 };
+const grille = () => { const g = S.grille || {}, d = JSON.parse(JSON.stringify(G_DEPART)); G_BASE.forEach(k => { if (g[k]) Object.keys(g[k]).forEach(r => { d[k][r] = Object.assign({}, d[k][r], g[k][r]); }); }); (g.sections || []).forEach(x => { d[x.k] = JSON.parse(JSON.stringify(g[x.k] || {})); }); if (g.reserve) d.reserve = Object.assign(d.reserve, g.reserve);
+  d.extra = JSON.parse(JSON.stringify(g.extra || {})); d.sections = JSON.parse(JSON.stringify(g.sections || [])); d.suppr = JSON.parse(JSON.stringify(g.suppr || {})); return d; };
+/* v89 : sections de la grille = sections de base (moins les éléments supprimés, plus les éléments ajoutés) + grilles créées par le PDG */
+function gSections(G) {
+  G = G || grille(); const sup = G.suppr || {}, ex = G.extra || {}, aj = k => (ex[k] || []).filter(r => !sup[k + '|' + r.k]).map(r => [r.k, r.l, 1]);
+  return G_SECTIONS.map(x => Object.assign({}, x, { base: true, fixe: !!G_FIXES[x.k], rows: x.rows.filter(r => !sup[x.k + '|' + r[0]]).concat(aj(x.k)) }))
+    .concat((G.sections || []).filter(x => !sup['S:' + x.k]).map(x => ({ k: x.k, t: x.t, u: x.cols === 'u' ? 'prix par exemplaire' : 'prix par exemplaire, selon le format', cols: x.cols === 'u' ? [['u', 'Prix']] : FMT3.map(f => [f, f]), rows: aj(x.k), perso: true, cu: x.cols === 'u' })));
+}
+const gRows = k => (gSections().find(x => x.k === k) || { rows: [] }).rows;
+const gPerso = () => gSections().filter(x => x.perso);
+/* clés à proposer au comptoir : éléments actifs de la grille + ceux déjà cochés sur la ligne (même supprimés depuis) */
+const gCles = (sec, o) => { const r = gRows(sec).map(x => x[0]); Object.keys(o || {}).forEach(k => { if (o[k] && o[k].on && r.indexOf(k) < 0) r.push(k); }); return r; };
+function gLib(sec, k) { const L = { fin: LIB_FIN, mat: LIB_MAT, conc: LIB_CONC, couv: LIB_PAP }[sec]; if (L && L[k]) return L[k]; const x = ((grille().extra || {})[sec] || []).find(r => r.k === k); return x ? x.l : k; }
+const gSecTitre = k => { const x = (grille().sections || []).find(y => y.k === k); return x ? x.t : k; };
+const concParPage = k => k === 'mep' || k === 'saisie';
+/* repère affiché sous un prix : « 250 à 400 F » */
+const gFo = (sec, row, col) => { const c = gCell(sec, row, col); return c && (c[0] || c[1]) ? nfr(c[0]) + ' à ' + nfr(c[1]) + ' F' : ''; };
 const gCell = (sec, row, col) => { const s = grille()[sec] || {}, r = s[row]; if (!r) return null; const c = r[col]; return Array.isArray(c) ? [num(c[0]), num(c[1])] : null; };
 const trancheDe = pages => Math.max(0, TRANCHES.findIndex(t => num(pages) <= t[1]));
 /* prix proposé : client ordinaire = haut de la fourchette ; partenaire = bas (l'intérieur partenaire suit son accord) */
@@ -2747,7 +2764,9 @@ const estFab = b => FAB_TYPES.some(t => t[0] === b.type);
 const fabDe = b => FAB_TYPES.find(t => t[0] === b.type);
 function fabNouvelle(b) {
   const livret = b.type === 'livret', fmt = livret ? 'A5' : 'A4', relie = b.type === 'dosdur';
-  b.fab = { fmt, coul: 'nb', pu: '', couv: { on: b.type !== 'agrafe', pap: 'p135', fmt: livret ? 'A4' : relie ? 'A3' : 'A4', pu: '' }, ass: { pu: '' }, mat: {}, fin: {}, conc: {} };
+  const paps = gRows('couv').map(r => r[0]);
+  b.fab = { fmt, coul: 'nb', pu: '', mode: 'det', pg: '', couv: { on: b.type !== 'agrafe', pap: paps.indexOf('p180') >= 0 ? 'p180' : (paps[0] || 'p180'), fmt: livret ? 'A4' : relie ? 'A3' : 'A4', pu: '' }, ass: { pu: '' }, mat: {}, fin: {}, conc: {}, ext: {} };
+  if (!b.rv || b.rv === 'non' && !b.rvChoisi) b.rv = 'oui';
   if (relie) { b.fab.mat.autocollant = { on: true, fmt: 'A3', pu: '' }; b.fab.mat.carton = { on: true, fmt: 'A4', pu: '' }; }
   if (b.type === 'broche' || relie) b.fab.fin.rognage = { on: true, pu: '' };
   if (livret) b.fab.fin.pliage = { on: true, pu: '' };
@@ -2762,40 +2781,80 @@ function fabPrixAuto(b, tout) {
   Object.keys(f.mat).forEach(k => put(f.mat[k], gPrix('mat', k, f.mat[k].fmt)));
   Object.keys(f.fin).forEach(k => put(f.fin[k], gPrix('fin', k, f.fmt === 'A5' && b.type === 'livret' ? 'A4' : f.fmt)));
   Object.keys(f.conc).forEach(k => put(f.conc[k], gPrix('conc', k, f.conc[k].niv || 's')));
+  Object.keys(f.ext || {}).forEach(id => { const [sk, rk] = id.split('|'); put(f.ext[id], gPrix(sk, rk, extCol(sk, f, b))); });
+}
+const finCol = (f, b) => f.fmt === 'A5' && b.type === 'livret' ? 'A4' : f.fmt;
+const extCol = (sk, f, b) => { const x = (grille().sections || []).find(y => y.k === sk); return x && x.cols === 'u' ? 'u' : finCol(f, b); };
+const extCles = f => { const r = []; gPerso().forEach(x => x.rows.forEach(rw => r.push(x.k + '|' + rw[0]))); Object.keys(f.ext || {}).forEach(id => { if (f.ext[id].on && r.indexOf(id) < 0) r.push(id); }); return r; };
+const extLib = id => { const [sk, rk] = id.split('|'), x = ((grille().extra || {})[sk] || []).find(r => r.k === rk); return x ? x.l : rk; };
+const rvOui = b => b.rv === 'oui';
+const feuilles = (pages, rv) => rv ? Math.ceil(num(pages) / 2) : num(pages);
+/* minimum par exemplaire (bas de chaque fourchette) : plancher du « prix global » */
+function fabMin(b) {
+  const f = b.fab, pages = num(b.pages), mn = (s, r, c) => { const x = gCell(s, r, c); return x ? x[0] : 0; }, T = fabDe(b);
+  const A = cptPart() ? accordDe(cptClient()) : null, acc = A && f.fmt === 'A4' ? (f.coul === 'coul' ? A.coul : A.nb) : 0;
+  let m = pages * (acc ? Math.min(acc, mn('int', f.fmt, f.coul) || acc) : mn('int', f.fmt, f.coul));
+  if (f.couv && f.couv.on) m += mn('couv', f.couv.pap, f.couv.fmt);
+  m += mn('ass', T[2], 't' + trancheDe(pages));
+  Object.keys(f.mat).filter(k => f.mat[k].on).forEach(k => { m += mn('mat', k, f.mat[k].fmt || 'A4'); });
+  Object.keys(f.fin).filter(k => f.fin[k].on).forEach(k => { m += mn('fin', k, finCol(f, b)); });
+  Object.keys(f.ext || {}).filter(k => f.ext[k].on).forEach(id => { const [sk, rk] = id.split('|'); m += mn(sk, rk, extCol(sk, f, b)); });
+  return Math.round(m);
+}
+/* prix hors fourchette d'une ligne de fabrication (liste lisible) */
+function fabHors(l) {
+  const b = l.bon, f = b && b.fab; if (!f) return [];
+  if (f.mode === 'glob') { const m = fabMin(b); return num(f.pg) < m ? ['prix global ' + nfr(num(f.pg)) + ' F l\'exemplaire, minimum ' + nfr(m) + ' F'] : []; }
+  const out = [], T = fabDe(b), chk = (lib, s, r, c, v) => { if (gHors(s, r, c, v)) out.push(lib + ' ' + nfr(num(v)) + ' F (fourchette ' + gFo(s, r, c) + ')'); };
+  const A = cptPart() ? accordDe(cptClient()) : null, acc = A && f.fmt === 'A4' ? (f.coul === 'coul' ? A.coul : A.nb) : 0;
+  if (!(acc && num(f.pu) === acc)) chk('impression', 'int', f.fmt, f.coul, f.pu);
+  if (f.couv && f.couv.on) chk('couverture', 'couv', f.couv.pap, f.couv.fmt, f.couv.pu);
+  chk(T[1].toLowerCase(), 'ass', T[2], 't' + trancheDe(b.pages), f.ass.pu);
+  Object.keys(f.mat).filter(k => f.mat[k].on).forEach(k => chk(gLib('mat', k), 'mat', k, f.mat[k].fmt || 'A4', f.mat[k].pu));
+  Object.keys(f.fin).filter(k => f.fin[k].on).forEach(k => chk(gLib('fin', k), 'fin', k, finCol(f, b), f.fin[k].pu));
+  Object.keys(f.conc).filter(k => f.conc[k].on).forEach(k => chk(gLib('conc', k).toLowerCase(), 'conc', k, f.conc[k].niv || 's', f.conc[k].pu));
+  Object.keys(f.ext || {}).filter(k => f.ext[k].on).forEach(id => { const [sk, rk] = id.split('|'); chk(extLib(id), sk, rk, extCol(sk, f, b), f.ext[id].pu); });
+  return out;
 }
 const LIB_FIN = { brillant: 'pelliculage brillant', mat: 'pelliculage mat', plastif: 'plastification', rognage: 'rognage', pliage: 'pliage', perfo: 'perforation' };
 const LIB_MAT = { autocollant: 'papier autocollant', carton: 'carton du dos', garde: 'papier de garde' };
 const LIB_CONC = { couv: 'Conception de la couverture', mep: 'Mise en page de l\'intérieur', saisie: 'Saisie de texte' };
 const LIB_PAP = { p135: 'papier photo 135 g', p180: 'papier photo 180 g', p200: 'papier photo 200 g', p250: 'papier photo 250 g', p300: 'papier photo 300 g', carton: 'carton / bristol' };
-/* calcul d'une ligne de fabrication : prix par exemplaire × exemplaires + conception (une seule fois) */
+/* calcul d'une ligne de fabrication : prix par exemplaire × exemplaires + conception (une seule fois) ; v89 : « prix global » = prix d'un exemplaire tapé directement */
 function fabCalc(l) {
-  const b = l.bon, f = b.fab, pages = Math.max(0, num(b.pages)), ex = Math.max(0, num(b.ex));
+  const b = l.bon, f = b.fab, pages = Math.max(0, num(b.pages)), ex = Math.max(0, num(b.ex)), T = fabDe(b), rv = rvOui(b);
+  if (!f.ext) f.ext = {};
   const pInt = pages * num(f.pu), pCouv = f.couv && f.couv.on ? num(f.couv.pu) : 0, pAss = num(f.ass.pu);
-  const mats = Object.keys(LIB_MAT).filter(k => f.mat[k] && f.mat[k].on), fins = Object.keys(LIB_FIN).filter(k => f.fin[k] && f.fin[k].on), concs = Object.keys(LIB_CONC).filter(k => f.conc[k] && f.conc[k].on);
-  const pMat = mats.reduce((s, k) => s + num(f.mat[k].pu), 0), pFin = fins.reduce((s, k) => s + num(f.fin[k].pu), 0);
-  const conc = concs.reduce((s, k) => s + num(f.conc[k].pu) * (k === 'couv' ? 1 : Math.max(1, pages)), 0);
-  const parEx = pInt + pCouv + pAss + pMat + pFin, mt = Math.round(parEx * ex + conc);
-  const T = fabDe(b);
-  l.qte = ex; l.montant = l.brut = mt; l.pu = ex ? Math.round(mt / ex * 100) / 100 : 0; l.remiseL = 0; l.prixManuel = true; l.unite = 'exemplaire'; l.famille = 'C';
+  const mats = gCles('mat', f.mat).filter(k => f.mat[k] && f.mat[k].on), fins = gCles('fin', f.fin).filter(k => f.fin[k] && f.fin[k].on), concs = gCles('conc', f.conc).filter(k => f.conc[k] && f.conc[k].on), exts = extCles(f).filter(k => f.ext[k] && f.ext[k].on);
+  const glob = f.mode === 'glob';
+  const pMat = mats.reduce((s, k) => s + num(f.mat[k].pu), 0), pFin = fins.reduce((s, k) => s + num(f.fin[k].pu), 0), pExt = exts.reduce((s, k) => s + num(f.ext[k].pu), 0);
+  const conc = glob ? 0 : concs.reduce((s, k) => s + num(f.conc[k].pu) * (concParPage(k) ? Math.max(1, pages) : 1), 0);
+  const parEx = glob ? num(f.pg) : pInt + pCouv + pAss + pMat + pFin + pExt, mt = Math.round(parEx * ex + conc);
+  l.qte = ex; l.montant = l.brut = mt; l.pu = ex ? Math.round(mt / ex * 100) / 100 : 0; l.remiseL = 0; l.prixManuel = true; l.unite = 'exemplaire'; l.famille = 'C'; l.global = glob;
   const ext = ((S.cpt && S.cpt.bon && S.cpt.bon.cols) || []).map(c => b.x && String(b.x[c] || '').trim() ? c + ' : ' + String(b.x[c]).trim() : '').filter(Boolean);
-  l.designation = (String(b.doc || '').trim() || 'Document') + ' · ' + T[1] + ' · ' + f.fmt + ' ' + (f.coul === 'coul' ? 'couleur' : 'N&B') + ' · ' + fq(pages) + ' p.' + (ext.length ? ' · ' + ext.join(' · ') : '');
-  l.detail = [['Intérieur ' + f.fmt + ' ' + (f.coul === 'coul' ? 'couleur' : 'N&B') + ', ' + fq(pages) + ' p. × ' + fq(num(f.pu)) + ' F', pInt, 'ex']]
-    .concat(pCouv ? [['Couverture ' + f.couv.fmt + ' ' + (LIB_PAP[f.couv.pap] || ''), pCouv, 'ex']] : [])
+  const coul = (f.coul === 'coul' ? 'couleur' : 'N&B') + (rv ? ' recto verso' : '');
+  l.designation = (String(b.doc || '').trim() || 'Document') + ' · ' + T[1] + ' · ' + f.fmt + ' ' + coul + ' · ' + fq(pages) + ' p.' + (ext.length ? ' · ' + ext.join(' · ') : '');
+  /* détail : une sous-ligne par élément, prix par exemplaire (« ex ») ou montant unique (« f ») */
+  l.detail = glob ? null : [['Impression intérieur · ' + fq(pages) + ' p. ' + coul + ' × ' + fpu(num(f.pu)), pInt, 'ex']]
+    .concat(pCouv ? [['Couverture ' + f.couv.fmt + ' · ' + gLib('couv', f.couv.pap), pCouv, 'ex']] : [])
     .concat(pAss ? [[T[1] + (T[2] === 'cheval' || T[2] === 'coin' ? '' : ' (' + TRANCHES[trancheDe(pages)][2] + ')'), pAss, 'ex']] : [])
-    .concat(mats.length ? [[mats.map(k => LIB_MAT[k] + ' ' + f.mat[k].fmt).join(' · '), pMat, 'ex']] : [])
-    .concat(fins.length ? [[fins.map(k => LIB_FIN[k]).join(' · '), pFin, 'ex']] : [])
-    .concat(concs.map(k => [LIB_CONC[k] + ' (' + (NIV.find(n => n[0] === (f.conc[k].niv || 's')) || NIV[0])[1] + (k === 'couv' ? ', forfait' : ', ' + fq(pages) + ' p.') + ')', num(f.conc[k].pu) * (k === 'couv' ? 1 : Math.max(1, pages)), 'f']));
+    .concat(mats.map(k => [gLib('mat', k).replace(/^./, c => c.toUpperCase()) + ' ' + (f.mat[k].fmt || ''), num(f.mat[k].pu), 'ex']))
+    .concat(fins.map(k => [gLib('fin', k).replace(/^./, c => c.toUpperCase()), num(f.fin[k].pu), 'ex']))
+    .concat(exts.map(k => [extLib(k), num(f.ext[k].pu), 'ex']))
+    .concat(concs.map(k => [gLib('conc', k) + ' (' + (NIV.find(n => n[0] === (f.conc[k].niv || 's')) || NIV[0])[1] + (concParPage(k) ? ', ' + fq(pages) + ' p.' : ', forfait') + ')', num(f.conc[k].pu) * (concParPage(k) ? Math.max(1, pages) : 1), 'f']));
   l.carac = ''; return l;
 }
 function fabSommes(l) {
   const b = l.bon, f = b.fab, pages = num(b.pages), on = o => Object.keys(o).filter(k => o[k].on);
-  const r = { int: pages * num(f.pu), couv: f.couv && f.couv.on ? num(f.couv.pu) : 0, ass: num(f.ass.pu), mat: on(f.mat).reduce((s, k) => s + num(f.mat[k].pu), 0), fin: on(f.fin).reduce((s, k) => s + num(f.fin[k].pu), 0), conc: (l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0) };
-  r.parEx = r.int + r.couv + r.ass + r.mat + r.fin; return r;
+  const r = { int: pages * num(f.pu), couv: f.couv && f.couv.on ? num(f.couv.pu) : 0, ass: num(f.ass.pu), mat: on(f.mat).reduce((s, k) => s + num(f.mat[k].pu), 0), fin: on(f.fin).reduce((s, k) => s + num(f.fin[k].pu), 0), ext: on(f.ext || {}).reduce((s, k) => s + num(f.ext[k].pu), 0), conc: (l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0) };
+  r.parEx = f.mode === 'glob' ? num(f.pg) : r.int + r.couv + r.ass + r.mat + r.fin + r.ext; return r;
 }
 function fabMajTexte(tr, l) {
   const S2 = fabSommes(l), i = tr.dataset.fi;
-  $$('[data-s]', tr).forEach(x => { const k = x.dataset.s; x.textContent = k === 'couv' && !S2.couv ? '—' : fcfa(S2[k]) + (k === 'conc' ? '' : ' / ex.'); });
-  const c = $('.fab-c', tr); if (c) c.innerHTML = '<span>' + fcfa(S2.parEx) + ' par exemplaire × ' + fq(num(l.bon.ex)) + ' ex.' + (S2.conc ? ' + conception' : '') + '</span><b>= ' + fcfa(l.montant) + '</b>';
+  if (l.bon.fab.mode !== 'glob') $$('[data-s]', tr).forEach(x => { const k = x.dataset.s; x.textContent = k === 'couv' && !S2.couv ? '—' : fcfa(S2[k]) + (k === 'conc' ? '' : ' / ex.'); });
+  const c = $('.fab-c', tr); if (c) c.innerHTML = fabResume(l);
+  $$('input[data-gr]', tr).forEach(x => { const [s0, r0, c0] = x.dataset.gr.split('|'); x.classList.toggle('fab-hors', gHors(s0, r0, c0, x.value)); });
+  const gm = $('.fab-gmin', tr); if (gm) { const m = fabMin(l.bon); gm.classList.toggle('fab-hors-t', num(l.bon.fab.pg) < m); }
   const row = $('tr[data-bi="' + i + '"]'); if (row) { const m = $('.bon-mt b', row); if (m) m.textContent = fcfa(montantLigne(l)); const pe = $('.fab-pex', row); if (pe) pe.textContent = fcfa(S2.parEx); }
   const br = $('#bon-r'); if (br) br.innerHTML = bonResumeHtml(bonResume());
 }
@@ -2803,31 +2862,46 @@ function fabMajTr(i) {
   const l = S.cpt.lignes[i], tr = $('tr.fab-tr[data-fi="' + i + '"]'); if (!l || !tr) return;
   const t = document.createElement('tbody'); t.innerHTML = fabHtml(l, i); const n = t.firstElementChild; tr.replaceWith(n); fabLier(n, l); fabMajTexte(n, l);
 }
+const fabResume = l => { const b = l.bon, f = b.fab, S2 = fabSommes(l), ex = num(b.ex), pg = num(b.pages), fe = feuilles(pg, rvOui(b));
+  return '<span>' + (pg ? fq(pg * ex) + ' pages · ' + fq(fe * ex) + ' feuilles · ' : '') + fcfa(S2.parEx) + ' l\'exemplaire × ' + fq(ex) + ' ex.' + (S2.conc && f.mode !== 'glob' ? ' + conception' : '') + '</span><b>= ' + fcfa(l.montant) + '</b>'; };
 function fabHtml(l, i) {
-  const b = l.bon, f = b.fab, T = fabDe(b), pages = num(b.pages);
-  const sel = (path, opts, cur) => '<select data-fp="' + path + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
-  const pu = (path, v, hors) => '<input class="bon-pu fab-pu" inputmode="decimal" data-fp="' + path + '" value="' + esc(v) + '" placeholder="F">' + (hors ? '<small class="bon-h">hors fourchette</small>' : '');
+  const b = l.bon, f = b.fab, T = fabDe(b), pages = num(b.pages), glob = f.mode === 'glob';
+  if (!f.ext) f.ext = {};
+  const sel = (path, opts, cur, attr) => '<select ' + (attr || 'data-fp') + '="' + path + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+  /* prix modifiable dans sa fourchette : repère « a à b F » dessous, case rouge si hors fourchette ; masqué en prix global */
+  const pu = (path, v, s0, r0, c0) => glob ? '' : '<span class="fab-pw"><input class="bon-pu fab-pu' + (gHors(s0, r0, c0, v) ? ' fab-hors' : '') + '" inputmode="decimal" data-fp="' + path + '" data-gr="' + s0 + '|' + r0 + '|' + c0 + '" value="' + esc(v) + '" placeholder="F">' + (gFo(s0, r0, c0) ? '<small class="fab-fo">' + gFo(s0, r0, c0) + '</small>' : '') + '</span>';
   const ck = (path, on, lib, extra) => '<label class="fab-ck' + (on ? ' on' : '') + '"><input type="checkbox" data-fc="' + path + '"' + (on ? ' checked' : '') + '> ' + lib + '</label>' + (on ? extra : '');
-  const fmtOpts = FMT3.map(x => [x, x]), finFmt = f.fmt === 'A5' && b.type === 'livret' ? 'A4' : f.fmt;
-  const parEx = num(l.montant) - (l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0);
-  return '<tr class="fab-tr" data-fi="' + i + '"><td colspan="99"><div class="fab">' +
-    '<div class="fab-h"><b>Fiche de fabrication · ' + esc(T[1]) + '</b><span class="muet">les prix se remplissent depuis la grille et restent modifiables</span></div>' +
-    '<div class="fab-b"><b class="fab-t">① Intérieur</b><div class="fab-o">' + sel('fmt', fmtOpts, f.fmt) + sel('coul', [['nb', 'Noir et blanc'], ['coul', 'Couleur']], f.coul) + '<span>' + fq(pages) + ' pages × </span>' + pu('pu', f.pu, gHors('int', f.fmt, f.coul, f.pu)) + '<span>F la page</span>' + (b.type === 'livret' && pages % 4 ? '<small class="fab-w">un livret se fait par multiples de 4 pages (ici ' + fq(pages) + ')</small>' : '') + '</div><b class="fab-s" data-s="int">' + fcfa(pages * num(f.pu)) + ' / ex.</b></div>' +
-    '<div class="fab-b"><b class="fab-t">② Couverture</b><div class="fab-o">' + ck('couv.on', f.couv && f.couv.on, 'Avec couverture', sel('couv.pap', Object.keys(LIB_PAP).map(k => [k, LIB_PAP[k]]), f.couv.pap) + sel('couv.fmt', fmtOpts, f.couv.fmt) + pu('couv.pu', f.couv.pu, gHors('couv', f.couv.pap, f.couv.fmt, f.couv.pu))) + '</div><b class="fab-s" data-s="couv">' + (f.couv && f.couv.on ? fcfa(num(f.couv.pu)) + ' / ex.' : '—') + '</b></div>' +
-    '<div class="fab-b"><b class="fab-t">③ ' + esc(T[1]) + '</b><div class="fab-o"><span class="muet">' + (T[2] === 'cheval' || T[2] === 'coin' ? 'agrafage' : 'tranche ' + TRANCHES[trancheDe(pages)][2]) + '</span>' + pu('ass.pu', f.ass.pu, gHors('ass', T[2], 't' + trancheDe(pages), f.ass.pu)) + '</div><b class="fab-s" data-s="ass">' + fcfa(num(f.ass.pu)) + ' / ex.</b></div>' +
-    '<div class="fab-b"><b class="fab-t">④ Matériaux</b><div class="fab-o">' + Object.keys(LIB_MAT).map(k => { const m = f.mat[k] || {}; return ck('mat.' + k + '.on', m.on, LIB_MAT[k], sel('mat.' + k + '.fmt', fmtOpts, m.fmt || 'A4') + pu('mat.' + k + '.pu', m.pu, gHors('mat', k, m.fmt || 'A4', m.pu))); }).join('') + '</div><b class="fab-s" data-s="mat">' + fcfa(Object.keys(f.mat).filter(k => f.mat[k].on).reduce((s, k) => s + num(f.mat[k].pu), 0)) + ' / ex.</b></div>' +
-    '<div class="fab-b"><b class="fab-t">⑤ Finitions<small>cochez-en plusieurs</small></b><div class="fab-o">' + Object.keys(LIB_FIN).map(k => { const m = f.fin[k] || {}; return ck('fin.' + k + '.on', m.on, LIB_FIN[k].replace(/^./, c => c.toUpperCase()), pu('fin.' + k + '.pu', m.pu, gHors('fin', k, finFmt, m.pu))); }).join('') + '</div><b class="fab-s" data-s="fin">' + fcfa(Object.keys(f.fin).filter(k => f.fin[k].on).reduce((s, k) => s + num(f.fin[k].pu), 0)) + ' / ex.</b></div>' +
-    '<div class="fab-b"><b class="fab-t">⑥ Conception<small>une seule fois</small></b><div class="fab-o">' + Object.keys(LIB_CONC).map(k => { const m = f.conc[k] || {}; return ck('conc.' + k + '.on', m.on, LIB_CONC[k], sel('conc.' + k + '.niv', NIV, m.niv || 's') + pu('conc.' + k + '.pu', m.pu, gHors('conc', k, m.niv || 's', m.pu)) + (k === 'couv' ? '' : '<span class="muet">par page</span>')); }).join('') + '</div><b class="fab-s" data-s="conc">' + fcfa((l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0)) + '</b></div>' +
-    '<div class="fab-c"><span>' + fcfa(parEx / Math.max(1, num(b.ex))) + ' par exemplaire × ' + fq(num(b.ex)) + ' ex.' + ((l.detail || []).some(d => d[2] === 'f') ? ' + conception' : '') + '</span><b>= ' + fcfa(l.montant) + '</b></div></div></td></tr>';
+  const sm = v => glob ? '' : fcfa(v) + ' / ex.';
+  const fmtOpts = FMT3.map(x => [x, x]), finFmt = finCol(f, b);
+  const paps = gCles('couv', f.couv && f.couv.on ? { [f.couv.pap]: { on: true } } : {});
+  const blocs = [];
+  blocs.push('<div class="fab-b"><b class="fab-t">① Intérieur</b><div class="fab-o">' + sel('fmt', fmtOpts, f.fmt) + sel('coul', [['nb', 'Noir et blanc'], ['coul', 'Couleur']], f.coul) + '<span class="fab-rv">Recto verso ' + sel('rv', [['oui', 'Oui'], ['non', 'Non']], rvOui(b) ? 'oui' : 'non', 'data-fb') + '</span>' + (glob ? '<span>' + fq(pages) + ' pages</span>' : '<span>' + fq(pages) + ' pages × </span>' + pu('pu', f.pu, 'int', f.fmt, f.coul) + '<span>F la page</span>') + (pages ? '<small class="muet fab-fe">' + fq(feuilles(pages, rvOui(b))) + ' feuille(s) par exemplaire</small>' : '') + (b.type === 'livret' && pages % 4 ? '<small class="fab-w">un livret se fait par multiples de 4 pages (ici ' + fq(pages) + ')</small>' : '') + '</div><b class="fab-s" data-s="int">' + sm(pages * num(f.pu)) + '</b></div>');
+  blocs.push('<div class="fab-b"><b class="fab-t">② Couverture</b><div class="fab-o">' + ck('couv.on', f.couv && f.couv.on, 'Avec couverture', sel('couv.pap', paps.map(k => [k, gLib('couv', k)]), f.couv.pap) + sel('couv.fmt', fmtOpts, f.couv.fmt) + pu('couv.pu', f.couv.pu, 'couv', f.couv.pap, f.couv.fmt)) + '</div><b class="fab-s" data-s="couv">' + (f.couv && f.couv.on ? sm(num(f.couv.pu)) : '—') + '</b></div>');
+  blocs.push('<div class="fab-b"><b class="fab-t">③ ' + esc(T[1]) + '</b><div class="fab-o"><span class="muet">' + (T[2] === 'cheval' || T[2] === 'coin' ? 'agrafage' : 'tranche ' + TRANCHES[trancheDe(pages)][2]) + '</span>' + pu('ass.pu', f.ass.pu, 'ass', T[2], 't' + trancheDe(pages)) + '</div><b class="fab-s" data-s="ass">' + sm(num(f.ass.pu)) + '</b></div>');
+  const mats = gCles('mat', f.mat); if (mats.length) blocs.push('<div class="fab-b"><b class="fab-t">④ Matériaux</b><div class="fab-o">' + mats.map(k => { const m = f.mat[k] || {}; return ck('mat.' + k + '.on', m.on, esc(gLib('mat', k)), sel('mat.' + k + '.fmt', fmtOpts, m.fmt || 'A4') + pu('mat.' + k + '.pu', m.pu, 'mat', k, m.fmt || 'A4')); }).join('') + '</div><b class="fab-s" data-s="mat">' + sm(Object.keys(f.mat).filter(k => f.mat[k].on).reduce((s, k) => s + num(f.mat[k].pu), 0)) + '</b></div>');
+  const fins = gCles('fin', f.fin); if (fins.length) blocs.push('<div class="fab-b"><b class="fab-t">⑤ Finitions<small>cochez-en plusieurs</small></b><div class="fab-o">' + fins.map(k => { const m = f.fin[k] || {}; return ck('fin.' + k + '.on', m.on, esc(gLib('fin', k).replace(/^./, c => c.toUpperCase())), pu('fin.' + k + '.pu', m.pu, 'fin', k, finFmt)); }).join('') + '</div><b class="fab-s" data-s="fin">' + sm(Object.keys(f.fin).filter(k => f.fin[k].on).reduce((s, k) => s + num(f.fin[k].pu), 0)) + '</b></div>');
+  /* grilles créées par le PDG : un bloc chacune */
+  const exts = extCles(f), parSec = {}; exts.forEach(id => { const sk = id.split('|')[0]; (parSec[sk] = parSec[sk] || []).push(id); });
+  Object.keys(parSec).forEach(sk => blocs.push('<div class="fab-b"><b class="fab-t">' + esc(gSecTitre(sk)) + '</b><div class="fab-o">' + parSec[sk].map(id => { const m = f.ext[id] || {}, rk = id.split('|')[1]; return ck('ext.' + id + '.on', m.on, esc(extLib(id)), pu('ext.' + id + '.pu', m.pu, sk, rk, extCol(sk, f, b))); }).join('') + '</div><b class="fab-s">' + sm(parSec[sk].filter(id => f.ext[id] && f.ext[id].on).reduce((s, id) => s + num(f.ext[id].pu), 0)) + '</b></div>'));
+  const concs = gCles('conc', f.conc); if (concs.length && !glob) blocs.push('<div class="fab-b"><b class="fab-t">⑥ Conception<small>une seule fois</small></b><div class="fab-o">' + concs.map(k => { const m = f.conc[k] || {}; return ck('conc.' + k + '.on', m.on, esc(gLib('conc', k)), sel('conc.' + k + '.niv', NIV, m.niv || 's') + pu('conc.' + k + '.pu', m.pu, 'conc', k, m.niv || 's') + (concParPage(k) ? '<span class="muet">par page</span>' : '')); }).join('') + '</div><b class="fab-s" data-s="conc">' + fcfa((l.detail || []).filter(d => d[2] === 'f').reduce((s, d) => s + num(d[1]), 0)) + '</b></div>');
+  const mn = fabMin(b), ex = Math.max(1, num(b.ex));
+  const gl = glob ? '<div class="fab-g"><label>Prix d\'un exemplaire <input class="bon-pu fab-pu fab-pg' + (num(f.pg) < mn ? ' fab-hors' : '') + '" inputmode="decimal" data-fp="pg" value="' + esc(f.pg) + '" placeholder="F"></label><label>ou prix total des ' + fq(ex) + ' ex. <input class="bon-pu fab-pu" inputmode="decimal" data-fgt value="' + esc(num(f.pg) ? Math.round(num(f.pg) * ex) : '') + '" placeholder="F"></label><small class="fab-gmin' + (num(f.pg) < mn ? ' fab-hors-t' : '') + '">minimum ' + fcfa(mn) + ' l\'exemplaire (bas de la grille)</small><p class="muet">Sur la facture : une seule ligne, sans le détail des coûts. La fiche de l\'atelier garde toutes les informations techniques.</p></div>' : '';
+  return '<tr class="fab-tr" data-fi="' + i + '"><td colspan="99"><div class="fab' + (glob ? ' fab-glob' : '') + '">' +
+    '<div class="fab-h"><b>Fiche de fabrication · ' + esc(T[1]) + '</b><div class="fab-mode" role="group" aria-label="Mode de prix"><button type="button" data-fm="det" class="' + (glob ? '' : 'on') + '">Prix détaillé</button><button type="button" data-fm="glob" class="' + (glob ? 'on' : '') + '">Prix global</button></div></div>' +
+    blocs.join('') + gl +
+    '<div class="fab-c">' + fabResume(l) + '</div></div></td></tr>';
 }
 function fabLier(tr, l) {
   const b = l.bon, f = b.fab, get = p => p.split('.').reduce((o, k) => o == null ? o : o[k], f);
   const set = (p, val) => { const ks = p.split('.'); let o = f; ks.slice(0, -1).forEach(k => { if (o[k] == null) o[k] = {}; o = o[k]; }); o[ks[ks.length - 1]] = val; };
-  const refaire = () => { fabCalc(l); fabMajTr(+tr.dataset.fi); cptRendrePanier(); };
-  $$('input[data-fp]', tr).forEach(x => x.oninput = () => { set(x.dataset.fp, x.value); fabCalc(l); fabMajTexte(tr, l); cptRendrePanier(); });
+  const refaire = () => { fabCalc(l); fabMajTr(+tr.dataset.fi); cptRendrePanier(); const row = $('tr[data-bi="' + tr.dataset.fi + '"]'); if (row) { const m = $('.bon-mt b', row); if (m) m.textContent = fcfa(montantLigne(l)); } };
+  $$('input[data-fp]', tr).forEach(x => x.oninput = () => { set(x.dataset.fp, x.value); fabCalc(l); fabMajTexte(tr, l); cptRendrePanier(); if (x.dataset.fp === 'pg') { const t = $('input[data-fgt]', tr); if (t) t.value = num(x.value) ? Math.round(num(x.value) * Math.max(1, num(b.ex))) : ''; } });
+  const gt = $('input[data-fgt]', tr); if (gt) gt.oninput = () => { const ex = Math.max(1, num(b.ex)); f.pg = num(gt.value) ? Math.round(num(gt.value) / ex * 100) / 100 : ''; const pgI = $('input[data-fp="pg"]', tr); if (pgI) pgI.value = f.pg; fabCalc(l); fabMajTexte(tr, l); cptRendrePanier(); };
+  $$('select[data-fb]', tr).forEach(x => x.onchange = () => { b[x.dataset.fb] = x.value; if (x.dataset.fb === 'rv') b.rvChoisi = true; refaire(); const rs = $('tr[data-bi="' + tr.dataset.fi + '"] select[data-bf="rv"]'); if (rs) rs.value = x.value; });
+  $$('[data-fm]', tr).forEach(x => x.onclick = () => { if (f.mode === x.dataset.fm || (!f.mode && x.dataset.fm === 'det')) return; if (x.dataset.fm === 'glob' && !num(f.pg)) { const S2 = fabSommes(l); f.pg = Math.round(S2.parEx); } f.mode = x.dataset.fm; refaire(); });
   $$('select[data-fp]', tr).forEach(x => x.onchange = () => { const p = x.dataset.fp; set(p, x.value);
     const base = p.replace(/\.(fmt|pap|niv)$/, '').replace(/^(fmt|coul)$/, '');
-    if (p === 'fmt' || p === 'coul') { f.pu = ''; Object.keys(f.fin).forEach(k => { f.fin[k].pu = ''; }); }
+    if (p === 'fmt' || p === 'coul') { f.pu = ''; Object.keys(f.fin).forEach(k => { f.fin[k].pu = ''; }); Object.keys(f.ext || {}).forEach(k => { f.ext[k].pu = ''; }); }
     else { const o = get(base); if (o) o.pu = ''; }
     fabPrixAuto(b, false); refaire(); });
   $$('input[data-fc]', tr).forEach(x => x.onchange = () => { const p = x.dataset.fc; set(p, x.checked); const base = p.replace(/\.on$/, ''), o = get(base); if (o && x.checked && (o.pu === '' || o.pu == null)) { if (!o.fmt && /^mat\./.test(base)) o.fmt = 'A4'; fabPrixAuto(b, false); } refaire(); });
@@ -2837,7 +2911,7 @@ function fabLier(tr, l) {
 function grilleDoc() {
   if (!estPDG()) return;
   $('#print-root').innerHTML = '<div class="doc">' + enteteDoc() + '<div class="doc-titre"><div><h1>GRILLE DES PRIX</h1><div>Document interne · ' + dfmt(new Date()) + '</div></div><div style="text-align:right;font-size:10pt;color:#555">Fourchettes en francs CFA :<br>client ordinaire = haut, partenaire = bas.</div></div>' +
-    G_SECTIONS.map(sct => '<h3 class="cat-h">' + esc(sct.t) + ' <span style="font-weight:400;font-size:9pt;color:#666">· ' + esc(sct.u) + '</span></h3><table><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th class="num">' + esc(c[1]) + '</th>').join('') + '</tr></thead><tbody>' +
+    gSections().filter(sct => sct.rows.length).map(sct => '<h3 class="cat-h">' + esc(sct.t) + ' <span style="font-weight:400;font-size:9pt;color:#666">· ' + esc(sct.u) + '</span></h3><table><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th class="num">' + esc(c[1]) + '</th>').join('') + '</tr></thead><tbody>' +
       sct.rows.map(r => '<tr><td>' + esc(r[1]) + '</td>' + sct.cols.map(c => { const v = gCell(sct.k, r[0], c[0]); return '<td class="num">' + (v && (v[0] || v[1]) ? nfr(num(v[0])) + ' à ' + nfr(num(v[1])) : '—') + '</td>'; }).join('') + '</tr>').join('') + '</tbody></table>').join('') + '</div>';
   docPret({ titre: 'Grille des prix', fichier: 'Grille des prix DG Imprimerie' });
 }
@@ -2847,27 +2921,100 @@ PAGES.grille = function () {
   const enc = d => S.data.paiements.filter(p => (toDate(p.date) || toDate(p.createdAt) || new Date(0)) >= d).reduce((s, p) => s + num(p.montant), 0);
   const fac = d => S.data.commandes.filter(c => c.type === 'commande' && c.statut !== 'annulée' && (toDate(c.createdAt) || new Date(0)) >= d).reduce((s, c) => s + num(c.total), 0);
   const base = d => R.base === 'facture' ? fac(d) : enc(d);
-  const cell = (k, r, c, v) => '<td><span class="gp"><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|0" value="' + esc(v ? v[0] : '') + '"><i>à</i><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|1" value="' + esc(v ? v[1] : '') + '"></span></td>';
-  return entete('Grille des prix', 'Fourchettes de prix de chaque élément · réservée au PDG', btn('Grille · PDF', 'g-pdf', 'btn-clair', 'telecharger') + btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok')) +
+  const cell = (k, r, c, v) => '<td><span class="gp"><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|0" value="' + esc(v ? v[0] : '') + '" aria-label="minimum"><i>à</i><input inputmode="decimal" data-g="' + k + '|' + r + '|' + c + '|1" value="' + esc(v ? v[1] : '') + '" aria-label="maximum"></span></td>';
+  const SX = gSections(G), SUP = G.suppr || {}, nSup = Object.keys(SUP).length;
+  const titreCourt = t => t.replace(/^[A-Z]( bis)?\. /, '');
+  return entete('Grille des prix', 'Fourchettes de prix de chaque élément · réservée au PDG', btn('Grille · PDF', 'g-pdf', 'btn-clair', 'telecharger') + btn('Nouvelle grille', 'g-nsec', 'btn-clair', 'plus') + btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok')) +
     '<div class="carte carte-pad g-res"><h2>' + I('argent') + 'Réserve pour l\'achat du matériel</h2><div class="g-rg"><div><span class="muet">Ce mois</span><b>' + fcfa(base(debM) * pc / 100) + '</b></div><div><span class="muet">Depuis le 1er janvier</span><b>' + fcfa(base(debA) * pc / 100) + '</b></div>' +
     '<label><span>Taux (%)</span><input inputmode="decimal" id="g-pct" value="' + esc(pc) + '"></label><label><span>Calculée sur</span><select id="g-base"><option value="encaisse"' + (R.base !== 'facture' ? ' selected' : '') + '>l\'argent encaissé</option><option value="facture"' + (R.base === 'facture' ? ' selected' : '') + '>le montant facturé</option></select></label></div><p class="muet" style="margin:6px 0 0">Visible seulement par la direction, jamais sur les factures.</p></div>' +
-    '<p class="muet ap-i">Chaque prix est une fourchette « de … à … ». Au comptoir, un client ordinaire reçoit le haut de la fourchette, un partenaire le bas (ou son accord) ; l\'employé peut toujours modifier, et un prix hors fourchette est signalé. Changez les prix ici quand le marché change.</p>' +
-    G_SECTIONS.map(sct => '<div class="carte carte-pad g-sec"><h2>' + esc(sct.t) + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + esc(sct.u) + '</span></h2><div class="g-w"><table class="g-t"><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th>' + esc(c[1]) + '</th>').join('') + '</tr></thead><tbody>' +
-      sct.rows.map(r => '<tr><td class="g-l">' + esc(r[1]) + '</td>' + sct.cols.map(c => cell(sct.k, r[0], c[0], gCell(sct.k, r[0], c[0]))).join('') + '</tr>').join('') + '</tbody></table></div></div>').join('') +
+    '<div class="carte carte-pad g-aide"><b>Comment ça marche</b><ul><li>Chaque prix est une fourchette <b>« de … à … »</b> : client ordinaire = haut, partenaire = bas (ou son accord).</li><li>Au comptoir, le prix reste modifiable <b>dans la fourchette</b>. En dehors, l\'enregistrement est refusé ; seule la direction peut passer outre, avec un motif inscrit au journal.</li><li><b>Ajouter</b> : un élément dans une grille, ou une nouvelle grille entière. <b>Supprimer</b> : toujours avec un motif ; un élément supprimé se restaure en bas de page.</li></ul></div>' +
+    '<div class="g-nav"><label class="recherche">' + I('loupe') + '<input id="g-q" type="search" placeholder="Chercher un élément (pelliculage, 180 g, spirale…)" aria-label="Chercher un élément de la grille"></label><div class="puces">' + SX.map(x => '<button type="button" class="puce" data-act="g-aller" data-k="' + esc(x.k) + '">' + esc(titreCourt(x.t)) + ' <em>' + x.rows.length + '</em></button>').join('') + '</div></div>' +
+    SX.map(sct => '<div class="carte carte-pad g-sec" id="g-s-' + esc(sct.k) + '" data-sec="' + esc(sct.k) + '"><div class="g-h"><h2>' + esc(sct.t) + (sct.perso ? ' <span class="badge b-violet">ajoutée</span>' : '') + ' <span class="muet" style="font-weight:500;font-size:13px">· ' + esc(sct.u) + '</span></h2>' + (sct.perso ? btn('Supprimer la grille', 'g-sup-sec', 'btn-clair btn-petit', 'x', ' data-k="' + esc(sct.k) + '"') : '') + '</div>' +
+      (sct.rows.length ? '<div class="g-w"><table class="g-t"><thead><tr><th>Élément</th>' + sct.cols.map(c => '<th>' + esc(c[1]) + '</th>').join('') + (sct.fixe ? '' : '<th class="g-x"></th>') + '</tr></thead><tbody>' +
+      sct.rows.map(r => '<tr data-lib="' + esc(norm(r[1])) + '"><td class="g-l">' + esc(r[1]) + (r[2] ? ' <span class="g-nv">ajouté</span>' : '') + '</td>' + sct.cols.map(c => cell(sct.k, r[0], c[0], gCell(sct.k, r[0], c[0]))).join('') + (sct.fixe ? '' : '<td class="g-x"><button type="button" class="btn-icone" data-act="g-sup" data-s="' + esc(sct.k) + '" data-r="' + esc(r[0]) + '" aria-label="Supprimer ' + esc(r[1]) + '" title="Supprimer (avec motif)">' + I('x') + '</button></td>') + '</tr>').join('') + '</tbody></table></div>' : '<p class="muet">Aucun élément pour l\'instant.</p>') +
+      (sct.fixe ? '<p class="muet g-fixe">' + I('bouclier') + ' Lignes de base du calcul : on change leurs prix, mais on ne les supprime pas.</p>' : '<div class="g-aj">' + btn('Ajouter un élément', 'g-ajout', 'btn-clair btn-petit', 'plus', ' data-s="' + esc(sct.k) + '"') + '</div>') + '</div>').join('') +
+    (nSup ? '<div class="carte carte-pad g-sup"><h2>' + I('x') + 'Éléments supprimés <span class="muet" style="font-weight:500;font-size:13px">· ' + nSup + '</span></h2>' + Object.keys(SUP).map(id => { const x = SUP[id]; return '<div class="g-supl"><div><b>' + esc(x.l || id) + '</b><span class="muet"> · ' + esc(x.s || '') + '</span><div class="muet">Motif : ' + esc(x.motif || '') + ' · ' + esc(x.par || '') + (x.le ? ', ' + dhfmt(new Date(x.le)) : '') + '</div></div>' + btn('Restaurer', 'g-rest', 'btn-clair btn-petit', 'actualiser', ' data-id="' + esc(id) + '"') + '</div>'; }).join('') + '</div>' : '') +
     '<div class="actions" style="justify-content:flex-end">' + btn('Revenir aux valeurs de départ', 'g-depart', 'btn-clair', 'actualiser') + btn('Enregistrer la grille', 'g-save', 'btn-orange', 'ok') + '</div>';
 };
+POST.grille = c => {
+  const q = $('#g-q', c); if (!q) return;
+  q.oninput = () => { const t = norm(q.value.trim()); $$('.g-sec', c).forEach(sec => { let n = 0; $$('tr[data-lib]', sec).forEach(tr => { const ok = !t || tr.dataset.lib.indexOf(t) >= 0; tr.hidden = !ok; if (ok) n++; }); sec.hidden = !!t && !n; }); };
+};
+/* lit la grille telle qu'elle est à l'écran (prix tapés non encore enregistrés compris) */
+function grilleLire() {
+  const g = JSON.parse(JSON.stringify(grille()));
+  $$('.g-t [data-g]').forEach(x => { const [k, r, c, j] = x.dataset.g.split('|'); g[k] = g[k] || {}; const o = g[k][r] = g[k][r] || {}; const cible = o[c] = Array.isArray(o[c]) ? o[c] : [0, 0]; cible[+j] = num(x.value); });
+  const pct = $('#g-pct'), bs = $('#g-base'); if (pct) g.reserve = { pct: num(pct.value) || 25, base: bs ? bs.value : 'encaisse' };
+  return g;
+}
+async function grilleEcrire(g, msg, jr) {
+  S.grille = g;
+  await ecrire(db.collection('parametres').doc('grille').set(Object.assign({}, g, { majLe: new Date().toISOString(), majPar: S.profil ? S.profil.nom : '' })), msg);
+  if (jr) journaliser('prix', jr);
+  page();
+}
 async function grilleEnregistrer() {
   if (!estPDG()) return toast('Réservé au PDG.', true);
-  const g = JSON.parse(JSON.stringify(grille())), err = [];
-  $$('.g-t [data-g]').forEach(x => { const [k, r, c, j] = x.dataset.g.split('|'), o = g[k][r] = g[k][r] || {}; const cible = o[c] = o[c] || [0, 0]; cible[+j] = num(x.value); });
-  G_SECTIONS.forEach(s => s.rows.forEach(r => s.cols.forEach(c => { const x = (g[s.k][r[0]] || {})[c[0]]; if (x && num(x[0]) > num(x[1])) err.push(r[1] + ' (' + c[1] + ')'); })));
+  const g = grilleLire(), err = [];
+  gSections(g).forEach(x => x.rows.forEach(r => x.cols.forEach(c => { const y = (g[x.k][r[0]] || {})[c[0]]; if (y && num(y[0]) > num(y[1])) err.push(r[1] + ' (' + c[1] + ')'); })));
   if (err.length) return toast('Le minimum dépasse le maximum : ' + err.slice(0, 3).join(', '), true);
-  g.reserve = { pct: num($('#g-pct').value) || 25, base: $('#g-base').value };
   const avant = JSON.stringify(S.grille || {});
-  S.grille = g;
-  await ecrire(db.collection('parametres').doc('grille').set(Object.assign({}, g, { majLe: new Date().toISOString(), majPar: S.profil ? S.profil.nom : '' })), 'Grille des prix enregistrée');
-  journaliser('prix', 'Grille des prix de fabrication modifiée' + (avant === '{}' ? ' (première saisie)' : ''));
-  page();
+  await grilleEcrire(g, 'Grille des prix enregistrée', 'Grille des prix de fabrication modifiée' + (avant === '{}' ? ' (première saisie)' : ''));
+}
+const gCle = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+/* ajouter un élément à une grille : nom + fourchette pour chaque colonne */
+function grilleAjout(sk) {
+  const g0 = grilleLire(), SX = gSections(g0).filter(x => !x.fixe), sct = SX.find(x => x.k === sk) || SX[0]; if (!sct) return;
+  const colsDe = x => x.cols, champs = x => '<div class="g-ajc">' + colsDe(x).map(c => '<label><span>' + esc(c[1]) + '</span><span class="gp"><input inputmode="decimal" data-aj="' + c[0] + '|0" placeholder="de"><i>à</i><input inputmode="decimal" data-aj="' + c[0] + '|1" placeholder="à"></span></label>').join('') + '</div>';
+  modal({ titre: 'Ajouter un élément', corps: '<form id="f-gaj">' + champ('Grille', '<select name="sec">' + SX.map(x => '<option value="' + esc(x.k) + '"' + (x.k === sct.k ? ' selected' : '') + '>' + esc(x.t) + '</option>').join('') + '</select>') + champ('Nom de l\'élément', input('nom', '', 'required maxlength="60" placeholder="Ex. : Papier kraft 250 g, Dorure à chaud, Coins arrondis"')) + '<div id="gaj-p"><label class="g-ajt">Fourchette de prix <small class="muet">(' + esc(sct.u) + ')</small></label>' + champs(sct) + '</div></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-gaj">' + I('plus') + 'Ajouter</button>',
+    ouvert: (el, fermer) => {
+      const f = $('#f-gaj', el), ss = $('[name=sec]', f);
+      ss.onchange = () => { const x = SX.find(y => y.k === ss.value); $('#gaj-p', el).innerHTML = '<label class="g-ajt">Fourchette de prix <small class="muet">(' + esc(x.u) + ')</small></label>' + champs(x); };
+      $('#b-gaj', el).onclick = async () => {
+        const nom = v(f, 'nom').trim(), x = SX.find(y => y.k === ss.value); if (nom.length < 2) return toast('Donnez un nom à l\'élément.', true);
+        if (x.rows.some(r => norm(r[1]) === norm(nom))) return toast('Cet élément existe déjà dans cette grille.', true);
+        const prix = {}; let err = '';
+        x.cols.forEach(c => { const a = num(($('[data-aj="' + c[0] + '|0"]', el) || {}).value), b = num(($('[data-aj="' + c[0] + '|1"]', el) || {}).value); if (a > b && b) err = c[1]; prix[c[0]] = [a, b || a]; });
+        if (err) return toast('Le minimum dépasse le maximum (' + err + ').', true);
+        const g = grilleLire(), k = gCle('x');
+        g.extra = g.extra || {}; (g.extra[x.k] = g.extra[x.k] || []).push({ k, l: nom, par: S.profil.nom, le: new Date().toISOString() });
+        g[x.k] = g[x.k] || {}; g[x.k][k] = prix;
+        fermer(); await grilleEcrire(g, '« ' + nom + ' » ajouté à la grille', 'Grille des prix : élément ajouté « ' + nom + ' » (' + x.t + ')');
+      };
+    } });
+}
+/* nouvelle grille entière (ex. : « Papiers spéciaux », « Dorure ») : ses éléments apparaissent au comptoir dans la fiche de fabrication */
+function grilleNouvelle() {
+  modal({ titre: 'Nouvelle grille', corps: '<form id="f-gns">' + champ('Nom de la grille', input('nom', '', 'required maxlength="50" placeholder="Ex. : Papiers spéciaux, Dorure, Emballage"')) + champ('Le prix dépend', '<select name="cols"><option value="fmt">du format (A5, A4, A3)</option><option value="u">d\'un prix unique</option></select>') + champ('Premier élément (facultatif)', input('el', '', 'maxlength="60" placeholder="Ex. : Dorure à chaud du titre"')) + '<p class="muet" style="margin:0">Les prix sont comptés par exemplaire. Vous remplirez les fourchettes ensuite dans la grille.</p></form>',
+    pied: '<button class="btn btn-clair" data-ferme>Annuler</button><button class="btn btn-orange" id="b-gns">' + I('plus') + 'Créer la grille</button>',
+    ouvert: (el, fermer) => { const f = $('#f-gns', el); $('#b-gns', el).onclick = async () => {
+      const nom = v(f, 'nom').trim(); if (nom.length < 2) return toast('Donnez un nom à la grille.', true);
+      const g = grilleLire(); if (gSections(g).some(x => norm(x.t.replace(/^[A-Z]( bis)?\. /, '')) === norm(nom))) return toast('Une grille porte déjà ce nom.', true);
+      const k = gCle('s'); g.sections = (g.sections || []).concat([{ k, t: nom, cols: v(f, 'cols') === 'u' ? 'u' : 'fmt', par: S.profil.nom, le: new Date().toISOString() }]); g[k] = {};
+      const el1 = v(f, 'el').trim(); if (el1) { const rk = gCle('x'); g.extra = g.extra || {}; g.extra[k] = [{ k: rk, l: el1, par: S.profil.nom, le: new Date().toISOString() }]; g[k][rk] = {}; }
+      fermer(); await grilleEcrire(g, 'Grille « ' + nom + ' » créée', 'Grille des prix : nouvelle grille « ' + nom + ' »');
+      setTimeout(() => { const x = $('#g-s-' + k); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+    }; } });
+}
+/* suppression : toujours avec un motif ; l'élément reste restaurable et lisible sur les anciennes commandes */
+function grilleSupprimer(sk, rk) {
+  const g0 = grilleLire(), sct = gSections(g0).find(x => x.k === sk), r = sct && sct.rows.find(y => y[0] === rk); if (!r) return;
+  demanderMotif('Supprimer « ' + r[1] + ' » de la grille ' + sct.t.replace(/^[A-Z]( bis)?\. /, ''), 'Ex. : plus vendu, remplacé par un autre papier…', async motif => {
+    const g = grilleLire(); g.suppr = g.suppr || {}; g.suppr[sk + '|' + rk] = { motif, par: S.profil.nom, le: new Date().toISOString(), l: r[1], s: sct.t.replace(/^[A-Z]( bis)?\. /, '') };
+    await grilleEcrire(g, '« ' + r[1] + ' » supprimé de la grille', 'Grille des prix : « ' + r[1] + ' » supprimé · motif : ' + motif);
+  });
+}
+function grilleSupprimerSec(sk) {
+  const g0 = grilleLire(), sct = gSections(g0).find(x => x.k === sk); if (!sct) return;
+  demanderMotif('Supprimer la grille « ' + sct.t + ' »' + (sct.rows.length ? ' et ses ' + sct.rows.length + ' élément(s)' : ''), 'Ex. : ce service n\'est plus proposé…', async motif => {
+    const g = grilleLire(); g.suppr = g.suppr || {}; g.suppr['S:' + sk] = { motif, par: S.profil.nom, le: new Date().toISOString(), l: 'Grille « ' + sct.t + ' »', s: 'grille entière' };
+    await grilleEcrire(g, 'Grille « ' + sct.t + ' » supprimée', 'Grille des prix : grille « ' + sct.t + ' » supprimée · motif : ' + motif);
+  });
+}
+async function grilleRestaurer(id) {
+  const g = grilleLire(), x = (g.suppr || {})[id]; if (!x) return;
+  delete g.suppr[id]; await grilleEcrire(g, (x.l || 'Élément') + ' restauré', 'Grille des prix : ' + (x.l || id) + ' restauré');
 }
 
 /* ============ v68 : documents clients en PDF ou en image, envoi direct au client ============ */
@@ -3070,7 +3217,7 @@ function bonCalc(l) {
   l.designation = (String(b.doc || '').trim() || 'Document') + (imp ? ' · ' + (b.type === 'coul' ? 'Couleur' : 'N&B') + (b.rv === 'oui' ? ' recto verso' : '') + ' · ' + fq(pages) + ' p. × ' + fq(ex) + ' ex.' : '') + (ext.length ? ' · ' + ext.join(' · ') : '');
   l.carac = ''; return l;
 }
-function bonNouvelle(type) { type = type || 'nb'; return bonCalc({ bon: { doc: '', pages: '', ex: '', type, rv: 'non', pu: bonPrixDefaut(type), x: {} } }); }
+function bonNouvelle(type) { type = type || 'nb'; const imp = type === 'nb' || type === 'coul' || FAB_TYPES.some(t => t[0] === type); return bonCalc({ bon: { doc: '', pages: '', ex: '', type, rv: imp ? 'oui' : 'non', pu: bonPrixDefaut(type), x: {} } }); }
 const bonHors = b => bonImp(b) && num(b.pu) > 0 && (cptPart() ? (num(b.pu) < PART_MIN() || num(b.pu) > PART_MAX()) : gHors('int', 'A4', b.type, b.pu));
 function bonResume() {
   const B = S.cpt.lignes.filter(l => l.bon);
@@ -3108,7 +3255,7 @@ function cptRendreBon() {
         '<td class="nm" data-l="Pages"><input inputmode="numeric" data-bf="pages" value="' + esc(imp || fb ? b.pages : '') + '"' + (imp || fb ? '' : ' disabled placeholder="—"') + '></td>' +
         '<td class="nm" data-l="Exemplaires"><input inputmode="numeric" data-bf="ex" value="' + esc(b.ex) + '"></td>' +
         '<td data-l="Type"><select data-bf="type">' + BON_TYPES.map(t => opt(t[0], t[1], b.type)).join('') + '</select></td>' +
-        '<td data-l="Recto verso">' + (imp ? '<select data-bf="rv">' + opt('non', 'Non', b.rv) + opt('oui', 'Oui', b.rv) + '</select>' : '') + '</td>' +
+        '<td data-l="Recto verso">' + (imp || fb ? '<select data-bf="rv">' + opt('non', 'Non', b.rv) + opt('oui', 'Oui', b.rv) + '</select>' : '') + '</td>' +
         cols.map(c => '<td data-l="' + esc(c) + '"><input dir="auto" data-bx="' + esc(c) + '" value="' + esc((b.x || {})[c] || '') + '"></td>').join('') +
         (fb ? '<td class="nm" data-l="Prix / ex."><b class="fab-pex">' + fcfa(num(l.qte) ? (num(l.montant) - (l.detail || []).filter(d => d[2] === 'f').reduce((s2, d) => s2 + num(d[1]), 0)) / num(l.qte) : 0) + '</b><button type="button" class="fab-tg" data-act="cpt-fab-t" data-i="' + i + '">' + (b.ferme ? 'Fiche ▸' : 'Fiche ▾') + '</button></td>' : '<td class="nm" data-l="' + (imp ? 'Prix / page' : 'Prix unitaire') + '"><input inputmode="decimal" class="bon-pu" data-bf="pu" value="' + esc(b.pu) + '" placeholder="' + (imp ? 'F/page' : 'F') + '"><small class="bon-h"' + (bonHors(b) ? '' : ' hidden') + '>' + (cptPart() ? 'hors repère ' + fq(PART_MIN()) + '–' + fq(PART_MAX()) : 'hors fourchette') + '</small></td>') +
         '<td class="nm bon-mt" data-l="Montant"><b>' + fcfa(montantLigne(l)) + '</b></td>' +
@@ -3124,8 +3271,8 @@ function cptRendreBon() {
     const maj = () => { bonCalc(l); if (estFab(l.bon)) { fabMajTr(i); cptRendrePanier(); return; } $('.bon-mt b', tr).textContent = fcfa(montantLigne(l)); const h = $('.bon-h', tr); if (h) h.hidden = !bonHors(l.bon); $('#bon-r', el).innerHTML = bonResumeHtml(bonResume()); cptRendrePanier(); };
     $$('input[data-bf]', tr).forEach(x => { x.oninput = () => { l.bon[x.dataset.bf] = x.value; maj(); }; });
     $$('input[data-bx]', tr).forEach(x => x.oninput = () => { (l.bon.x = l.bon.x || {})[x.dataset.bx] = x.value; maj(); });
-    $$('select[data-bf]', tr).forEach(x => x.onchange = () => { const f = x.dataset.bf, av = l.bon.type; l.bon[f] = x.value;
-      if (f === 'type') { const d0 = bonPrixDefaut(av), d1 = bonPrixDefaut(x.value); if (!num(l.bon.pu) || String(l.bon.pu) === String(d0)) l.bon.pu = d1; if (estFab(l.bon)) { if (!l.bon.fab || fabDe(l.bon)[0] !== av) { delete l.bon.fab; fabNouvelle(l.bon); l.bon.ferme = false; } } else { delete l.bon.fab; if (!bonImp(l.bon)) { l.bon.pages = ''; l.bon.rv = 'non'; } } }
+    $$('select[data-bf]', tr).forEach(x => x.onchange = () => { const f = x.dataset.bf, av = l.bon.type; l.bon[f] = x.value; if (f === 'rv') l.bon.rvChoisi = true;
+      if (f === 'type') { const d0 = bonPrixDefaut(av), d1 = bonPrixDefaut(x.value); if (!num(l.bon.pu) || String(l.bon.pu) === String(d0)) l.bon.pu = d1; if (estFab(l.bon)) { if (!l.bon.fab || fabDe(l.bon)[0] !== av) { delete l.bon.fab; fabNouvelle(l.bon); l.bon.ferme = false; } } else { delete l.bon.fab; if (!bonImp(l.bon)) { l.bon.pages = ''; l.bon.rv = 'non'; } else if (!l.bon.rvChoisi) l.bon.rv = 'oui'; } }
       bonCalc(l); cptRendreBon(); cptRendrePanier(); });
   });
   bonLierFab(el);
@@ -3297,6 +3444,18 @@ async function cptEnregistrer(type) {
     if (!A.resp || !A.format || !A.reliure) { k.ouv.atl = true; const d = $('details[data-sec=atl]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
       return toast('Fiche atelier : choisissez ' + [!A.resp ? 'le responsable' : '', !A.format ? 'le format' : '', !A.reliure ? 'la reliure' : ''].filter(Boolean).join(', ') + '.', true); }
   }
+  /* v89 : prix des fiches de fabrication dans la fourchette de la grille ; seule la direction peut en sortir, avec un motif */
+  const horsF = k.lignes.map((l, i) => ({ l, i, h: l.bon && estFab(l.bon) ? fabHors(l) : [] })).filter(x => x.h.length);
+  let motifHors = '';
+  if (horsF.length) {
+    const txt = horsF.map(x => (String(x.l.bon.doc || '').trim() || 'Document') + ' : ' + x.h.join(' ; ')).join(' — ');
+    if (!estAdmin()) { horsF.forEach(x => { x.l.bon.ferme = false; }); cptRendreBon(); const r = $('#cpt-bon .fab-hors'); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return toast('Prix hors fourchette, à corriger : ' + txt + '. Seule la direction peut sortir de la grille.', true); }
+    motifHors = await new Promise(res => modal({ titre: 'Prix hors fourchette', corps: '<p style="margin-top:0">Ces prix sortent de la grille :</p><ul class="hf-l">' + horsF.map(x => '<li><b dir="auto">' + esc(String(x.l.bon.doc || '').trim() || 'Document') + '</b> : ' + esc(x.h.join(' ; ')) + '</li>').join('') + '</ul><form id="f-hf">' + champ('Motif (obligatoire, inscrit dans le journal)', input('motif', '', 'required placeholder="Ex. : gros client, prix accordé par le PDG"')) + '</form>',
+      pied: '<button class="btn btn-clair" data-ferme>Corriger les prix</button><button class="btn btn-orange" id="b-hf">' + I('ok') + 'Continuer avec ces prix</button>',
+      ouvert: (el, fermer) => { $('#b-hf', el).onclick = () => { const mo = v($('#f-hf', el), 'motif').trim(); if (mo.length < 4) return toast('Indiquez un motif clair.', true); fermer(); res(mo + ' · ' + txt); }; } }));
+    if (!motifHors) return;
+  }
   const sous = k.lignes.filter(l => l.sousPlancher && !l.prixManuel);
   const demandeAccord = sous.length > 0 && !estAdmin() && type === 'commande';
   if (demandeAccord && estAssocie()) return toast('Un prix est sous le plancher : demandez l\'accord du PDG.', true);
@@ -3322,8 +3481,9 @@ async function cptEnregistrer(type) {
   const valJ = devis ? (num(k.validite) || num(tarif().validiteDevis) || 15) : 0;
   b.set(ref, { numero, type, statut: devis ? 'en attente' : 'reçue', clientId, clientNom: nom, clientTel: tel, partenaire: part, bonCols: (k.bon.cols || []).slice(), lignes, remise: rem, total, paye: acompte, dateLivraison: k.dateLivraison, notes: k.notes, technique: tech, responsable: devis ? '' : atlRempli(k).resp, atelier: devis ? null : { format: atlRempli(k).format, reliure: atlRempli(k).reliure }, assigne: !devis && atlRempli(k).resp ? { par: S.profil.nom, le: new Date().toISOString() } : null, origine: 'comptoir', priorite: k.priorite || 'normale', fichiers: k.fichiers || [], frais: TT.frais || 0,
     validiteJours: valJ, dateValidite: devis ? isoJour(new Date(Date.now() + valJ * 864e5)) : '', accordPlancher: demandeAccord ? 'attente' : '', remiseSpe: TT.r ? { nom: TT.r.nom, pct: num(TT.r.pct), montant: TT.remSpe } : null, livraisonZone: TT.z ? TT.z.nom : '',
-    historique: [H(devis ? 'devis' : 'commandes', devis ? 'Devis créé' : 'Commande créée', { statut: devis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] })], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
+    horsFourchette: motifHors ? { motif: motifHors, par: S.profil.nom, le: new Date().toISOString() } : null, historique: [H(devis ? 'devis' : 'commandes', devis ? 'Devis créé' : 'Commande créée', Object.assign({ statut: devis ? 'en attente' : 'reçue', details: [{ champ: 'Montant', avant: '', apres: fcfa(total) }] }, motifHors ? { motif: 'Prix hors fourchette : ' + motifHors } : {}))], createdAt: now(), createdBy: S.profil.nom, updatedAt: now() });
   tracer(devis ? 'devis' : 'commandes', devis ? 'Création du devis' : 'Création de la commande', numero, [{ champ: 'Client', avant: '', apres: nom }, { champ: 'Montant', avant: '', apres: fcfa(total) }].concat(acompte ? [{ champ: 'Acompte', avant: '', apres: fcfa(acompte) + ' ' + k.mode }] : []));
+  if (motifHors) journaliser('prix', numero + ' · prix hors fourchette accepté · ' + motifHors);
   if (demandeAccord) envoyerDemande('plancher', 'Prix sous le plancher : ' + numero + ' · ' + nom + ' · ' + fcfa(total), { commandeId: ref.id, numero, total }, b);
   if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
   ecrire(b.commit()); S.cpt = null; cptOublier(); page();
@@ -3473,7 +3633,8 @@ async function emettreFacture(c, refaire) {
   return Object.assign({ id: ref.id }, f, { date: new Date() });
 }
 /* copie figée des données du bon pour la facture (document, pages, exemplaires, type, format) */
-const bonFige = b => b ? { doc: String(b.doc || ''), pages: String(b.pages || ''), ex: String(b.ex || ''), type: b.type || 'nb', rv: b.rv || 'non', fab: b.fab ? { fmt: b.fab.fmt || 'A4', coul: b.fab.coul || 'nb' } : null } : null;
+const bonFige = b => b ? { doc: String(b.doc || ''), pages: String(b.pages || ''), ex: String(b.ex || ''), type: b.type || 'nb', rv: b.rv || 'non', fab: b.fab ? { fmt: b.fab.fmt || 'A4', coul: b.fab.coul || 'nb', mode: b.fab.mode || 'det', couv: b.fab.couv && b.fab.couv.on ? { on: true, pap: b.fab.couv.pap || '', fmt: b.fab.couv.fmt || '' } : null, fin: onDe(b.fab.fin), ext: onDe(b.fab.ext) } : null } : null;
+const onDe = o => { const r = {}; Object.keys(o || {}).forEach(k => { if (o[k] && o[k].on) r[k] = { on: true }; }); return r; };
 async function imprimerFacture(f) {
   const c = S.data.commandes.find(x => x.id === f.commandeId) || {};
   let verif = null; try { const sc = await secretFacture(f); verif = { s: sc, img: await qrImage(vitUrl() + '#verif=' + sc, 300) }; } catch (e) { /* sans code de vérification */ }
@@ -6886,18 +7047,45 @@ document.addEventListener('click', e => {
 }, true);
 /* Tableau des lignes d'une facture ou d'un devis : pour les documents du bon, pages × exemplaires = quantité ; détail de fabrication sous la ligne */
 function docLignesHtml(L) {
-  const avecBon = L.some(l => l.bon), mt = l => l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu), lib = t => (BON_TYPES.find(x => x[0] === t) || ['', ''])[1], nc = avecBon ? 6 : 4;
-  const nomBon = l => { const b = l.bon, fb = estFab(b), f = b.fab || {}; return '<b dir="auto">' + esc(String(b.doc || '').trim() || 'Document') + '</b><div class="doc-sous">' + esc(fb ? lib(b.type) + ' · ' + (f.fmt || 'A4') + ' ' + (f.coul === 'coul' ? 'couleur' : 'N&B') : lib(b.type) + (bonImp(b) && b.rv === 'oui' ? ' · recto verso' : '')) + '</div>'; };
-  /* détail de fabrication : une sous-ligne par élément, « prix par exemplaire × exemplaires = montant » */
-  const det = l => !l.detail ? '' : l.detail.map(d => { const ex = Math.max(1, num(l.qte)); return '<tr class="doc-sub"><td>' + esc(d[0]) + '</td><td class="num" colspan="' + (nc - 1) + '">' + (d[2] === 'ex' ? fpu(d[1]) + ' × ' + nfr(ex) + ' ex. = ' + fcfa(Math.round(num(d[1]) * ex)) : 'forfait ' + fcfa(num(d[1]))) + '</td></tr>'; }).join('');
-  if (!avecBon) return '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + L.map(l => '<tr' + (l.detail ? ' class="doc-a-sub"' : '') + '><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' : esc(l.designation)) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det(l)).join('') + '</tbody></table>';
-  return '<table class="doc-bon"><thead><tr><th>Désignation</th><th class="num">Pages</th><th class="num">Ex.</th><th class="num">Quantité facturée</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + L.map(l => {
-    const cl = l.detail ? ' class="doc-a-sub"' : '';
-    if (!l.bon) return '<tr' + cl + '><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' : esc(l.designation)) + '</td><td class="num">—</td><td class="num">—</td><td class="num">' + nfr(num(l.qte)) + (l.unite ? ' ' + esc(l.unite) : '') + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det(l);
-    const b = l.bon, imp = bonImp(b), fb = estFab(b), pg = num(b.pages), ex = num(b.ex);
-    const q = imp ? nfr(pg * ex) + ' pages<div class="doc-sous">' + nfr(pg) + ' × ' + nfr(ex) + '</div>' : nfr(num(l.qte)) + (fb ? ' ex.' : '');
-    return '<tr' + cl + '><td>' + nomBon(l) + '</td><td class="num">' + (pg ? nfr(pg) : '—') + '</td><td class="num">' + (ex ? nfr(ex) : '—') + '</td><td class="num">' + q + '</td><td class="num">' + fpu(l.pu) + (imp ? '<div class="doc-sous">la page</div>' : fb ? '<div class="doc-sous">l\'exemplaire</div>' : '') + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det(l);
+  const avecBon = L.some(l => l.bon), mt = l => l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu), lib = t => (BON_TYPES.find(x => x[0] === t) || ['', ''])[1];
+  if (!avecBon) {
+    const det0 = l => !l.detail ? '' : l.detail.map(d => { const ex = Math.max(1, num(l.qte)); return '<tr class="doc-sub"><td>' + esc(d[0]) + '</td><td class="num" colspan="3">' + (d[2] === 'ex' ? fpu(d[1]) + ' × ' + nfr(ex) + ' ex. = ' + fcfa(Math.round(num(d[1]) * ex)) : 'forfait ' + fcfa(num(d[1]))) + '</td></tr>'; }).join('');
+    return '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + L.map(l => '<tr' + (l.detail ? ' class="doc-a-sub"' : '') + '><td>' + (l.detail ? '<b>' + esc(l.designation) + '</b>' : esc(l.designation)) + '</td><td class="num">' + num(l.qte) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det0(l)).join('') + '</tbody></table>';
+  }
+  /* v89 : un bloc par document. Ligne principale = nom + description (format, reliure, couverture, finitions) | pages | ex. | prix unitaire | montant ; en « prix détaillé », une sous-ligne alignée par élément */
+  const descFab = b => { const f = b.fab || {}, el = [f.fmt || 'A4', lib(b.type).replace(/^./, c => c.toLowerCase()), (f.coul === 'coul' ? 'couleur' : 'noir et blanc') + (b.rv === 'oui' ? ' recto verso' : '')];
+    if (f.couv && f.couv.on) el.push('couverture ' + String(gLib('couv', f.couv.pap) || '').replace(/^papier photo /, '') + (f.couv.fmt && f.couv.fmt !== f.fmt ? ' ' + f.couv.fmt : ''));
+    gCles('fin', f.fin || {}).filter(k => f.fin && f.fin[k] && f.fin[k].on).forEach(k => el.push(gLib('fin', k)));
+    Object.keys(f.ext || {}).filter(k => f.ext[k] && f.ext[k].on).forEach(k => el.push(extLib(k).toLowerCase()));
+    return el.join(' · '); };
+  const sub = (txt, pu, m) => '<tr class="doc-sub"><td colspan="3">' + txt + '</td><td class="num">' + pu + '</td><td class="num">' + m + '</td></tr>';
+  let n = 0;
+  return '<table class="doc-bon"><thead><tr><th>Document</th><th class="num">Pages</th><th class="num">Ex.</th><th class="num">Prix unitaire</th><th class="num">Montant</th></tr></thead><tbody>' + L.map(l => {
+    if (!l.bon) { const det = (l.detail || []).map(d => { const ex = Math.max(1, num(l.qte)); return d[2] === 'ex' ? sub(esc(d[0]), fpu(d[1]), fcfa(Math.round(num(d[1]) * ex))) : sub(esc(d[0]), 'forfait', fcfa(num(d[1]))); }).join('');
+      return '<tr class="doc-doc' + (det ? ' doc-a-sub' : '') + '"><td>' + esc(l.designation) + '</td><td class="num">—</td><td class="num">' + nfr(num(l.qte)) + (l.unite && l.unite !== 'unité' ? '<div class="doc-sous">' + esc(l.unite) + '</div>' : '') + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num">' + fcfa(mt(l)) + '</td></tr>' + det; }
+    const b = l.bon, imp = bonImp(b), fb = estFab(b), pg = num(b.pages), ex = num(b.ex), nom = '<b dir="auto">' + (++n) + '. ' + esc(String(b.doc || '').trim() || 'Document') + '</b>';
+    if (fb) {
+      const det = (l.detail || []).map(d => d[2] === 'ex' ? sub(esc(d[0]), fpu(d[1]), fcfa(Math.round(num(d[1]) * Math.max(1, ex)))) : sub(esc(d[0]), 'forfait', fcfa(num(d[1])))).join('');
+      return '<tr class="doc-doc' + (det ? ' doc-a-sub' : '') + '"><td>' + nom + '<div class="doc-sous">' + esc(descFab(b)) + '</div></td><td class="num">' + (pg ? nfr(pg) : '—') + '</td><td class="num">' + (ex ? nfr(ex) : '—') + '</td><td class="num">' + fpu(l.pu) + '<div class="doc-sous">l\'exemplaire</div></td><td class="num"><b>' + fcfa(mt(l)) + '</b></td></tr>' + det;
+    }
+    if (imp) { const rv = b.rv === 'oui';
+      return '<tr class="doc-doc doc-a-sub"><td>' + nom + '<div class="doc-sous">' + esc((b.type === 'coul' ? 'Couleur' : 'Noir et blanc') + (rv ? ' · recto verso' : ' · recto seul') + ' · feuilles simples') + '</div></td><td class="num">' + (pg ? nfr(pg) : '—') + '</td><td class="num">' + (ex ? nfr(ex) : '—') + '</td><td class="num">' + fpu(l.pu) + '<div class="doc-sous">la page</div></td><td class="num"><b>' + fcfa(mt(l)) + '</b></td></tr>' +
+        sub(nfr(pg * ex) + ' pages imprimées' + (rv ? ' (' + nfr(feuilles(pg, true) * ex) + ' feuilles)' : ''), '', ''); }
+    return '<tr class="doc-doc"><td>' + nom + '<div class="doc-sous">' + esc(lib(b.type)) + '</div></td><td class="num">—</td><td class="num">' + (ex ? nfr(ex) : nfr(num(l.qte))) + '</td><td class="num">' + fpu(l.pu) + '</td><td class="num"><b>' + fcfa(mt(l)) + '</b></td></tr>';
   }).join('') + '</tbody></table>' + (L.some(l => l.bon && bonImp(l.bon) && (num(l.bon.pages) * num(l.bon.ex) * num(l.pu)) % 1) ? '<p class="doc-arr">Montants arrondis au franc près.</p>' : '');
+}
+/* v89 : rappel de la commande sur le reçu de paiement (une ligne par document) */
+function docCmdHtml(c) {
+  const L = (c.lignes || []).filter(l => !/^Livraison · |^Frais supplémentaires$/.test(l.designation || ''));
+  if (!L.length) return '';
+  const lib = t => (BON_TYPES.find(x => x[0] === t) || ['', ''])[1];
+  const ligne = l => { const b = l.bon; if (!b) return esc(l.designation) + (num(l.qte) > 1 ? ' · ' + nfr(num(l.qte)) + (l.unite && l.unite !== 'unité' ? ' ' + esc(l.unite) : '') : '');
+    const f = b.fab, pg = num(b.pages), ex = num(b.ex), el = [String(b.doc || '').trim() || 'Document'];
+    if (f) el.push(f.fmt + ' · ' + lib(b.type).replace(/^./, x => x.toLowerCase())); else el.push(lib(b.type).replace(/^Impression /, '').replace(/^./, x => x.toUpperCase()) + (b.rv === 'oui' && bonImp(b) ? ' recto verso' : ''));
+    if (pg) el.push(nfr(pg) + ' p. × ' + nfr(ex) + ' ex.'); else if (ex) el.push(nfr(ex) + ' ex.');
+    return esc(el.join(' · ')); };
+  const vis = L.slice(0, 8);
+  return '<table class="doc-cmd pdf-bloc"><thead><tr><th>Votre commande ' + esc(c.numero || '') + '</th><th class="num">Montant</th></tr></thead><tbody>' + vis.map(l => '<tr><td dir="auto">' + ligne(l) + '</td><td class="num">' + fcfa(l.montant != null ? num(l.montant) : num(l.qte) * num(l.pu)) + '</td></tr>').join('') + (L.length > vis.length ? '<tr><td colspan="2" class="muet">et ' + (L.length - vis.length) + ' autre(s) prestation(s)</td></tr>' : '') + '</tbody></table>';
 }
 /* ============ Documents imprimables ============ */
 /* ============ v82 : fiche de travail du jour, fiche technique atelier, commandes en direct ============ */
@@ -6957,13 +7145,14 @@ function blocsAtelier(c) {
       titre = (String(b.doc || '').trim() || 'Document') + ' · ' + F[1];
       tir.push(['Format fini', f.fmt + (FMT_DIM[f.fmt] ? ' (' + FMT_DIM[f.fmt] + ')' : ''), 1], ['Intérieur', (f.coul === 'coul' ? 'Couleur' : 'Noir et blanc') + (b.rv === 'oui' ? ' · recto verso' : '')]);
       if (p) tir.push(['Exemplaires', fq(ex) + ' ex. × ' + fq(p) + ' p. = ' + fq(p * ex) + ' pages', 1]); else tir.push(['Exemplaires', fq(ex) + ' ex.', 1]);
-      if (f.couv && f.couv.on) tir.push(['Couverture', f.couv.fmt + ' · ' + (LIB_PAP[f.couv.pap] || 'papier à préciser') + ' · ' + fq(ex) + ' ex.']);
-      const concs = Object.keys(LIB_CONC).filter(k => f.conc && f.conc[k] && f.conc[k].on).map(k => LIB_CONC[k]);
+      if (f.couv && f.couv.on) tir.push(['Couverture', f.couv.fmt + ' · ' + (gLib('couv', f.couv.pap) || 'papier à préciser') + ' · ' + fq(ex) + ' ex.']);
+      if (p) tir.push(['Feuilles à imprimer', fq(feuilles(p, b.rv === 'oui') * ex) + ' feuilles (' + fq(feuilles(p, b.rv === 'oui')) + ' par exemplaire' + (b.rv === 'oui' ? ', recto verso' : ', recto seul') + ')']);
+      const concs = Object.keys(f.conc || {}).filter(k => f.conc[k] && f.conc[k].on).map(k => gLib('conc', k));
       if (concs.length) tir.push(['Avant le tirage', concs.join(', ')]);
       fin.push(['Reliure', F[1], 1]);
-      const mats = Object.keys(LIB_MAT).filter(k => f.mat && f.mat[k] && f.mat[k].on).map(k => LIB_MAT[k] + (f.mat[k].fmt ? ' ' + f.mat[k].fmt : ''));
+      const mats = Object.keys(f.mat || {}).filter(k => f.mat[k] && f.mat[k].on).map(k => gLib('mat', k) + (f.mat[k].fmt ? ' ' + f.mat[k].fmt : ''));
       if (mats.length) fin.push(['Matériaux', mats.join(', ')]);
-      const fins = Object.keys(LIB_FIN).filter(k => f.fin && f.fin[k] && f.fin[k].on).map(k => LIB_FIN[k]);
+      const fins = Object.keys(f.fin || {}).filter(k => f.fin[k] && f.fin[k].on).map(k => gLib('fin', k)).concat(Object.keys(f.ext || {}).filter(k => f.ext[k] && f.ext[k].on).map(extLib));
       if (fins.length) fin.push(['Finitions', fins.join(', ')]);
       if (b.type === 'livret') fin.push(['Assemblage', 'Plier les feuilles et agrafer au centre (à cheval)']);
       else if (b.type === 'agrafe') fin.push(['Assemblage', 'Assembler dans l\'ordre, agrafe dans le coin haut gauche']);
@@ -7157,7 +7346,7 @@ function imprimer(type, c, p) {
   let corps = '<div class="doc-titre"><div><h1>' + titre + '</h1><div>' + ref + '</div><div>Date : ' + date + '</div>' + (type === 'recu' ? '<div>Commande : ' + esc(c.numero) + '</div>' : '') + (c.refCommande ? '<div>Commande : ' + esc(c.refCommande) + '</div>' : '') + (type === 'facture' && c.remplace ? '<div>Remplace la facture ' + esc(c.remplace) + '</div>' : '') + '</div>' +
     '<div class="doc-cli" style="text-align:right;border:1px solid #ddd;border-radius:8px;padding:10px 14px;min-width:220px"><div class="doc-cli-l" style="font-size:9pt;color:#666">CLIENT' + (c.partenaire && type !== 'recu' ? ' · PARTENAIRE' : '') + '</div><b dir="auto">' + esc(c.clientNom) + '</b>' + (c.clientTel ? '<br>' + esc(c.clientTel) : '') + (c.partenaire && type !== 'recu' ? '<div class="doc-cli-p" style="font-size:9pt;color:#5b3cc4;margin-top:3px">Tarif convenu</div>' : '') + '</div></div>';
   if (type === 'recu') {
-    corps += '<table><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
+    corps += docCmdHtml(c) + '<table class="doc-recu"><tbody><tr><td>Montant reçu</td><td class="num" style="font-size:16pt;font-weight:800">' + fcfa(p.montant) + '</td></tr><tr><td>Mode de paiement</td><td class="num">' + esc(p.mode) + '</td></tr>' + (p.reference ? '<tr><td>Référence de la transaction</td><td class="num">' + esc(p.reference) + '</td></tr>' : '') + (p.note ? '<tr><td>Objet</td><td class="num">' + esc(p.note) + '</td></tr>' : '') + '<tr><td>Total de la commande</td><td class="num">' + fcfa(c.total) + '</td></tr><tr><td>Total payé à ce jour</td><td class="num">' + fcfa(c.paye) + '</td></tr><tr><td><b>Reste à payer</b></td><td class="num"><b>' + fcfa(reste(c)) + '</b></td></tr></tbody></table>' +
       bandeSig({ etabli: p.par || '', etabliTitre: 'Encaissé par', cachet: 'caisse', dg: true, client: 'Le client', clientNom: c.clientNom });
   } else {
     corps += docLignesHtml(c.lignes || []) +
@@ -7517,7 +7706,9 @@ const ACT = {
   'cpt-bon-col': () => bonColonne(),
   'cpt-fab-t': d => { const l = cptInit().lignes[+d.i]; if (l && l.bon) { l.bon.ferme = !l.bon.ferme; cptRendreBon(); } },
   'g-save': () => grilleEnregistrer(),
-  'g-depart': async () => { if (await confirmer('Remettre toute la grille aux valeurs de départ ? Les prix enregistrés seront remplacés après « Enregistrer ».', 'Remettre')) { S.grille = null; page(); toast('Valeurs de départ affichées : touchez « Enregistrer la grille » pour les garder.'); } },
+  'g-ajout': d => grilleAjout(d.s), 'g-nsec': () => grilleNouvelle(), 'g-sup': d => grilleSupprimer(d.s, d.r), 'g-sup-sec': d => grilleSupprimerSec(d.k), 'g-rest': d => grilleRestaurer(d.id),
+  'g-aller': d => { const x = $('#g-s-' + d.k); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  'g-depart': async () => { if (await confirmer('Remettre les prix de la grille aux valeurs de départ ? Les éléments ajoutés et les suppressions sont gardés ; les prix enregistrés seront remplacés après « Enregistrer ».', 'Remettre')) { const g = S.grille || {}, k = { extra: g.extra || {}, sections: g.sections || [], suppr: g.suppr || {} }; (g.sections || []).forEach(x => { k[x.k] = g[x.k] || {}; }); Object.keys(k.extra).forEach(sk => { if (G_BASE.indexOf(sk) >= 0) { k[sk] = {}; k.extra[sk].forEach(r => { if (g[sk] && g[sk][r.k]) k[sk][r.k] = g[sk][r.k]; }); } }); S.grille = k; page(); toast('Valeurs de départ affichées : touchez « Enregistrer la grille » pour les garder.'); } },
   'cpt-bon-colx': d => { const k = cptInit(), c = k.bon.cols[+d.k]; k.bon.cols.splice(+d.k, 1); k.lignes.forEach(l => { if (l.bon && l.bon.x) { delete l.bon.x[c]; bonCalc(l); } }); cptRendreBon(); cptRendrePanier(); },
   'cpt-bon-fiche': () => imprimerFicheBon(),
   'cpt-bon-photo': () => cptJoindre(true),

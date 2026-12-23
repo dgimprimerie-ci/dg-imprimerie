@@ -2806,3 +2806,32 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .dt-milieu .dt-cadre,.dt-classique .dt-cadre{flex:0 0 auto}
 .dt-sansqr .dt-cadre{flex:0 0 auto}
 .fm-7 .dt-logo,.fm-19 .dt-logo{display:none}
+/* v89 : grille des prix organisée, fourchettes au comptoir, prix global, facture et reçu clairs */
+.g-aide ul{margin:6px 0 0;padding-left:18px;line-height:1.55;font-size:13.5px}.g-aide li{margin:2px 0}
+.g-nav{position:sticky;top:0;z-index:5;background:var(--fond,#f6f4f0);padding:8px 0 10px;margin-bottom:6px}.g-nav .recherche{margin-bottom:8px}
+.g-nav .puces{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}.g-nav .puce{white-space:nowrap}.g-nav .puce em{font-style:normal;font-size:11px;opacity:.7;margin-left:3px}
+.g-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.g-h h2{margin-bottom:8px}
+.g-t th.g-x,.g-t td.g-x{width:40px;text-align:center}.g-nv{font-size:10.5px;font-weight:700;color:#5b3cc4;background:#efeafd;border-radius:6px;padding:1px 6px;margin-left:4px}
+.g-aj{margin-top:10px}.g-fixe{margin:8px 0 0;font-size:12.5px;display:flex;gap:6px;align-items:center}.g-fixe svg{width:15px;height:15px}
+.g-supl{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--bord)}.g-supl:first-of-type{border-top:0}
+.g-ajt{display:block;font-weight:700;font-size:13px;margin:4px 0 6px}.g-ajc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.g-ajc label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muet)}
+.g-ajc .gp input{width:64px}
+.fab-pw{display:inline-flex;flex-direction:column;align-items:flex-end;gap:1px}.fab-fo{font-size:10.5px;color:var(--muet);white-space:nowrap}
+.fab-o input.fab-pu.fab-hors,.bon .fab input.fab-pu.fab-hors{border-color:#d12a2a;background:#fdeaea;color:#a31515}
+.fab-mode{display:inline-flex;background:#eee;border-radius:10px;padding:3px;gap:2px}.fab-mode button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:8px;color:#555;cursor:pointer}.fab-mode button.on{background:#fff;color:#111;box-shadow:0 1px 3px #0002}
+.fab-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.fab-rv{display:inline-flex;align-items:center;gap:5px;font-size:13px}.fab-fe{flex-basis:100%}
+.fab-g{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;padding:10px 0 4px;border-top:1px dashed #e8d9b8}.fab-g label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#555}
+.fab-g input.fab-pu,.bon .fab .fab-g input.fab-pu{width:120px;max-width:120px;font-size:16px;font-weight:800;padding:7px 9px}.fab-g p{flex-basis:100%;margin:0;font-size:12px}
+.fab-gmin{font-size:12px;color:#555;padding-bottom:9px}.fab-gmin.fab-hors-t{color:#b11;font-weight:700}
+.fab-glob .fab-s{color:transparent}
+.hf-l{margin:0 0 12px;padding-left:18px;font-size:13.5px;line-height:1.5}
+.doc-bon td:first-child{width:auto}.doc tr.doc-doc td{padding-top:7px}
+.doc tr.doc-sub td[colspan]{padding-left:20px}
+.doc table.doc-cmd{margin:6px 0 12px}.doc table.doc-cmd td{font-size:9.5pt}
+/* v89 : ligne du titre — le cadre client ne déborde plus ; avec le QR au milieu, le titre garde sa place, le QR se resserre, le client passe à la ligne s'il le faut */
+.doc-titre{gap:12px}.doc-titre>div:first-child{min-width:0}
+.doc-titre .doc-cli{min-width:0!important;max-width:40%;flex:0 0 auto;margin-left:auto;overflow-wrap:break-word}
+.fm-4 .doc-titre .doc-cli{max-width:none;margin-left:0}
+.doc-titre:has(.dt-mil){flex-wrap:wrap;align-items:center}.doc-titre:has(.dt-mil)>div:first-child{flex:0 0 auto}
+.dt-mil{flex:1 1 210px;min-width:200px;max-width:330px;margin:0 auto}.dt-mil .dt-qr{max-width:100%}.dt-mil .dt-qr>div{min-width:0}
