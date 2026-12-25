@@ -197,6 +197,7 @@ const P = {
   devis: '<path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9.500 12h5M9.500 15.500h5M12 9.500v8.500"/>',
   barres: '<path d="M5 20V11h3.500v9zM10.250 20V5h3.500v15zM15.500 20v-7H19v7z"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><rect x="13" y="8" width="3" height="3"/><rect x="8" y="13" width="3" height="3"/><path d="M13 13h3v3"/>',
+  cartevis: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h5M14 13.5h4"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M17 20h4v-3"/>',
   argent: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
   alerte: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
@@ -291,6 +292,7 @@ const NAV = [
   { id: 'commandes', lib: 'Commandes', ic: 'commandes', g: 'Opérations', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'clients', lib: 'Clients', ic: 'clients', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'pao'] },
   { id: 'realisations', lib: 'Réalisations', ic: 'image', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao'] },
+  { id: 'cartes', lib: 'Cartes et étiquettes', ic: 'cartevis', g: 'Commercial', roles: ['admin', 'caissier', 'operateur', 'editeur', 'pao'] },
   { id: 'graphique', lib: 'Banque graphique', ic: 'image', g: 'Commercial', roles: ['admin', 'editeur', 'pao'] },
   { id: 'vitrine', lib: 'Espace visiteur', ic: 'vitrine', g: 'Commercial', roles: ['admin'] },
   { id: 'catalogue', lib: 'Catalogue et tarifs', ic: 'catalogue', g: 'Commercial', roles: ['admin', 'caissier'] },
@@ -2330,7 +2332,7 @@ const tuilesAccueil = () => affActuel() !== 'tuiles' && !(pcAct() === 'mosaique'
 const RUBRIQUES = [
   { k: 'tdb', lib: 'Tableau de bord', ic: 'accueil', c: '#2563EB', sous: 'Accueil, rapports, alertes et activité du jour', p: ['tableau', 'moi', 'rapports'] },
   { k: 'ventes', lib: 'Ventes et clientèle', ic: 'comptoir', c: '#059669', sous: 'Comptoir, commandes, devis, clients, catalogue, tarifs et vitrine en ligne', p: ['comptoir', 'direct', 'devis', 'commandes', 'clients', 'catalogue', 'vitrine'] },
-  { k: 'prod', lib: 'Production et logistique', ic: 'atelier', c: '#7C3AED', sous: 'Atelier, réalisations, livraisons et suivi des travaux', p: ['production', 'realisations', 'livraisons'] },
+  { k: 'prod', lib: 'Production et logistique', ic: 'atelier', c: '#7C3AED', sous: 'Atelier, réalisations, livraisons et suivi des travaux', p: ['production', 'realisations', 'livraisons', 'cartes'] },
   { k: 'fin', lib: 'Finance et comptabilité', ic: 'facture', c: '#EA7C0C', sous: 'Facturation, caisse, dépenses, finances du groupe et calculateur', p: ['encaissements', 'facturation', 'caisse', 'finances', 'calculateur'] },
   { k: 'stock', lib: 'Stocks et approvisionnement', ic: 'stock', c: '#0891B2', sous: 'Stock, achats, fournisseurs et consommables', p: ['stock'] },
   { k: 'groupe', lib: 'Groupe et développement', ic: 'ecole', c: '#DB2777', sous: 'DG Éditions, établissements, projet d\'école, éducation, cellule scientifique', p: ['editions', 'etablissements', 'chantier', 'education', 'cellule'] },
@@ -7978,6 +7980,229 @@ ACT['dr-toutes'] = () => imprimerFiches(equipeAtelier().map(n => ({ nom: n, L: t
 ACT['fm-def'] = async d => { const n = num(d.k); await ecrire(db.collection('parametres').doc('entreprise').set({ facModele: n }, { merge: true })); S.params = Object.assign({}, S.params, { facModele: n }); journaliser('prix', 'Modèle des factures par défaut : ' + FM_NOMS[n]); toast('Modèle par défaut : ' + FM_NOMS[n]); $$('.fmc').forEach(x => { const on = x.dataset.k === String(n); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); };
 ACT['fm-voir'] = () => { const f = S.data.factures.filter(x => x.type === 'facture').slice(-1)[0]; if (f) return imprimerFacture(f);
   imprimer('facture', { numero: 'FAC-EXEMPLE', clientNom: 'Client exemple', clientTel: '07 00 00 00 00', createdAt: new Date(), lignes: [{ designation: 'Impression N&B A4 recto verso', qte: 200, pu: 25, montant: 5000 }, { designation: 'Reliure spirale', qte: 4, pu: 500, montant: 2000 }], total: 7000, paye: 2000 }); };
+/* ============ v93 · Cartes et étiquettes : modèles de l'imprimerie, planches A4 aux dimensions exactes ============ */
+const CE_CARTES = ['Noir et or', 'CMJN, blanc pur', 'Fond sécurisé', 'Holographique', 'Atelier, machines', 'Typographie XXL', 'Kraft naturel', 'Arabesque bilingue', 'Verticale', 'Néon et verre'];
+const ceVert = i => i === 8;
+const ceSrc = (i, f) => 'ce-c' + String(i + 1).padStart(2, '0') + '-' + f + '.webp';
+const CE_STICK = [
+  { n: 'Rond « Scannez-moi »', w: 50, h: 50, f: 'c' }, { n: 'Pastille « Authentique »', w: 30, h: 30, f: 'c' },
+  { n: 'Étiquette « Imprimé par »', w: 70, h: 36.2, f: 'r', r: 2.4 }, { n: 'Logo découpé', w: 50, h: 52.1, f: 'l' },
+  { n: 'Étiquette colis et livres', w: 60, h: 60, f: 'r', r: 4.3 }, { n: 'Ovale « Merci ! »', w: 55, h: 33.6, f: 'e' },
+  { n: 'Bandeau « Édition limitée »', w: 50, h: 22.8, f: 'r', r: 2.4 }];
+const ceSrcS = k => 'ce-s' + (k + 1) + '.webp';
+const CE_SUP = {
+  auto: { lib: 'Autocollant A4 → PVC', w: 84.6, h: 53, r: 3, c: 2, l: 5, gx: 6, gy: 5, note: '84,6 × 53 mm, coins arrondis : à coller sur une carte PVC vierge de 85,6 × 54 mm (1 mm de marge tout autour).' },
+  pvc: { lib: 'PVC A4 jet d\'encre', w: 85.6, h: 54, r: 3.2, c: 2, l: 5, gx: 3, gy: 3, note: '85,6 × 54 mm, format carte bancaire, imprimé sur feuille PVC A4.' },
+  imp: { lib: 'Imprimante à cartes', w: 85.6, h: 54, r: 0, une: 1, note: 'Une carte par page de 85,6 × 54 mm, bord à bord, pour imprimante à cartes PVC.' },
+  pap: { lib: 'Papier cartonné', w: 85, h: 55, r: 0, c: 2, l: 5, gx: 0, gy: 0, note: '85 × 55 mm, cartes jointives : coupe au massicot en suivant les traits.' }
+};
+const CE_A4 = { W: 210, H: 297 };
+function ceEtat() {
+  if (!S.ce) { let d = {}; try { d = JSON.parse(localStorage.getItem('dg-ce') || '{}') || {}; } catch (e) { d = {}; }
+    S.ce = Object.assign({ t: 'c', m: 0, s: 0, sup: 'auto', faces: 'rv', traits: true, qte: 10, sq: 1, mix: false, cal: {}, sw: {} }, d, { m: num(d.m) || 0 }); }
+  return S.ce;
+}
+function ceSauver() { try { const E = ceEtat(); localStorage.setItem('dg-ce', JSON.stringify({ t: E.t, m: E.m, s: E.s, sup: E.sup, faces: E.faces, traits: E.traits, qte: E.qte, sq: E.sq, mix: E.mix, cal: E.cal, sw: E.sw })); } catch (e) { /* appareil sans stockage */ } }
+const ceCal = sup => Object.assign({ rx: 0, ry: 0, vx: 0, vy: 0, v180: false }, (ceEtat().cal || {})[sup || ceEtat().sup] || {});
+/* Positions des cartes sur la feuille (mm), recto ; le verso inverse les colonnes (retournement par le bord long) */
+function cePos(sup) {
+  const P = CE_SUP[sup]; if (P.une) return { W: P.w, H: P.h, pos: [[0, 0]], n: 1 };
+  const LW = P.c * P.w + (P.c - 1) * P.gx, LH = P.l * P.h + (P.l - 1) * P.gy, x0 = (CE_A4.W - LW) / 2, y0 = (CE_A4.H - LH) / 2, pos = [];
+  for (let l = 0; l < P.l; l++) for (let c = 0; c < P.c; c++) pos.push([x0 + c * (P.w + P.gx), y0 + l * (P.h + P.gy)]);
+  return { W: CE_A4.W, H: CE_A4.H, pos, n: pos.length, x0, y0, LW, LH };
+}
+/* Planche de stickers : une rangée par sticker (planche mixte) ou toute la feuille avec le même */
+function ceStickW(k) { const w = num((ceEtat().sw || {})[k]); return w >= 15 && w <= 180 ? w : CE_STICK[k].w; }
+function ceStickPos(liste) {
+  const M = 8, G = 4, pos = [], L = liste.slice().sort((a, b) => CE_STICK[a].h / CE_STICK[a].w * ceStickW(a) - CE_STICK[b].h / CE_STICK[b].w * ceStickW(b));
+  const dim = k => { const w = ceStickW(k); return [w, w * CE_STICK[k].h / CE_STICK[k].w]; };
+  let y = M, i = 0, garde = 0;
+  while (garde++ < 80) {
+    const rang = []; let x = 0, h = 0;
+    for (let t = 0; t < 200; t++) { let j = -1; for (let e = 0; e < L.length; e++) { const [w] = dim(L[(i + e) % L.length]); if (x + w <= CE_A4.W - 2 * M + 0.001) { j = e; break; } } if (j < 0) break;
+      const k = L[(i + j) % L.length], [w, hh] = dim(k); if (j) { L.splice((i + j) % L.length, 1); L.splice(i % (L.length + 1), 0, k); } rang.push({ k, w, h: hh, x }); x += w + G; h = Math.max(h, hh); i++; }
+    if (!rang.length || y + h > CE_A4.H - M) break;
+    const x0 = (CE_A4.W - (x - G)) / 2; rang.forEach(r => pos.push({ k: r.k, x: x0 + r.x, y: y + (h - r.h) / 2, w: r.w, h: r.h }));
+    y += h + G;
+  }
+  return pos;
+}
+/* Image prête à imprimer : recadrée au format exact, tournée si besoin, à la résolution voulue */
+const CE_CACHE = {};
+function ceImg(src, w, h, rot, dpi, png) {
+  const cle = [src, w, h, rot, dpi, png ? 1 : 0].join('|'); if (CE_CACHE[cle]) return CE_CACHE[cle];
+  return CE_CACHE[cle] = new Promise((ok, ko) => {
+    const im = new Image(); im.onload = () => {
+      const cw = Math.round(w / 25.4 * dpi), ch = Math.round(h / 25.4 * dpi), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const x = cv.getContext('2d'); if (!png) { x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); }
+      x.imageSmoothingQuality = 'high'; x.translate(cw / 2, ch / 2); x.rotate(rot * Math.PI / 180);
+      const bw = rot % 180 ? ch : cw, bh = rot % 180 ? cw : ch, s = png ? Math.min(bw / im.width, bh / im.height) : Math.max(bw / im.width, bh / im.height);
+      x.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
+      ok(cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.95));
+    };
+    im.onerror = () => { delete CE_CACHE[cle]; ko(new Error('Image du modèle introuvable. Vérifiez la connexion puis réessayez.')); };
+    im.src = src;
+  });
+}
+/* Description des pages à produire : chaque page = éléments (image, cadre de coupe) + traits */
+async function cePages(dpi, apercu) {
+  const E = ceEtat(), pages = [];
+  if (E.t === 's') {
+    const liste = E.mix ? CE_STICK.map((x, k) => k) : [E.s], P = ceStickPos(liste), imgs = {};
+    for (const k of liste) imgs[k] = await ceImg(ceSrcS(k), ceStickW(k), ceStickW(k) * CE_STICK[k].h / CE_STICK[k].w, 0, dpi, true);
+    const el = P.map(p => Object.assign({ src: imgs[p.k], png: 1, forme: CE_STICK[p.k].f, r: (CE_STICK[p.k].r || 0) * p.w / CE_STICK[p.k].w }, p));
+    const n = apercu ? 1 : Math.max(1, Math.min(50, Math.round(num(E.sq)) || 1));
+    for (let i = 0; i < n; i++) pages.push({ W: CE_A4.W, H: CE_A4.H, el, cont: E.traits, marques: [] });
+    return pages;
+  }
+  const sup = E.sup, P = CE_SUP[sup], L = cePos(sup), C = ceCal(sup), i = E.m, vert = ceVert(i);
+  const faces = E.faces === 'r' ? ['f'] : E.faces === 'v' ? ['b'] : ['f', 'b'];
+  const face = async f => {
+    const verso = f === 'b', r180 = verso && C.v180, rot = (vert ? (verso ? 90 : -90) : 0) + (r180 ? 180 : 0);
+    const src = await ceImg(ceSrc(i, f), P.w, P.h, ((rot % 360) + 360) % 360, dpi);
+    const dx = verso ? C.vx : C.rx, dy = verso ? C.vy : C.ry;
+    const el = L.pos.map(([x, y]) => { let X = x, Y = y; if (verso && !P.une) { X = L.W - x - P.w; if (r180) { X = x; Y = L.H - y - P.h; } } return { src, x: X + dx, y: Y + dy, w: P.w, h: P.h, forme: 'r', r: P.r }; });
+    const marques = []; if (E.traits && sup === 'pap') {
+      const xs = [...new Set(el.map(e => [e.x, e.x + e.w]).flat().map(v2 => +v2.toFixed(2)))], ys = [...new Set(el.map(e => [e.y, e.y + e.h]).flat().map(v2 => +v2.toFixed(2)))];
+      const g = Math.min(...xs), d = Math.max(...xs), h = Math.min(...ys), b = Math.max(...ys), lg = Math.max(0, Math.min(5, h - 2, L.H - b - 2, g - 2));
+      if (lg > 1) { xs.forEach(x => { marques.push([x, h - 1 - lg, x, h - 1], [x, b + 1, x, b + 1 + lg]); }); ys.forEach(y => { marques.push([g - 1 - lg, y, g - 1, y], [d + 1, y, d + 1 + lg, y]); }); }
+    }
+    return { W: L.W, H: L.H, el, cont: E.traits && sup !== 'pap' && !P.une, marques, f };
+  };
+  const unes = []; for (const f of faces) unes.push(await face(f));
+  const nb = apercu ? 1 : P.une ? Math.max(1, Math.min(200, Math.round(num(E.qte)) || 1)) : Math.max(1, Math.min(50, Math.ceil((Math.round(num(E.qte)) || 1) / L.n)));
+  for (let k = 0; k < nb; k++) unes.forEach(p => pages.push(p));
+  return pages;
+}
+function cePageHtml(p) {
+  const q = x => (+x).toFixed(2) + 'mm', c = (x, y, w, h, f, r) => f === 'c' || f === 'e' ? '<ellipse cx="' + (x + w / 2) + '" cy="' + (y + h / 2) + '" rx="' + w / 2 + '" ry="' + h / 2 + '"/>' : f === 'l' ? '' : '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (r || 0) + '"/>';
+  return '<div class="ce-pl" style="width:' + q(p.W) + ';height:' + q(p.H) + '">' + p.el.map(e => '<img src="' + e.src + '" alt="" style="left:' + q(e.x) + ';top:' + q(e.y) + ';width:' + q(e.w) + ';height:' + q(e.h) + '">').join('') +
+    '<svg viewBox="0 0 ' + p.W + ' ' + p.H + '" style="width:' + q(p.W) + ';height:' + q(p.H) + '" aria-hidden="true"><g fill="none" stroke="#8a8a8a" stroke-width=".2">' + (p.cont ? p.el.map(e => c(e.x, e.y, e.w, e.h, e.forme, e.r)).join('') : '') +
+    p.marques.map(m => '<line x1="' + m[0] + '" y1="' + m[1] + '" x2="' + m[2] + '" y2="' + m[3] + '" stroke="#000" stroke-width=".25"/>').join('') + '</g></svg></div>';
+}
+/* Feuille de calage : règles de 100 mm, croix au centre de la première et de la dernière carte, au recto et au verso */
+function ceCalagePages() {
+  const E = ceEtat(), sup = E.sup, P = CE_SUP[sup], L = cePos(sup), C = ceCal(sup);
+  const croix = (x, y) => '<circle cx="' + x + '" cy="' + y + '" r="3"/><line x1="' + (x - 6) + '" y1="' + y + '" x2="' + (x + 6) + '" y2="' + y + '"/><line x1="' + x + '" y1="' + (y - 6) + '" x2="' + x + '" y2="' + (y + 6) + '"/>';
+  const regle = (x, y, vert) => { let s = '<line x1="' + x + '" y1="' + y + '" x2="' + (vert ? x : x + 100) + '" y2="' + (vert ? y + 100 : y) + '"/>';
+    for (let k = 0; k <= 100; k++) { const t = k % 10 ? 1.5 : k % 50 ? 3 : 4.5; s += vert ? '<line x1="' + x + '" y1="' + (y + k) + '" x2="' + (x + t) + '" y2="' + (y + k) + '"/>' : '<line x1="' + (x + k) + '" y1="' + y + '" x2="' + (x + k) + '" y2="' + (y - t) + '"/>';
+      if (!(k % 10)) s += vert ? '<text x="' + (x + 5.5) + '" y="' + (y + k + 1.2) + '">' + k + '</text>' : '<text x="' + (x + k) + '" y="' + (y - 5.5) + '" text-anchor="middle">' + k + '</text>'; }
+    return s; };
+  const pageCal = verso => {
+    const dx = verso ? C.vx : C.rx, dy = verso ? C.vy : C.ry, pts = [L.pos[0], L.pos[L.pos.length - 1]].map(([x, y]) => [verso ? L.W - x - P.w : x, y]);
+    const cx = pts.map(([x]) => x + P.w / 2), cy = pts.map(([, y]) => y + P.h / 2), f = v2 => String(Math.round(v2 * 10) / 10).replace('.', ',');
+    let s = '<svg viewBox="0 0 210 297" style="width:210mm;height:297mm"><g fill="none" stroke="#bbb" stroke-width=".2" stroke-dasharray="1.5 1.5">' + L.pos.map(([x, y]) => '<rect x="' + ((verso ? L.W - x - P.w : x) + dx) + '" y="' + (y + dy) + '" width="' + P.w + '" height="' + P.h + '" rx="' + P.r + '"/>').join('') + '</g>' +
+      '<g fill="none" stroke="#E5007E" stroke-width=".3">' + pts.map((p, k) => croix(cx[k] + dx, cy[k] + dy)).join('') + '</g>' +
+      '<g stroke="#000" stroke-width=".2" font-size="3" font-family="Arial" fill="#000">' + regle(55, 140, false) + regle(100, 160, true).replace(/<text/g, '<text fill="#000"') + '</g>' +
+      '<g font-family="Arial" fill="#111"><rect x="40" y="78" width="130" height="44" fill="#fff" stroke="#111" stroke-width=".3" rx="2"/><text x="105" y="86" font-size="4.6" font-weight="bold" text-anchor="middle">Feuille de calage · ' + esc(P.lib) + (verso ? ' · VERSO' : ' · RECTO') + '</text>' +
+      '<text x="45" y="94" font-size="3.2">1. Imprimez en « Taille réelle » (100 %). Les règles doivent mesurer 100 mm.</text>' +
+      '<text x="45" y="100" font-size="3.2">2. Croix du haut : à ' + f(cx[0]) + ' mm du bord gauche et ' + f(cy[0]) + ' mm du bord haut.</text>' +
+      '<text x="45" y="106" font-size="3.2">3. Croix du bas : à ' + f(cx[1]) + ' mm du bord gauche et ' + f(cy[1]) + ' mm du bord haut.</text>' +
+      '<text x="45" y="112" font-size="3.2">' + (verso ? '4. À contre-jour, les croix du recto et du verso doivent se superposer.' : '4. Écart mesuré ? Saisissez-le dans « Calage » (trop à droite de 2 mm → X = −2).') + '</text>' +
+      '<text x="45" y="118" font-size="2.8" fill="#666">Calage actuel : X ' + f(dx) + ' mm · Y ' + f(dy) + ' mm</text></g></svg>';
+    return '<div class="ce-pl" style="width:210mm;height:297mm">' + s + '</div>';
+  };
+  return [pageCal(false), pageCal(true)];
+}
+function ceStylePage(W, H) {
+  let st = $('#ce-page'); if (!st) { st = document.createElement('style'); st.id = 'ce-page'; document.head.appendChild(st); }
+  st.textContent = '@media print{@page{size:' + W + 'mm ' + H + 'mm;margin:0}}';
+  const fin = () => { const s2 = $('#ce-page'); if (s2) s2.remove(); window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+}
+function ceNomTravail() { const E = ceEtat(); return E.t === 's' ? (E.mix ? 'planche mixte de stickers' : 'stickers ' + CE_STICK[E.s].n) : 'carte ' + (E.m + 1) + ' · ' + CE_CARTES[E.m] + ' (' + CE_SUP[E.sup].lib + ')'; }
+async function ceImprimer(calage) {
+  const b = $('[data-act="ce-imp"]'); if (b) b.disabled = true;
+  try {
+    let html, W = 210, H = 297;
+    if (calage) html = ceCalagePages().join('');
+    else { toast('Préparation de la planche…'); const P = await cePages(300, false); W = P[0].W; H = P[0].H; html = P.map(cePageHtml).join(''); }
+    $('#print-root').innerHTML = '<div class="ce-imp">' + html + '</div>';
+    ceStylePage(W, H);
+    journaliser('modele', calage ? 'Feuille de calage imprimée (' + CE_SUP[ceEtat().sup].lib + ')' : 'Planche imprimée : ' + ceNomTravail());
+    const imgs = $$('#print-root img'); await Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    setTimeout(() => window.print(), 300);
+  } catch (e) { toast(e.message || 'Impression impossible.', true); }
+  finally { if (b) b.disabled = false; }
+}
+async function cePdf() {
+  const b = $('[data-act="ce-pdf"]'); if (b) b.disabled = true;
+  try {
+    toast('Préparation du PDF…'); await chargerScript('jspdf.js', 'jspdf');
+    const P = await cePages(300, false), W = P[0].W, H = P[0].H, pdf = new jspdf.jsPDF({ unit: 'mm', format: [W, H], orientation: W > H ? 'landscape' : 'portrait', compress: true });
+    P.forEach((p, k) => {
+      if (k) pdf.addPage([W, H], W > H ? 'landscape' : 'portrait');
+      p.el.forEach(e => pdf.addImage(e.src, e.png ? 'PNG' : 'JPEG', e.x, e.y, e.w, e.h, e.src.length + ':' + e.src.slice(-24), 'FAST'));
+      pdf.setLineWidth(0.2); pdf.setDrawColor(138, 138, 138);
+      if (p.cont) p.el.forEach(e => { if (e.forme === 'c' || e.forme === 'e') pdf.ellipse(e.x + e.w / 2, e.y + e.h / 2, e.w / 2, e.h / 2, 'S'); else if (e.forme !== 'l') { if (e.r) pdf.roundedRect(e.x, e.y, e.w, e.h, e.r, e.r, 'S'); else pdf.rect(e.x, e.y, e.w, e.h, 'S'); } });
+      pdf.setDrawColor(0, 0, 0); pdf.setLineWidth(0.25); p.marques.forEach(m => pdf.line(m[0], m[1], m[2], m[3]));
+    });
+    const E = ceEtat(), nom = E.t === 's' ? 'Stickers DG Imprimerie' : 'Cartes DG Imprimerie ' + String(E.m + 1).padStart(2, '0') + ' ' + CE_SUP[E.sup].lib.replace(/[^\wÀ-ÿ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    pdf.save(nom + '.pdf'); journaliser('modele', 'PDF téléchargé : ' + ceNomTravail()); toast('PDF téléchargé · imprimez-le en « Taille réelle »');
+  } catch (e) { toast(e.message || 'PDF impossible.', true); }
+  finally { if (b) b.disabled = false; }
+}
+const ceChips = (cle, liste, val) => '<div class="ce-ch" role="radiogroup">' + liste.map(([k, l]) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(k)) + '" data-act="ce-opt" data-c="' + cle + '" data-k="' + k + '">' + esc(l) + '</button>').join('') + '</div>';
+PAGES.cartes = function () {
+  const E = ceEtat(), cartes = E.t !== 's';
+  const gal = cartes ? CE_CARTES.map((n, i) => '<button class="ce-m' + (i === E.m ? ' on' : '') + (ceVert(i) ? ' vt' : '') + '" data-act="ce-mod" data-k="' + i + '" aria-pressed="' + (i === E.m) + '"><span class="ce-im"><img src="' + ceSrc(i, 'f') + '" alt="" loading="lazy"><img src="' + ceSrc(i, 'b') + '" alt="" loading="lazy"></span><b>' + (i + 1) + ' · ' + esc(n) + '</b><small>recto · verso' + (ceVert(i) ? ' · verticale' : '') + '</small></button>').join('')
+    : CE_STICK.map((s, k) => '<button class="ce-m ce-s' + (!E.mix && k === E.s ? ' on' : '') + '" data-act="ce-mod" data-k="' + k + '" aria-pressed="' + (!E.mix && k === E.s) + '"><span class="ce-im"><img src="' + ceSrcS(k) + '" alt="" loading="lazy"></span><b>' + esc(s.n) + '</b><small>' + fq(s.w) + ' × ' + fq(Math.round(s.h * 10) / 10) + ' mm</small></button>').join('');
+  let pan;
+  if (cartes) {
+    const P = CE_SUP[E.sup], L = cePos(E.sup), C = ceCal(E.sup), q = Math.max(1, Math.round(num(E.qte)) || 1), fe = P.une ? q : Math.ceil(q / L.n);
+    pan = '<h2>Imprimer · ' + (E.m + 1) + ' · ' + esc(CE_CARTES[E.m]) + '</h2>' +
+      '<p class="lbl">Support</p>' + ceChips('sup', Object.keys(CE_SUP).map(k => [k, CE_SUP[k].lib]), E.sup) + '<p class="ce-no">' + esc(P.note) + '</p>' +
+      '<p class="lbl">Faces</p>' + ceChips('faces', [['r', 'Recto'], ['v', 'Verso'], ['rv', 'Recto + verso']], E.faces) +
+      '<div class="ce-2"><div><p class="lbl">Traits de coupe</p>' + ceChips('traits', [['1', 'Oui'], ['0', 'Non']], E.traits ? 1 : 0) + '</div><div><p class="lbl">Nombre de cartes</p><input class="ce-q" data-ce="qte" inputmode="numeric" value="' + esc(E.qte) + '" aria-label="Nombre de cartes"></div></div>' +
+      '<p class="ce-fe"><b>' + (P.une ? '1 carte par page' : L.n + ' cartes par feuille A4') + '</b> · ' + fe + (P.une ? ' carte' + (fe > 1 ? 's' : '') : ' feuille' + (fe > 1 ? 's' : '')) + (E.faces === 'rv' ? ' recto verso' : '') + '</p>' +
+      '<details class="ce-cal"' + (C.rx || C.ry || C.vx || C.vy || C.v180 ? ' open' : '') + '><summary>Calage de l\'imprimante · X ' + fq(C.rx) + ' · Y ' + fq(C.ry) + ' mm</summary><div class="ce-cg">' +
+      [['rx', 'Recto X'], ['ry', 'Recto Y'], ['vx', 'Verso X'], ['vy', 'Verso Y']].map(([k, l]) => '<label>' + l + ' (mm)<input data-cal="' + k + '" inputmode="decimal" value="' + esc(C[k] || 0) + '"></label>').join('') + '</div>' +
+      '<label class="ce-v180"><input type="checkbox" data-cal="v180"' + (C.v180 ? ' checked' : '') + '> Mon imprimante retourne la feuille par le bord court (verso tourné à 180°)</label>' +
+      '<p class="muet">Un nombre positif décale vers la droite (X) ou vers le bas (Y). Le calage est gardé sur cet appareil, pour chaque support.</p></details>';
+  } else {
+    const k = E.s, w = ceStickW(k), n = ceStickPos(E.mix ? CE_STICK.map((x, j) => j) : [k]).length;
+    pan = '<h2>Imprimer · ' + (E.mix ? 'planche mixte' : esc(CE_STICK[k].n)) + '</h2><p class="lbl">Support</p><p class="ce-no" style="margin-top:0">Feuille autocollante A4 (brillante ou mate), découpe aux ciseaux ou au cutter en suivant le contour.</p>' +
+      '<p class="lbl">Planche</p>' + ceChips('mix', [['0', 'Ce sticker seul'], ['1', 'Les 7 stickers mélangés']], E.mix ? 1 : 0) +
+      (E.mix ? '' : '<div class="ce-2"><div><p class="lbl">Largeur du sticker</p><input class="ce-q" data-ce="sw" inputmode="decimal" value="' + esc(w) + '" aria-label="Largeur en millimètres"> <span class="muet">mm</span></div><div><p class="lbl">Traits de coupe</p>' + ceChips('traits', [['1', 'Oui'], ['0', 'Non']], E.traits ? 1 : 0) + '</div></div>') +
+      '<div class="ce-2"><div><p class="lbl">Nombre de feuilles</p><input class="ce-q" data-ce="sq" inputmode="numeric" value="' + esc(E.sq) + '" aria-label="Nombre de feuilles"></div><div></div></div>' +
+      '<p class="ce-fe"><b>' + n + ' sticker' + (n > 1 ? 's' : '') + ' par feuille A4</b>' + (E.mix ? '' : ' · ' + fq(w) + ' × ' + fq(Math.round(w * CE_STICK[k].h / CE_STICK[k].w * 10) / 10) + ' mm') + '</p>';
+  }
+  pan += '<div class="ce-ap" id="ce-ap"><p class="muet">Aperçu en préparation…</p></div>' +
+    '<div class="ce-bt">' + btn('Imprimer la planche', 'ce-imp', 'btn-orange', 'imprimer') + btn('Télécharger le PDF', 'ce-pdf', 'btn-clair', 'telecharger') + (cartes && !CE_SUP[E.sup].une ? btn('Feuille de calage', 'ce-calage', 'btn-clair', 'scan') : '') + '</div>' +
+    '<p class="ce-av">' + I('alerte') + '<span>Dimensions exactes au millimètre : imprimez en <b>« Taille réelle » (100 %)</b>, jamais « Ajuster à la page », et cochez « Graphiques d\'arrière-plan ».' + (cartes && !CE_SUP[E.sup].une ? ' Faites d\'abord la feuille de calage sur papier ordinaire.' : '') + '</span></p>';
+  return entete('Cartes et étiquettes', 'Vos modèles de cartes de visite et de stickers, prêts à imprimer au bon format') +
+    '<div class="ce-o" role="tablist"><button role="tab" aria-selected="' + cartes + '" data-act="ce-t" data-k="c">Cartes de visite · ' + CE_CARTES.length + '</button><button role="tab" aria-selected="' + !cartes + '" data-act="ce-t" data-k="s">Stickers et étiquettes · ' + CE_STICK.length + '</button></div>' +
+    '<div class="ce"><div class="ce-g' + (cartes ? '' : ' st') + '">' + gal + '</div><section class="carte carte-pad ce-p" id="ce-p">' + pan + '</section></div>';
+};
+let ceJeton = 0;
+async function ceApercu() {
+  const z = $('#ce-ap'); if (!z) return; const j = ++ceJeton;
+  try {
+    const P = await cePages(110, true); if (j !== ceJeton || !$('#ce-ap')) return;
+    const E = ceEtat(), lib = E.t === 's' ? ['Feuille A4'] : CE_SUP[E.sup].une ? P.map(p => p.f === 'b' ? 'Verso' : 'Recto') : P.map(p => p.f === 'b' ? 'Feuille · verso (colonnes inversées)' : 'Feuille · recto');
+    z.innerHTML = '<div class="ce-aps' + (P.length > 1 ? ' d' : '') + (P[0].W > P[0].H ? ' pay' : '') + '">' + P.map((p, k) => '<figure><div class="ce-box" style="aspect-ratio:' + p.W + '/' + p.H + '">' + cePageHtml(p) + '</div><figcaption>' + esc(lib[k] || '') + '</figcaption></figure>').join('') + '</div>';
+    ceEchelle();
+  } catch (e) { if (j === ceJeton) z.innerHTML = '<p class="muet">' + esc(e.message || 'Aperçu indisponible.') + '</p>'; }
+}
+function ceEchelle() { $$('.ce-box').forEach(b => { const p = b.firstElementChild; if (p && p.offsetWidth) p.style.transform = 'scale(' + (b.clientWidth / p.offsetWidth) + ')'; }); }
+window.addEventListener('resize', () => { if (S.route === 'cartes') ceEchelle(); });
+POST.cartes = c => {
+  $$('[data-ce]', c).forEach(inp => inp.onchange = () => { const E = ceEtat(), k = inp.dataset.ce, n = num(inp.value);
+    if (k === 'sw') { E.sw = Object.assign({}, E.sw, { [E.s]: n >= 15 && n <= 180 ? n : CE_STICK[E.s].w }); if (!(n >= 15 && n <= 180)) toast('Largeur entre 15 et 180 mm.', true); }
+    else E[k] = Math.max(1, Math.round(n) || 1);
+    ceSauver(); page(); });
+  $$('[data-cal]', c).forEach(inp => inp.onchange = () => { const E = ceEtat(), C = ceCal(E.sup), k = inp.dataset.cal;
+    if (k === 'v180') C.v180 = inp.checked; else { const n = num(String(inp.value).replace(',', '.').replace('−', '-')); C[k] = Math.max(-15, Math.min(15, Math.round(n * 10) / 10 || 0)); }
+    E.cal = Object.assign({}, E.cal, { [E.sup]: C }); ceSauver(); page(); });
+  ceApercu();
+};
+ACT['ce-t'] = d => { const E = ceEtat(); E.t = d.k; ceSauver(); page(); };
+ACT['ce-mod'] = d => { const E = ceEtat(); if (E.t === 's') { E.s = +d.k; E.mix = false; } else E.m = +d.k; ceSauver(); page();
+  if (window.innerWidth < 900) { const p = $('#ce-p'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+ACT['ce-opt'] = d => { const E = ceEtat(); if (d.c === 'traits' || d.c === 'mix') E[d.c] = d.k === '1'; else E[d.c] = d.k; ceSauver(); page(); };
+ACT['ce-imp'] = () => ceImprimer(false);
+ACT['ce-calage'] = () => ceImprimer(true);
+ACT['ce-pdf'] = () => cePdf();
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const fn = ACT[el.dataset.act]; if (!fn) return;
