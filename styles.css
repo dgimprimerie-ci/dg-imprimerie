@@ -2897,3 +2897,13 @@ table.bon{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .ce-imp .ce-pl{page-break-after:always;break-after:page}
 .ce-imp .ce-pl:last-child{page-break-after:auto;break-after:auto}
 @media (max-width:899px){.ce{grid-template-columns:minmax(0,1fr)}.ce-p{position:static}.ce-g{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.ce-g.st{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.ce-m{padding:7px}.ce-m b{font-size:12.5px}.ce-m.vt .ce-im img{height:70px}}
+/* v95 · Comptoir : remis au client tout de suite */
+.cpt-remis{display:flex;gap:12px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;border-radius:12px;border:2px solid var(--bord);background:var(--carte);cursor:pointer;position:relative}
+.cpt-remis.on{border-color:#1E8E4F;background:#E8F6EE}
+.cpt-remis input{width:22px;height:22px;accent-color:#1E8E4F;margin-top:2px;flex:none}
+.cpt-remis span>b{display:block;font-size:15px}
+.cpt-remis small{display:block;color:var(--gris);font-size:12.5px;line-height:1.4;margin-top:2px}.cpt-remis small b{color:#1E8E4F}
+.cpt-remis em{position:absolute;top:-9px;right:12px;background:#1E8E4F;color:#fff;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+[data-aff=nuit] .cpt-remis.on,[data-aff=contraste] .cpt-remis.on{background:#12341f}
+.cpt-remis-on details[data-sec=atl]{opacity:.45}
+.cpt-remis-on #cpt-liv{opacity:.45}

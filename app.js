@@ -3530,19 +3530,19 @@ function cptRendrePanier() {
     sec('doc', 'Documents', k.fichiers.length ? k.fichiers.length + ' fichier(s)' : 'aucun', (k.fichiers.length ? '<div class="pjs">' + fichiersHtml(k.fichiers, true) + '</div>' : '<p class="muet" style="margin:0 0 8px">Photo du modèle, fichier du client, pro forma…</p>') +
       '<div class="actions">' + btn('Photographier', 'cpt-photo', 'btn-clair btn-petit', 'image') + btn('Joindre un fichier', 'cpt-joindre', 'btn-clair btn-petit', 'facture') + '</div>', false) +
     '<div class="totaux">' + cptTotauxHtml(TT) + '</div>' +
-    (!dv ? '<div class="ligne-champs">' + champ('Acompte versé (F)', '<input id="cpt-acompte" inputmode="numeric" placeholder="' + (tot ? 'conseillé : ' + fcfa(arrondir(tot * num(T.acomptePct) / 100, T.arrondi)) : '0') + '" value="' + esc(k.acompte) + '">') + champ('Mode de paiement', '<select id="cpt-mode">' + MODES.map(m => '<option' + (m === k.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>') + '</div>' : '') +
+    (!dv ? '<div class="ligne-champs">' + champ('Acompte versé (F)', '<input id="cpt-acompte" inputmode="numeric" placeholder="' + (tot ? 'conseillé : ' + fcfa(arrondir(tot * num(T.acomptePct) / 100, T.arrondi)) : '0') + '" value="' + esc(k.acompte) + '">') + champ('Mode de paiement', '<select id="cpt-mode">' + MODES.map(m => '<option' + (m === k.mode ? ' selected' : '') + '>' + m + '</option>').join('') + '</select>') + '</div><div id="cpt-remis-z"></div>' : '') +
     champ(dv ? 'Observations' : 'Consignes pour l\'atelier', '<textarea id="cpt-notes" placeholder="' + (dv ? 'Conditions particulières, remarques pour le client…' : 'Fichier reçu par WhatsApp, couleurs, remarques…') + '">' + esc(k.notes) + '</textarea>') +
     '<div class="cpt-actions">' + btn('Enregistrer le devis', 'cpt-devis', dv ? 'btn-orange' : 'btn-clair', 'commandes') + btn('Valider la commande', 'cpt-commande', dv ? 'btn-clair' : 'btn-orange', 'ok') + '</div>';
   const majTot = () => {
     const t = cptTotaux(), g = $('.totaux', el); if (g) g.innerHTML = cptTotauxHtml(t);
     const a = $('#cpt-acompte', el); if (a) a.placeholder = t.tot ? 'conseillé : ' + fcfa(arrondir(t.tot * num(T.acomptePct) / 100, T.arrondi)) : '0';
-    cptBarre(); cptSauver();
+    cptBarre(); cptSauver(); cptRemisMaj(el);
   };
   const bind = (id, cle, re) => { const x = $(id, el); if (x) x.oninput = () => { k[cle] = x.value; if (re) majTot(); else cptSauver(); }; };
   [['#cpt-rspe', 'remiseSpe'], ['#cpt-zone', 'zone'], ['#cpt-prio', 'priorite']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k[cle] = x.value; majTot(); }; });
   if (!k.atelier) k.atelier = { resp: '', format: '', reliure: '' };
   [['#cpt-aresp', 'resp'], ['#cpt-afmt', 'format'], ['#cpt-arel', 'reliure']].forEach(([id, cle]) => { const x = $(id, el); if (x) x.onchange = () => { k.atelier[cle] = x.value; k.atelier['m_' + cle] = 1; const r = $('details[data-sec=atl] summary span', el); if (r) r.innerHTML = atlResume(k); cptSauver(); }; });
-  bind('#cpt-remise', 'remise', true); bind('#cpt-frais', 'frais', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-valid', 'validite'); bind('#cpt-acompte', 'acompte'); bind('#cpt-notes', 'notes');
+  bind('#cpt-remise', 'remise', true); bind('#cpt-frais', 'frais', true); bind('#cpt-liv', 'dateLivraison'); bind('#cpt-valid', 'validite'); bind('#cpt-acompte', 'acompte', true); bind('#cpt-notes', 'notes');
   const md = $('#cpt-mode', el); if (md) md.onchange = () => { k.mode = md.value; cptSauver(); };
   $$('details[data-sec]', el).forEach(d => d.addEventListener('toggle', () => { k.ouv[d.dataset.sec] = d.open; }));
   const majLigne = i => { const x = $('[data-mt="' + i + '"]', el); if (x) x.value = Math.round(montantLigne(k.lignes[i])); majTot(); };
@@ -3556,7 +3556,16 @@ function cptRendrePanier() {
   });
   $$('[data-c]', el).forEach(x => x.oninput = () => { k.lignes[+x.dataset.c].carac = x.value; cptSauver(); });
   $$('[data-r]', el).forEach(x => x.oninput = () => { const i = +x.dataset.r; k.lignes[i].remiseL = num(x.value); cptRemise(k.lignes[i]); majLigne(i); });
-  cptBarre(); cptSauver();
+  cptBarre(); cptSauver(); cptRemisMaj(el);
+}
+/* v95 : vente soldée et emportée sur place → la commande est enregistrée directement « livrée » (ni atelier, ni rappel) */
+const cptSoldee = () => { const k = S.cpt, t = cptTotaux().tot; return !!k && S.cptVise !== 'devis' && t > 0 && num(k.acompte) >= t; };
+const cptRemisOk = () => cptSoldee() && !!S.cpt.remis;
+function cptRemisMaj(el) {
+  const z = $('#cpt-remis-z', el); if (!z) return; const sold = cptSoldee(), on = sold && !!S.cpt.remis;
+  z.innerHTML = sold ? '<label class="cpt-remis' + (on ? ' on' : '') + '"><input type="checkbox" id="cpt-remis"' + (on ? ' checked' : '') + '><span><b>Remis au client tout de suite</b><small>' + (on ? 'La commande sera enregistrée comme <b>livrée</b> : pas de passage à l\'atelier, aucun rappel de livraison.' : 'À cocher si le client emporte son travail maintenant.') + '</small></span><em>soldée</em></label>' : '';
+  el.classList.toggle('cpt-remis-on', on);
+  const c = $('#cpt-remis', z); if (c) c.onchange = () => { S.cpt.remis = c.checked; cptSauver(); cptRemisMaj(el); };
 }
 /* Barre du bas (téléphone) : total toujours visible et action principale à portée du pouce */
 function cptBarre() {
@@ -3578,7 +3587,8 @@ async function cptEnregistrer(type) {
   const k = S.cpt;
   if (!k.clientNom.trim()) { toast('Indiquez le nom du client.', true); $('#cpt-nom') && $('#cpt-nom').focus(); return; }
   if (!k.lignes.length) return toast('Le panier est vide.', true);
-  if (type === 'commande') {
+  const remisNow = type === 'commande' && cptRemisOk();
+  if (type === 'commande' && !remisNow) {
     const A = atlRempli(k);
     if (!A.resp || !A.format || !A.reliure) { k.ouv.atl = true; const d = $('details[data-sec=atl]'); if (d) { d.open = true; d.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
       return toast('Fiche atelier : choisissez ' + [!A.resp ? 'le responsable' : '', !A.format ? 'le format' : '', !A.reliure ? 'la reliure' : ''].filter(Boolean).join(', ') + '.', true); }
@@ -3625,8 +3635,16 @@ async function cptEnregistrer(type) {
   if (motifHors) journaliser('prix', numero + ' · prix hors fourchette accepté · ' + motifHors);
   if (demandeAccord) envoyerDemande('plancher', 'Prix sous le plancher : ' + numero + ' · ' + nom + ' · ' + fcfa(total), { commandeId: ref.id, numero, total }, b);
   if (acompte > 0) b.set(db.collection('paiements').doc(), { commandeId: ref.id, numero, clientNom: nom, montant: acompte, mode: k.mode, note: acompte >= total ? 'Solde' : 'Acompte', date: TS.now(), par: S.profil.nom, createdAt: now() });
-  ecrire(b.commit()); S.cpt = null; cptOublier(); page();
-  toast((devis ? 'Devis ' : 'Commande ') + numero + ' enregistré' + (devis ? '' : 'e'));
+  const remis = remisNow && acompte >= total && total > 0;
+  const fait = ecrire(b.commit()); S.cpt = null; cptOublier(); page();
+  if (remis) {
+    await fait;
+    const blNum = await prochainNumero('livraison'), le = new Date().toISOString(), lignesR = lignes.map(l => num(l.qte) > 0 && !LIGNE_HORS(l) ? Object.assign({}, l, { livre: num(l.qte) }) : l);
+    const ev = { bl: blNum, le, par: S.profil.nom, recuPar: nom, tel, qualite: 'Client', mode: 'Retrait à la boutique', adresse: '', commentaire: 'Remis au comptoir à l\'encaissement', partielle: false, comptoir: true, lignes: lignesR.map((l, i) => ({ i, designation: l.designation, qte: num(l.qte) })).filter((x, i) => !LIGNE_HORS(lignesR[i]) && x.qte > 0), signature: '' };
+    await changerStatut({ id: ref.id, numero, statut: 'reçue', lignes, stockDeduit: false }, 'livrée', { lignes: lignesR, livraisons: FV.arrayUnion(ev), livraison: { le, par: S.profil.nom, recuPar: nom, bl: blNum }, remisComptoir: true });
+    tracer('livraisons', 'Remise immédiate au comptoir ' + blNum, numero, [{ champ: 'Reçu par', avant: '', apres: nom }]);
+    toast('Commande ' + numero + ' enregistrée, payée et remise au client');
+  } else toast((devis ? 'Devis ' : 'Commande ') + numero + ' enregistré' + (devis ? '' : 'e'));
   setTimeout(() => detailCommande(ref.id), 250);
 }
 function cptLigneLibre() {
