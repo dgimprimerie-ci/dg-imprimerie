@@ -542,7 +542,7 @@ function ecouter() {
   S.unsub.push(db.collection('parametres').doc('realisations').onSnapshot(d => { S.realisations = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('graphique').onSnapshot(d => { S.graphique = d.exists ? d.data() : { items: [] }; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('rappels').onSnapshot(d => { S.rappelsP = d.exists ? d.data() : {}; rafraichir(); }, () => {}));
-  if (!estAssocie()) S.unsub.push(db.collection('lectures').doc(S.user.uid).onSnapshot(d => { S.mesRappels = d.exists ? (d.data().rappels || []) : []; rafraichir(); }, () => {}));
+  if (!estAssocie()) S.unsub.push(db.collection('lectures').doc(S.user.uid).onSnapshot(d => { S.mesRappels = d.exists ? (d.data().rappels || []) : []; S.rapFaitS = d.exists ? (d.data().rapFait || {}) : {}; rafraichir(); }, () => {}));
   S.unsub.push(db.collection('parametres').doc('accueil').onSnapshot(d => { S.accueil = d.exists ? d.data() : {}; chargerBandeau(); rafraichir(); }, () => {}));
   S.pointageCharge = false;
   S.unsub.push(db.collection('parametres').doc('pointage').onSnapshot(d => { S.pointage = d.exists ? d.data() : {}; S.pointageCharge = true; rafraichir(); }, () => {}));
@@ -4021,17 +4021,27 @@ const RAP_TYPES = [['liv', 'Livraisons promises', 'La veille, le jour même chaq
   ['devis', 'Devis sans réponse', 'Après 3 jours, puis tous les 3 jours', 'devis', '#E8F0FC'], ['preuve', 'Paiements à vérifier', 'Toutes les heures, pour la caisse', 'ok', '#F1ECFB'], ['perso', 'Rendez-vous et tâches saisis', 'À l\'heure choisie, répété jusqu\'à « C\'est fait »', 'cal', '#F3F1EC']];
 const lsJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
 const rapCfg = () => Object.assign({ son: true, off: {} }, lsJ('dg-rap-cfg', {}));
-const rapEtat = () => lsJ('dg-rap', {});
-function rapNoter(id, o) { const E = rapEtat(), lim = Date.now() - 12 * 864e5; Object.keys(E).forEach(k => { if ((E[k].t || 0) < lim) delete E[k]; }); E[id] = Object.assign({}, E[id], o, { t: Date.now() }); try { localStorage.setItem('dg-rap', JSON.stringify(E)); } catch (e) { /* rien */ } }
+const rapCle = id => String(id).replace(/[^\w]/g, '_');
+/* v94 : « C'est fait » est aussi gardé dans le compte (Firestore), pour valoir sur tous les appareils */
+const rapEtat = ids => { const E = lsJ('dg-rap', {}), F = S.rapFaitS || {}, lim = Date.now() - 12 * 864e5; (ids || []).forEach(id => { const t = num(F[rapCle(id)]); if (t > lim) E[id] = Object.assign({}, E[id], { fait: t }); }); return E; };
+function rapFaitCompte(id) {
+  if (!S.user || estAssocie()) return; const F = Object.assign({}, S.rapFaitS || {}), lim = Date.now() - 12 * 864e5; F[rapCle(id)] = Date.now(); S.rapFaitS = F;
+  const ref = db.collection('lectures').doc(S.user.uid), vieux = Object.keys(F).filter(k => num(F[k]) < lim);
+  if (vieux.length > 20) { vieux.forEach(k => delete F[k]); ref.set({ uid: S.user.uid, rapFait: F }, { merge: true }).then(() => ref.update({ rapFait: F })).catch(() => {}); }
+  else ref.set({ uid: S.user.uid, rapFait: { [rapCle(id)]: F[rapCle(id)] } }, { merge: true }).catch(() => {});
+}
+const rapSig = l => { let h = 0; l.map(c => c.id).sort().join(',').split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) | 0; }); return (h >>> 0).toString(36); };
+function rapNoter(id, o) { const E = lsJ('dg-rap', {}), lim = Date.now() - 12 * 864e5; Object.keys(E).forEach(k => { if ((E[k].t || 0) < lim) delete E[k]; }); E[id] = Object.assign({}, E[id], o, { t: Date.now() }); try { localStorage.setItem('dg-rap', JSON.stringify(E)); } catch (e) { /* rien */ } }
 function rappelsAuto() {
   if (!S.profil || estAssocie()) return [];
   const R = [], auj = debutJour(new Date()), j = isoJour(auj), dem = isoJour(new Date(auj.getTime() + 864e5)), n3 = Math.floor(auj.getTime() / (3 * 864e5)), C = S.data.commandes || [], cours = C.filter(enCours), off = rapCfg().off;
   const noms = l => l.slice(0, 3).map(c => c.clientNom || c.numero).join(', ') + (l.length > 3 ? '…' : '');
+  const nomsLiv = l => l.slice(0, 3).map(c => (c.clientNom || c.numero) + (num(c.total) > 0 && reste(c) <= 0 ? ' (soldée)' : '')).join(', ') + (l.length > 3 ? '…' : '') + ' · une fois remise, touchez Voir puis « Remettre »';
   if (!off.liv && (peut('commandes') || peut('livraisons'))) {
     const ret = cours.filter(c => c.dateLivraison && c.dateLivraison < j), auJ = cours.filter(c => c.dateLivraison === j), dm = cours.filter(c => c.dateLivraison === dem);
-    if (ret.length) R.push({ id: 'liv-retard:' + j, type: 'liv', ic: 'alerte', titre: ret.length + ' commande(s) en retard de livraison', sous: noms(ret), lien: '#/commandes', niv: 'rouge', lib: 'en retard', repete: 30 });
-    if (auJ.length) R.push({ id: 'liv-jour:' + j, type: 'liv', ic: 'livraison', titre: auJ.length + ' livraison(s) promise(s) aujourd\'hui', sous: noms(auJ), lien: peut('livraisons') ? '#/livraisons' : '#/commandes', niv: 'rouge', lib: 'aujourd\'hui', repete: 60 });
-    if (dm.length) R.push({ id: 'liv-demain:' + j, type: 'liv', ic: 'livraison', titre: dm.length + ' livraison(s) promise(s) demain', sous: noms(dm), lien: '#/commandes', niv: 'orange', lib: 'demain', repete: 0 });
+    if (ret.length) R.push({ id: 'liv-retard:' + j + ':' + rapSig(ret), type: 'liv', ic: 'alerte', titre: ret.length + ' commande(s) en retard de livraison', sous: nomsLiv(ret), lien: peut('livraisons') ? '#/livraisons' : '#/commandes', niv: 'rouge', lib: 'en retard', repete: 30 });
+    if (auJ.length) R.push({ id: 'liv-jour:' + j + ':' + rapSig(auJ), type: 'liv', ic: 'livraison', titre: auJ.length + ' livraison(s) promise(s) aujourd\'hui', sous: nomsLiv(auJ), lien: peut('livraisons') ? '#/livraisons' : '#/commandes', niv: 'rouge', lib: 'aujourd\'hui', repete: 60 });
+    if (dm.length) R.push({ id: 'liv-demain:' + j + ':' + rapSig(dm), type: 'liv', ic: 'livraison', titre: dm.length + ' livraison(s) promise(s) demain', sous: noms(dm), lien: '#/commandes', niv: 'orange', lib: 'demain', repete: 0 });
   }
   if (!off.stock && peut('stock')) { const a = (S.data.stock || []).filter(x => num(x.quantite) <= num(x.seuil)); if (a.length) R.push({ id: 'stock:' + j, type: 'stock', ic: 'stock', titre: a.length + ' article(s) à racheter', sous: a.slice(0, 3).map(x => x.nom).join(', ') + (a.length > 3 ? '…' : ''), lien: '#/stock', niv: 'orange', lib: 'à faire', repete: 0 }); }
   if (!off.impaye && peut('encaissements')) { const l = C.filter(c => c.type === 'commande' && c.statut === 'livrée' && reste(c) > 0); if (l.length) R.push({ id: 'impaye:' + n3, type: 'impaye', ic: 'argent', titre: l.length + ' commande(s) livrée(s) non soldée(s)', sous: fcfa(l.reduce((t, c) => t + reste(c), 0)) + ' à encaisser · ' + noms(l), lien: '#/encaissements', niv: 'orange', lib: 'à encaisser', repete: 0 }); }
@@ -4043,8 +4053,8 @@ const RAP_POUR = [['moi', 'Moi seulement'], ['tous', 'Toute l\'équipe'], ['cais
 const rapPourMoi = x => x.pour === 'tous' || (x.pour === 'caisse' && (role() === 'caissier' || estAdmin())) || (x.pour === 'atelier' && (['operateur', 'pao'].indexOf(role()) >= 0 || estAdmin())) || x.par === (S.user && S.user.uid);
 function rappelsPerso() {
   if (!S.profil || estAssocie() || rapCfg().off.perso) return [];
-  const E = rapEtat(), now = Date.now();
-  return ((S.rappelsP || {}).items || []).filter(rapPourMoi).map(x => Object.assign({ src: 'p' }, x)).concat((S.mesRappels || []).map(x => Object.assign({ src: 'm' }, x)))
+  const now = Date.now(), T = ((S.rappelsP || {}).items || []).filter(rapPourMoi).map(x => Object.assign({ src: 'p' }, x)).concat((S.mesRappels || []).map(x => Object.assign({ src: 'm' }, x))), E = rapEtat(T.map(x => x.id));
+  return T
     .filter(x => x.id && x.titre && !(E[x.id] || {}).fait).map(x => { const q = new Date(x.quand), du = q.getTime() <= now, h = Math.round((q.getTime() - now) / 36e5);
       return { id: x.id, type: 'perso', perso: true, src: x.src, ic: 'cal', titre: x.titre, sous: dhfmt(q) + (num(x.repete) ? ' · rappel toutes les ' + (num(x.repete) >= 1440 ? '24 h' : num(x.repete) + ' min') : '') + (x.src === 'p' && x.parNom ? ' · ' + x.parNom : ''), quand: q, du, niv: du ? 'rouge' : h < 24 ? 'orange' : 'gris', lib: du ? 'maintenant' : h < 1 ? 'dans moins d\'1 h' : h < 24 ? 'dans ' + h + ' h' : dcourt(q), repete: num(x.repete), son: x.son !== false }; })
     .sort((a, b) => a.quand - b.quand);
@@ -4052,7 +4062,7 @@ function rappelsPerso() {
 const rappelsTous = () => rappelsPerso().concat(rappelsAuto());
 function rappelsCarteHtml() {
   if (!S.profil || estAssocie()) return '';
-  const E = rapEtat(), L = rappelsTous().filter(r => !(E[r.id] || {}).fait).filter(r => !r.perso || r.du || r.quand.getTime() - Date.now() < 7 * 864e5).slice(0, 6);
+  const T = rappelsTous(), E = rapEtat(T.map(r => r.id)), L = T.filter(r => !(E[r.id] || {}).fait).filter(r => !r.perso || r.du || r.quand.getTime() - Date.now() < 7 * 864e5).slice(0, 6);
   return '<section class="carte carte-pad suivi rap-c"><div class="cj-t"><i class="s-ic">' + I('cloche') + '</i><h2>Rappels et rendez-vous</h2><button class="btn-icone" data-act="rap-reglages" aria-label="Régler les rappels et le son" title="Régler les rappels">' + I('reglages') + '</button><button class="btn-icone rap-plus" data-act="rap-nouveau" aria-label="Nouveau rappel" title="Nouveau rappel">' + I('plus') + '</button></div><div class="rap-l">' +
     (L.length ? L.map(r => '<div class="rap-i n-' + r.niv + '">' + (r.lien ? '<a href="' + r.lien + '">' : '<span class="rap-a">') + '<i>' + I(r.ic) + '</i><span><b>' + esc(r.titre) + '</b><small>' + esc(r.sous || '') + '</small></span><em>' + esc(r.lib) + '</em>' + (r.lien ? '</a>' : '</span>') + '<button class="btn-icone" data-act="rap-fait" data-id="' + esc(r.id) + '" aria-label="C\'est fait" title="C\'est fait">' + I('ok') + '</button></div>').join('')
       : '<p class="rap-v">' + I('ok') + 'Aucun rappel : tout est à jour.</p>') + '</div></section>';
@@ -4072,8 +4082,8 @@ function rapAlerter(r) {
 }
 function rapTic() {
   if (!S.profil || estAssocie() || !S.route) return;
-  const E = rapEtat(), now = Date.now(); let n = 0;
-  rappelsTous().forEach(r => { const e = E[r.id] || {}; if (e.fait || (r.perso && !r.du) || (e.report && now < e.report) || n >= 2) return;
+  const T = rappelsTous(), E = rapEtat(T.map(r => r.id)), now = Date.now(); let n = 0;
+  T.forEach(r => { const e = E[r.id] || {}; if (e.fait || (r.perso && !r.du) || (e.report && now < e.report) || n >= 2) return;
     if (!e.vu || (e.report && e.report > e.vu) || (r.repete && now - e.vu >= r.repete * 60000)) { rapAlerter(r); rapNoter(r.id, { vu: now }); n++; } });
 }
 setInterval(rapTic, 30000);
@@ -7735,7 +7745,7 @@ const ACT = {
   'rap-fermer': (d, el) => { const c = el.closest('.rap-al'); if (c) c.remove(); },
   'rap-voir': (d, el) => { const c = el.closest('.rap-al'); if (c) c.remove(); location.hash = d.l; },
   'rap-report': (d, el) => { rapNoter(d.id, { report: Date.now() + 15 * 60000 }); const c = el.closest('.rap-al'); if (c) c.remove(); toast('Rappel dans 15 minutes'); },
-  'rap-fait': (d, el) => { rapNoter(d.id, { fait: Date.now() }); rapRetirer(d.id); const c = el.closest('.rap-al'); if (c) c.remove(); toast('C\'est noté'); if (S.route === 'tableau') page(); },
+  'rap-fait': (d, el) => { rapNoter(d.id, { fait: Date.now() }); rapFaitCompte(d.id); rapRetirer(d.id); const c = el.closest('.rap-al'); if (c) c.remove(); toast('C\'est noté'); if (S.route === 'tableau') page(); },
   'rap-reglages': () => { const C = rapCfg(); modal({ titre: 'Rappels automatiques', corps: '<p class="muet" style="margin-top:0">Ce que l\'application surveille toute seule. Réglage propre à cet appareil.</p><form id="f-rapc" class="rap-rg">' + RAP_TYPES.map(t => '<label><i style="background:' + t[4] + '">' + I(t[3]) + '</i><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span><input type="checkbox" name="t-' + t[0] + '"' + (C.off[t[0]] ? '' : ' checked') + '></label>').join('') +
       '<label><i style="background:#FFE9BD">' + I('mega') + '</i><span><b>Alerte sonore</b><small>Un son court à chaque rappel, quand l\'application est ouverte</small></span><input type="checkbox" name="son"' + (C.son ? ' checked' : '') + '></label></form>', pied: '<button class="btn btn-clair" id="b-rap-son">' + I('mega') + 'Essayer le son</button><button class="btn btn-orange" id="b-rapc">' + I('ok') + 'Enregistrer</button>',
     ouvert: (el, fermer) => { $('#b-rap-son', el).onclick = rapSon; $('#b-rapc', el).onclick = () => { const f = $('#f-rapc', el), off = {}; RAP_TYPES.forEach(t => { if (!f.querySelector('[name="t-' + t[0] + '"]').checked) off[t[0]] = 1; }); try { localStorage.setItem('dg-rap-cfg', JSON.stringify({ son: f.querySelector('[name=son]').checked, off })); } catch (e) { /* rien */ } fermer(); toast('Rappels réglés'); page(); }; } }); },
